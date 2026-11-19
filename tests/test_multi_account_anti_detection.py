@@ -1,4 +1,4 @@
-﻿import os
+import os
 import subprocess
 import hashlib
 from pathlib import Path
@@ -148,3 +148,25 @@ def test_06_fifty_five_monitored_sources_seeded():
     conn.close()
     assert count >= 50, f"Expected at least 50 sources for girls_dance, got {count}"
     print(f"[PASS] {count} active sources verified for girls_dance niche.")
+
+def test_07_meta_publisher_story_support():
+    from publisher.meta_graph_api import MetaReelsPublisher
+    pub = MetaReelsPublisher(ig_user_id="dummy_user", access_token="dummy_token")
+    res = pub.publish_reel(
+        video_public_url="https://example.com/test.mp4",
+        caption="Test reel caption",
+        auto_share_to_story=True,
+        dry_run=True
+    )
+    assert res["success"] is True
+    assert res["story_result"] is not None
+    assert res["story_result"]["success"] is True
+
+    story_res = pub.publish_story(
+        video_public_url="https://example.com/test.mp4",
+        dry_run=True
+    )
+    assert story_res["success"] is True
+    assert "simulated_media_id" in story_res
+    print("[PASS] MetaReelsPublisher Story publication & auto_share_to_story verified in dry-run mode.")
+

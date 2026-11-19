@@ -20,6 +20,7 @@ class MetaReelsPublisher:
         video_public_url: str,
         caption: str,
         share_to_feed: bool = True,
+        auto_share_to_story: bool = False,
         dry_run: bool = False,
         on_progress: Optional[Callable[[str], None]] = None
     ) -> Dict[str, Any]:
@@ -28,16 +29,21 @@ class MetaReelsPublisher:
         1. Initialize Media Container (media_type=REELS)
         2. Poll container status until FINISHED
         3. Trigger media_publish
+        4. Optionally auto-share to Stories for initial high-retention audience warmup.
         """
         if dry_run or not self.ig_user_id or not self.access_token:
             logger.info("[DRY RUN] Simulating Instagram Reel publication.")
             if on_progress:
                 on_progress("simulated_publish")
+            story_res = None
+            if auto_share_to_story:
+                story_res = self.publish_story(video_public_url=video_public_url, dry_run=True, on_progress=on_progress)
             return {
                 "success": True,
                 "mode": "dry_run",
                 "simulated_media_id": "18012345678901234",
-                "message": "Reel verified for publishing. Add INSTAGRAM_USER_ID and META_GRAPH_ACCESS_TOKEN to post live."
+                "message": "Reel verified for publishing. Add INSTAGRAM_USER_ID and META_GRAPH_ACCESS_TOKEN to post live.",
+                "story_result": story_res
             }
 
         try:
@@ -57,11 +63,17 @@ class MetaReelsPublisher:
             if on_progress:
                 on_progress("permalink_ready")
 
+            story_result = None
+            if auto_share_to_story:
+                logger.info(f"Auto-sharing published reel to Instagram Stories for warmup...")
+                story_result = self.publish_story(video_public_url=video_public_url, dry_run=dry_run, on_progress=on_progress)
+
             return {
                 "success": True,
                 "media_id": media_id,
                 "permalink": permalink,
-                "container_id": container_id
+                "container_id": container_id,
+                "story_result": story_result
             }
         except Exception as e:
             logger.error(f"Failed to publish reel via Meta Graph API: {e}")
@@ -75,22 +87,28 @@ class MetaReelsPublisher:
         local_video_path: str,
         caption: str,
         share_to_feed: bool = True,
+        auto_share_to_story: bool = False,
         dry_run: bool = False,
         on_progress: Optional[Callable[[str], None]] = None
     ) -> Dict[str, Any]:
         """
         Publishes a local video file directly to Instagram Reels using the Meta Resumable Upload API.
         Does not require a public URL or tunnel.
+        Optionally shares to Stories for audience warmup.
         """
         if dry_run or not self.ig_user_id or not self.access_token:
             logger.info("[DRY RUN] Simulating local Instagram Reel publication.")
             if on_progress:
                 on_progress("simulated_publish")
+            story_res = None
+            if auto_share_to_story:
+                story_res = self.publish_local_story(local_video_path=local_video_path, dry_run=True, on_progress=on_progress)
             return {
                 "success": True,
                 "mode": "dry_run",
                 "simulated_media_id": "18012345678901234",
-                "message": "Local reel verified for publishing. Add INSTAGRAM_USER_ID and META_GRAPH_ACCESS_TOKEN to post live."
+                "message": "Local reel verified for publishing. Add INSTAGRAM_USER_ID and META_GRAPH_ACCESS_TOKEN to post live.",
+                "story_result": story_res
             }
 
         p = Path(local_video_path)
@@ -155,12 +173,18 @@ class MetaReelsPublisher:
             if on_progress:
                 on_progress("published_ready")
 
+            story_result = None
+            if auto_share_to_story:
+                logger.info(f"Auto-sharing local reel to Instagram Stories for warmup...")
+                story_result = self.publish_local_story(local_video_path=local_video_path, dry_run=dry_run, on_progress=on_progress)
+
             return {
                 "success": True,
                 "media_id": media_id,
                 "permalink": permalink,
                 "container_id": container_id,
-                "status": "PUBLISHED"
+                "status": "PUBLISHED",
+                "story_result": story_result
             }
         except Exception as e:
             logger.error(f"Failed to publish local reel via Meta Graph API: {e}")
@@ -168,6 +192,123 @@ class MetaReelsPublisher:
                 "success": False,
                 "error": str(e)
             }
+
+    def publish_story(
+        self,
+        video_public_url: Optional[str] = None,
+        image_url: Optional[str] = None,
+        dry_run: bool = False,
+        on_progress: Optional[Callable[[str], None]] = None
+    ) -> Dict[str, Any]:
+        """
+        Publishes a Story to Instagram via Meta Graph API (media_type=STORIES).
+        Used for initial audience warmup and trust-building signals.
+        """
+        if dry_run or not self.ig_user_id or not self.access_token:
+            logger.info("[DRY RUN] Simulating Instagram Story publication.")
+            return {
+                "success": True,
+                "mode": "dry_run",
+                "simulated_media_id": "18099887766554433",
+                "message": "Story verified for publishing."
+            }
+
+        try:
+            url = f"{self.base_url}/{self.ig_user_id}/media"
+            payload: Dict[str, Any] = {
+                "media_type": "STORIES",
+                "access_token": self.access_token
+            }
+            if video_public_url:
+                payload["video_url"] = video_public_url
+            elif image_url:
+                payload["image_url"] = image_url
+            else:
+                return {"success": False, "error": "Either video_public_url or image_url must be provided"}
+
+            res = requests.post(url, data=payload, timeout=30)
+            data = res.json()
+            if "id" not in data:
+                raise RuntimeError(f"Failed to create story container: {data}")
+
+            container_id = data["id"]
+            if video_public_url:
+                self._wait_until_ready(container_id, on_progress=on_progress)
+
+            media_id = self._publish_container(container_id)
+            logger.info(f"Successfully published Instagram Story! ID: {media_id}")
+            return {
+                "success": True,
+                "media_id": media_id,
+                "container_id": container_id,
+                "status": "PUBLISHED_STORY"
+            }
+        except Exception as e:
+            logger.error(f"Failed to publish story: {e}")
+            return {"success": False, "error": str(e)}
+
+    def publish_local_story(
+        self,
+        local_video_path: str,
+        dry_run: bool = False,
+        on_progress: Optional[Callable[[str], None]] = None
+    ) -> Dict[str, Any]:
+        """
+        Publishes a local video directly to Instagram Story via Meta Graph API resumable upload.
+        """
+        if dry_run or not self.ig_user_id or not self.access_token:
+            logger.info("[DRY RUN] Simulating local Instagram Story publication.")
+            return {
+                "success": True,
+                "mode": "dry_run",
+                "simulated_media_id": "18099887766554433",
+                "message": "Local story verified for publishing."
+            }
+
+        p = Path(local_video_path)
+        if not p.exists():
+            return {"success": False, "error": f"File not found: {local_video_path}"}
+
+        file_size = p.stat().st_size
+        try:
+            init_url = f"{self.base_url}/{self.ig_user_id}/media"
+            init_payload = {
+                "media_type": "STORIES",
+                "upload_type": "resumable",
+                "access_token": self.access_token
+            }
+            res = requests.post(init_url, data=init_payload, timeout=30)
+            init_data = res.json()
+            if "id" not in init_data or "uri" not in init_data:
+                raise RuntimeError(f"Failed to initialize Story container: {init_data}")
+
+            container_id = init_data["id"]
+            upload_uri = init_data["uri"]
+
+            upload_headers = {
+                "Authorization": f"OAuth {self.access_token}",
+                "offset": "0",
+                "file_size": str(file_size),
+                "Content-Type": "application/octet-stream"
+            }
+            with open(p, "rb") as f:
+                up_res = requests.post(upload_uri, headers=upload_headers, data=f, timeout=120)
+
+            if up_res.status_code not in (200, 201):
+                raise RuntimeError(f"Failed to upload Story binary bytes: {up_res.status_code} - {up_res.text}")
+
+            self._wait_until_ready(container_id, on_progress=on_progress)
+            media_id = self._publish_container(container_id)
+            logger.info(f"Successfully published local Story! ID: {media_id}")
+            return {
+                "success": True,
+                "media_id": media_id,
+                "container_id": container_id,
+                "status": "PUBLISHED_STORY"
+            }
+        except Exception as e:
+            logger.error(f"Failed to publish local story: {e}")
+            return {"success": False, "error": str(e)}
 
     def _get_media_permalink(self, media_id: str) -> Optional[str]:
         """Queries Meta Graph API for the public Instagram post permalink (with shortcode)."""
