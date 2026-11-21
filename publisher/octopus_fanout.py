@@ -1,7 +1,7 @@
 import os
 import time
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import List, Dict, Any, Optional, Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -151,7 +151,8 @@ class OctopusFanoutEngine:
         caption: str,
         dry_run: bool = True,
         extra_telemetry: Optional[Dict[str, Any]] = None,
-        on_account_progress: Optional[Callable[[str], None]] = None
+        on_account_progress: Optional[Callable[[str], None]] = None,
+        auto_share_to_story: bool = False
     ) -> Dict[str, Any]:
         """Publishes one anti-shadowbanned reel variation to one specific Instagram account with staggered scheduling."""
         local_candidates = [
@@ -167,6 +168,8 @@ class OctopusFanoutEngine:
             access_token=account.get("access_token")
         )
 
+        auto_story = auto_share_to_story or bool(account.get("auto_share_to_story")) or bool(extra_telemetry and extra_telemetry.get("auto_share_to_story"))
+
         # When local video file is present, binary stream directly to Meta Resumable Upload API
         # This completely avoids Meta Error 2207076 (unreachable localhost/127.0.0.1 public URLs)
         if local_file and (not dry_run or "localhost" in settings.PUBLIC_BASE_URL):
@@ -174,6 +177,8 @@ class OctopusFanoutEngine:
             result = publisher.publish_local_reel(
                 local_video_path=str(local_file),
                 caption=caption,
+                share_to_feed=True,
+                auto_share_to_story=auto_story,
                 dry_run=dry_run,
                 on_progress=on_account_progress
             )
@@ -182,6 +187,8 @@ class OctopusFanoutEngine:
             result = publisher.publish_reel(
                 video_public_url=public_url,
                 caption=caption,
+                share_to_feed=True,
+                auto_share_to_story=auto_story,
                 dry_run=dry_run,
                 on_progress=on_account_progress
             )
@@ -194,13 +201,14 @@ class OctopusFanoutEngine:
                 "status": "PUBLISHED",
                 "instagram_media_id": media_id,
                 "instagram_post_url": post_url,
-                "published_at": datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+                "published_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
             })
             res_dict = {
                 "account_id": account["id"],
                 "handle": account["handle"],
                 "success": True,
                 "post_url": post_url,
+                "story_result": result.get("story_result"),
                 "media_hash": extra.get("media_hash", ""),
                 "scheduled_offset": extra.get("scheduled_offset", "+0m 00s"),
                 "caption_snippet": (caption[:90] + "...") if len(caption) > 90 else caption
@@ -237,13 +245,16 @@ class OctopusFanoutEngine:
 
         master_rendered = reel.get("rendered_video_path")
         is_pre_rendered = bool(master_rendered and Path(master_rendered).exists())
-        staggered_schedule = AntiShadowbanEngine.get_staggered_schedule(len(target_accounts), mode=fanout_mode)
 
         # Pre-synthesize multi-account distinct angles and hooks for dance/entertainment
         is_dance_niche = any(
             (a.get("niche_id") or a.get("niche", "")) in ("girls_dance", "girls", "girls_party")
             for a in target_accounts
         )
+        resolved_fanout_mode = fanout_mode
+        if resolved_fanout_mode == "balanced" and is_dance_niche:
+            resolved_fanout_mode = "parallel_stealth"
+        staggered_schedule = AntiShadowbanEngine.get_staggered_schedule(len(target_accounts), mode=resolved_fanout_mode)
         dance_packages = []
         if is_dance_niche:
             try:
@@ -314,16 +325,19 @@ class OctopusFanoutEngine:
                 "published_at": None
             })
 
+            auto_story = bool(account.get("auto_share_to_story", False))
             tasks.append({
                 "log_id": log_id,
                 "account": account,
                 "filename": rendered_filename,
                 "caption": caption,
                 "offset_seconds": int(sched.get("offset_seconds", 0)),
+                "auto_share_to_story": auto_story,
                 "telemetry": {
                     "media_hash": file_hash[:16],
                     "scheduled_offset": sched["offset_display"],
-                    "scheduled_iso": sched["scheduled_iso"]
+                    "scheduled_iso": sched["scheduled_iso"],
+                    "auto_share_to_story": auto_story
                 }
             })
 
@@ -373,7 +387,8 @@ class OctopusFanoutEngine:
                         sleep_fn(wait)
                 fut = executor.submit(
                     self.publish_single_account,
-                    t["log_id"], t["account"], t["filename"], t["caption"], dry_run, t.get("telemetry")
+                    t["log_id"], t["account"], t["filename"], t["caption"], dry_run, t.get("telemetry"),
+                    auto_share_to_story=bool(t.get("auto_share_to_story", False))
                 )
                 futures[fut] = t["account"]["handle"]
 

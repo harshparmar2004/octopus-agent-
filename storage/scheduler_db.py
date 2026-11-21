@@ -257,12 +257,13 @@ def was_posted_recently(shortcode: str, days: int = 14) -> bool:
 # Niche schedules
 # ---------------------------------------------------------------------------
 def _default_schedule(niche_id: str) -> Dict[str, Any]:
+    default_fanout = "parallel_stealth" if niche_id in ("girls_dance", "girls", "girls_party") else "balanced"
     return {
         "niche_id": niche_id,
         "slot_times": list(DEFAULT_SLOT_TIMES),
         "timezone": DEFAULT_TIMEZONE,
         "jitter_minutes": 8,
-        "fanout_mode": "balanced",
+        "fanout_mode": default_fanout,
         "approval_mode": "telegram_timeout",
         "approval_timeout_minutes": 20,
         "min_score": 35.0,

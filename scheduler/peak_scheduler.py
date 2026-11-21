@@ -289,8 +289,10 @@ class PeakTimeScheduler:
                 if not reel_id:
                     update_candidate(cand["id"], {"status": "REJECTED", "score_reason": "Build failed (download/render)"})
                     continue
-                prepared = self.fanout.prepare_broadcast(reel_id, account_ids=account_ids,
-                                                         fanout_mode=sched.get("fanout_mode", "balanced"))
+                fan_mode = sched.get("fanout_mode")
+                if not fan_mode or (fan_mode == "balanced" and niche_id in ("girls_dance", "girls", "girls_party")):
+                    fan_mode = "parallel_stealth"
+                prepared = self.fanout.prepare_broadcast(reel_id, account_ids=account_ids, fanout_mode=fan_mode)
                 if not prepared.get("success"):
                     update_candidate(cand["id"], {"status": "REJECTED", "score_reason": prepared.get("error", "prepare failed")})
                     continue

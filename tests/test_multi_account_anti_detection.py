@@ -170,3 +170,30 @@ def test_07_meta_publisher_story_support():
     assert "simulated_media_id" in story_res
     print("[PASS] MetaReelsPublisher Story publication & auto_share_to_story verified in dry-run mode.")
 
+def test_08_fanout_stealth_story_integration():
+    from publisher.octopus_fanout import OctopusFanoutEngine
+    engine = OctopusFanoutEngine()
+    
+    mock_account = {
+        "id": "cute_aarohi_007",
+        "handle": "@cute.aarohi.007",
+        "display_name": "Cute Aarohi",
+        "niche": "girls_dance",
+        "niche_id": "girls_dance",
+        "auto_share_to_story": True
+    }
+    
+    res = engine.publish_single_account(
+        log_id=999999,
+        account=mock_account,
+        rendered_filename="nonexistent.mp4",
+        caption="Test caption with #dance #party",
+        dry_run=True,
+        auto_share_to_story=True
+    )
+    assert res["success"] is True
+    assert res.get("story_result") is not None
+    assert res["story_result"]["success"] is True
+    print("[PASS] OctopusFanoutEngine Story auto-repost integration verified.")
+
+
