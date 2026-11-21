@@ -6,7 +6,7 @@ import requests
 from pathlib import Path
 from typing import Optional, Dict, List, Any
 from fastapi import FastAPI, BackgroundTasks, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -148,6 +148,16 @@ class BulkNicheSourcesRequest(BaseModel):
 
 class TelegramPingRequest(BaseModel):
     chat_id: Optional[str] = None
+
+class MetaCredentialsRequest(BaseModel):
+    app_id: Optional[str] = None
+    app_secret: Optional[str] = None
+    redirect_uri: Optional[str] = None
+
+class MetaExchangeRequest(BaseModel):
+    access_token: str
+    app_id: Optional[str] = None
+    app_secret: Optional[str] = None
 
 class TelegramConfigRequest(BaseModel):
     bot_token: str
@@ -884,6 +894,128 @@ def save_meta_token(req: MetaTokenRequest):
         "test": test_res,
         "message": "Meta Graph API Access Token saved successfully!"
     }
+
+# ==================== META 1-CLICK OAUTH & PERMANENT TOKEN API ====================
+
+@app.get("/api/auth/meta/login")
+def meta_oauth_login(redirect: bool = False, app_id: Optional[str] = None):
+    aid = app_id or getattr(settings, "META_APP_ID", "") or os.getenv("META_APP_ID", "")
+    if not aid:
+        raise HTTPException(status_code=400, detail="META_APP_ID not configured. Please provide it in settings or .env")
+    oauth_url = MetaReelsPublisher.get_oauth_url(app_id=aid)
+    if redirect:
+        return RedirectResponse(oauth_url)
+    return {"oauth_url": oauth_url, "app_id": aid}
+
+@app.get("/api/auth/meta/callback", response_class=HTMLResponse)
+def meta_oauth_callback(
+    code: Optional[str] = None,
+    error: Optional[str] = None,
+    error_reason: Optional[str] = None,
+    error_description: Optional[str] = None
+):
+    if error or not code:
+        err_msg = error_description or error_reason or error or "OAuth authorization was cancelled or failed."
+        html_error = f"""<!DOCTYPE html>
+<html>
+<head>
+    <title>Meta Connection Failed</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-[#1C1917] text-white flex items-center justify-center min-h-screen p-4">
+    <div class="max-w-md w-full bg-[#292524] border border-rose-500/30 rounded-2xl p-6 text-center shadow-2xl">
+        <div class="w-12 h-12 rounded-full bg-rose-500/10 text-rose-400 mx-auto flex items-center justify-center text-2xl mb-4 font-bold">✕</div>
+        <h1 class="text-lg font-bold text-rose-300 mb-2">Meta Connection Failed</h1>
+        <p class="text-xs text-gray-300 mb-6 bg-black/40 p-3 rounded-lg font-mono text-left">{err_msg}</p>
+        <button onclick="window.close()" class="px-5 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold rounded-lg transition-all">Close Window</button>
+    </div>
+</body>
+</html>"""
+        return HTMLResponse(content=html_error, status_code=400)
+
+    try:
+        res = MetaReelsPublisher.process_oauth_callback(code)
+        count = res.get("accounts_discovered", 0)
+        acc_list = res.get("accounts", [])
+        acc_badges = "".join([f'<div class="flex items-center gap-2 p-2 bg-emerald-950/40 border border-emerald-500/30 rounded-lg text-left"><span class="text-emerald-400 font-bold text-xs">{a.get("handle")}</span><span class="text-[10px] text-gray-400 ml-auto font-mono">{a.get("display_name")}</span></div>' for a in acc_list])
+        if not acc_badges:
+            acc_badges = '<p class="text-xs text-amber-300">User token received, but no linked Instagram Business accounts were returned. Ensure your Instagram account is switched to Professional/Business and linked to a Facebook Page.</p>'
+
+        html_success = f"""<!DOCTYPE html>
+<html>
+<head>
+    <title>Meta Instagram Connected Successfully</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-[#1C1917] text-white flex items-center justify-center min-h-screen p-4">
+    <div class="max-w-lg w-full bg-[#292524] border border-emerald-500/40 rounded-2xl p-6 text-center shadow-2xl">
+        <div class="w-14 h-14 rounded-full bg-emerald-500/10 text-emerald-400 mx-auto flex items-center justify-center text-3xl mb-4 font-bold">✓</div>
+        <h1 class="text-xl font-bold text-emerald-400 mb-1">1-Click Meta Login Success!</h1>
+        <p class="text-xs text-gray-300 mb-4">Direct permanent access tokens generated & populated automatically.</p>
+        
+        <div class="bg-black/50 border border-white/5 rounded-xl p-4 mb-6 space-y-2">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-gray-400 text-left">Connected Instagram Profiles ({count})</div>
+            <div class="space-y-1.5 max-h-48 overflow-y-auto pr-1">{acc_badges}</div>
+        </div>
+
+        <div class="flex items-center justify-center gap-3">
+            <button onclick="if(window.opener){{window.opener.location.reload(); window.close();}} else {{window.location.href='/';}}" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg transition-all shadow-lg">Back to Dashboard</button>
+            <button onclick="window.close()" class="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-gray-300 text-xs font-medium rounded-lg transition-all">Close</button>
+        </div>
+    </div>
+    <script>
+        if (window.opener) {{
+            try {{ window.opener.postMessage({{ type: "META_CONNECTED", count: {count} }}, "*"); }} catch(e) {{}}
+            setTimeout(() => {{ window.opener.location.reload(); window.close(); }}, 3000);
+        }}
+    </script>
+</body>
+</html>"""
+        return HTMLResponse(content=html_success)
+    except Exception as e:
+        logger.error(f"Error handling Meta OAuth callback: {e}")
+        return HTMLResponse(content=f"<h3>OAuth Handshake Error</h3><p>{e}</p>", status_code=500)
+
+@app.post("/api/auth/meta/exchange")
+def exchange_meta_token(req: MetaExchangeRequest):
+    return MetaReelsPublisher.upgrade_and_save_token(
+        token=req.access_token,
+        app_id=req.app_id,
+        app_secret=req.app_secret
+    )
+
+@app.get("/api/auth/meta/status")
+def get_meta_auth_status():
+    token = getattr(settings, "META_GRAPH_ACCESS_TOKEN", "") or os.getenv("META_GRAPH_ACCESS_TOKEN", "")
+    app_id = getattr(settings, "META_APP_ID", "") or os.getenv("META_APP_ID", "")
+    app_secret = getattr(settings, "META_APP_SECRET", "") or os.getenv("META_APP_SECRET", "")
+    
+    if not token:
+        return {
+            "connected": False,
+            "has_app_id": bool(app_id),
+            "has_app_secret": bool(app_secret),
+            "message": "No Meta Access Token configured."
+        }
+        
+    insp = MetaReelsPublisher.inspect_token(token, app_id=app_id, app_secret=app_secret)
+    return {
+        "connected": insp.get("is_valid", False) or insp.get("valid", False),
+        "app_id": app_id,
+        "has_app_secret": bool(app_secret),
+        "token_preview": f"{token[:8]}...{token[-6:]}" if len(token) > 14 else "***",
+        "inspection": insp
+    }
+
+@app.post("/api/auth/meta/save_credentials")
+def save_meta_app_credentials(req: MetaCredentialsRequest):
+    MetaReelsPublisher._save_tokens_to_env(
+        access_token=getattr(settings, "META_GRAPH_ACCESS_TOKEN", ""),
+        ig_user_id=getattr(settings, "INSTAGRAM_USER_ID", ""),
+        app_id=req.app_id or "",
+        app_secret=req.app_secret or ""
+    )
+    return {"status": "success", "message": "Saved Meta App credentials successfully."}
 
 @app.post("/api/telegram/save_config")
 def save_telegram_config(req: TelegramConfigRequest):

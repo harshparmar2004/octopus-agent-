@@ -63,6 +63,9 @@ class Settings:
     INSTAGRAM_USER_ID = IG_USER_ID
     META_GRAPH_ACCESS_TOKEN = META_ACCESS_TOKEN
     META_INSTAGRAM_ACCOUNT_ID = IG_USER_ID
+    META_APP_ID = os.getenv("META_APP_ID", "")
+    META_APP_SECRET = os.getenv("META_APP_SECRET", "")
+    META_REDIRECT_URI = os.getenv("META_REDIRECT_URI", "http://localhost:8000/api/auth/meta/callback")
     
     # LLM Settings (Groq, Ollama, Gemini, OpenAI, Claude, Grok)
     GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")

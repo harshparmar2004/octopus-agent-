@@ -1,3 +1,4 @@
+import os
 import time
 import logging
 from typing import Optional, Dict, Any, List, Callable
@@ -438,15 +439,308 @@ class MetaReelsPublisher:
             res = requests.get(me_url, params={"fields": "id,name", "access_token": access_token}, timeout=10)
             if res.status_code == 200:
                 me_data = res.json()
+                if isinstance(me_data, dict) and me_data.get("id"):
+                    return {
+                        "valid": True,
+                        "id": me_data.get("id"),
+                        "name": me_data.get("name"),
+                        "type": "PAGE_OR_USER_TOKEN",
+                        "status": "ACTIVE"
+                    }
                 return {
-                    "valid": True,
-                    "id": me_data.get("id"),
-                    "name": me_data.get("name"),
-                    "type": "PAGE_OR_USER_TOKEN",
-                    "status": "ACTIVE"
+                    "valid": False,
+                    "error": "Token is inactive, expired, or missing permissions."
                 }
             else:
-                err_msg = res.json().get("error", {}).get("message", res.text[:150])
+                try:
+                    err_msg = res.json().get("error", {}).get("message", res.text[:150])
+                except Exception:
+                    err_msg = res.text[:150]
                 return {"valid": False, "error": err_msg}
         except Exception as e:
             return {"valid": False, "error": str(e)}
+
+    @classmethod
+    def get_oauth_url(
+        cls,
+        app_id: Optional[str] = None,
+        redirect_uri: Optional[str] = None,
+        state: str = "octopus_meta_oauth",
+        version: Optional[str] = None
+    ) -> str:
+        """
+        Builds the 1-Click Meta OAuth authorization dialog URL.
+        """
+        aid = app_id or getattr(settings, "META_APP_ID", "") or os.getenv("META_APP_ID", "")
+        red_uri = redirect_uri or getattr(settings, "META_REDIRECT_URI", "") or "http://localhost:8000/api/auth/meta/callback"
+        v = version or settings.META_GRAPH_VERSION
+        scopes = [
+            "pages_show_list",
+            "pages_read_engagement",
+            "pages_manage_posts",
+            "instagram_basic",
+            "instagram_content_publish",
+            "business_management"
+        ]
+        return (
+            f"https://www.facebook.com/{v}/dialog/oauth"
+            f"?client_id={aid}"
+            f"&redirect_uri={requests.utils.quote(red_uri)}"
+            f"&scope={','.join(scopes)}"
+            f"&response_type=code"
+            f"&state={state}"
+        )
+
+    @classmethod
+    def exchange_code_for_user_token(
+        cls,
+        code: str,
+        app_id: Optional[str] = None,
+        app_secret: Optional[str] = None,
+        redirect_uri: Optional[str] = None,
+        version: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """
+        Exchanges temporary OAuth authorization code for short-lived user access token.
+        """
+        aid = app_id or getattr(settings, "META_APP_ID", "") or os.getenv("META_APP_ID", "")
+        sec = app_secret or getattr(settings, "META_APP_SECRET", "") or os.getenv("META_APP_SECRET", "")
+        red_uri = redirect_uri or getattr(settings, "META_REDIRECT_URI", "") or "http://localhost:8000/api/auth/meta/callback"
+        v = version or settings.META_GRAPH_VERSION
+
+        url = f"https://graph.facebook.com/{v}/oauth/access_token"
+        params = {
+            "client_id": aid,
+            "client_secret": sec,
+            "redirect_uri": red_uri,
+            "code": code
+        }
+        res = requests.get(url, params=params, timeout=15)
+        if res.status_code == 200:
+            return res.json()
+        err = res.json().get("error", {}).get("message", res.text[:200])
+        raise RuntimeError(f"Code exchange failed ({res.status_code}): {err}")
+
+    @classmethod
+    def exchange_for_long_lived_user_token(
+        cls,
+        short_lived_token: str,
+        app_id: Optional[str] = None,
+        app_secret: Optional[str] = None,
+        version: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """
+        Exchanges a short-lived user access token for a 60-day long-lived user token.
+        """
+        aid = app_id or getattr(settings, "META_APP_ID", "") or os.getenv("META_APP_ID", "")
+        sec = app_secret or getattr(settings, "META_APP_SECRET", "") or os.getenv("META_APP_SECRET", "")
+        v = version or settings.META_GRAPH_VERSION
+
+        if not aid or not sec:
+            logger.warning("META_APP_ID or META_APP_SECRET missing; cannot exchange for long-lived token")
+            return {"access_token": short_lived_token, "is_long_lived": False}
+
+        url = f"https://graph.facebook.com/{v}/oauth/access_token"
+        params = {
+            "grant_type": "fb_exchange_token",
+            "client_id": aid,
+            "client_secret": sec,
+            "fb_exchange_token": short_lived_token
+        }
+        res = requests.get(url, params=params, timeout=15)
+        if res.status_code == 200:
+            data = res.json()
+            data["is_long_lived"] = True
+            return data
+        logger.warning(f"Long-lived exchange failed ({res.status_code}): {res.text[:150]}")
+        return {"access_token": short_lived_token, "is_long_lived": False}
+
+    @classmethod
+    def inspect_token(
+        cls,
+        access_token: str,
+        app_id: Optional[str] = None,
+        app_secret: Optional[str] = None,
+        version: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """
+        Inspects token longevity, scopes, and target identity via Meta debug_token endpoint.
+        """
+        if not access_token:
+            return {"is_valid": False, "error": "No token provided"}
+        aid = app_id or getattr(settings, "META_APP_ID", "") or os.getenv("META_APP_ID", "")
+        sec = app_secret or getattr(settings, "META_APP_SECRET", "") or os.getenv("META_APP_SECRET", "")
+        v = version or settings.META_GRAPH_VERSION
+
+        app_token = f"{aid}|{sec}" if aid and sec else access_token
+        url = f"https://graph.facebook.com/{v}/debug_token"
+        params = {
+            "input_token": access_token,
+            "access_token": app_token
+        }
+        try:
+            res = requests.get(url, params=params, timeout=12)
+            if res.status_code == 200:
+                data = res.json().get("data", {})
+                expires_at = data.get("expires_at", 0)
+                is_permanent = (expires_at == 0 or data.get("type", "").upper() == "PAGE")
+                return {
+                    "is_valid": data.get("is_valid", False),
+                    "app_id": data.get("app_id"),
+                    "application": data.get("application"),
+                    "type": data.get("type"),
+                    "expires_at": expires_at,
+                    "is_permanent": is_permanent,
+                    "longevity_label": "Permanent (Never Expires)" if is_permanent else f"Expires at timestamp {expires_at}",
+                    "scopes": data.get("scopes", []),
+                    "user_id": data.get("user_id")
+                }
+            return cls.test_token_validity(access_token, version=v)
+        except Exception as e:
+            return {"is_valid": False, "error": str(e)}
+
+    @classmethod
+    def process_oauth_callback(
+        cls,
+        code: str,
+        app_id: Optional[str] = None,
+        app_secret: Optional[str] = None,
+        redirect_uri: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """
+        Executes the entire 1-Click Meta handshake:
+        1. Code -> Short-Lived User Token
+        2. Short-Lived User Token -> 60-Day Long-Lived User Token
+        3. Long-Lived Token -> Permanent Page Access Tokens & Linked Instagram Accounts
+        4. Saves discovered accounts to DB & updates .env
+        """
+        aid = app_id or getattr(settings, "META_APP_ID", "") or os.getenv("META_APP_ID", "")
+        sec = app_secret or getattr(settings, "META_APP_SECRET", "") or os.getenv("META_APP_SECRET", "")
+        red_uri = redirect_uri or getattr(settings, "META_REDIRECT_URI", "") or "http://localhost:8000/api/auth/meta/callback"
+
+        short_lived = cls.exchange_code_for_user_token(code, aid, sec, red_uri)
+        short_token = short_lived.get("access_token", "")
+
+        best_token = short_token
+        if sec:
+            try:
+                long_lived = cls.exchange_for_long_lived_user_token(short_token, aid, sec)
+                best_token = long_lived.get("access_token") or short_token
+            except Exception as ex_err:
+                logger.warning(f"Could not exchange for long-lived user token: {ex_err}")
+
+        discovered = cls.discover_instagram_accounts(best_token)
+
+        from storage.db import add_or_update_account
+        for acc in discovered:
+            add_or_update_account(acc)
+
+        primary_token = best_token
+        primary_ig_id = ""
+        if discovered:
+            primary_token = discovered[0].get("access_token") or best_token
+            primary_ig_id = discovered[0].get("ig_user_id") or ""
+
+        cls._save_tokens_to_env(access_token=primary_token, ig_user_id=primary_ig_id, app_id=aid, app_secret=sec)
+
+        return {
+            "success": True,
+            "accounts_discovered": len(discovered),
+            "accounts": discovered,
+            "primary_ig_user_id": primary_ig_id,
+            "token_type": "PERMANENT_PAGE_TOKEN" if discovered else "USER_ACCESS_TOKEN",
+            "message": f"Successfully connected {len(discovered)} Instagram accounts with permanent tokens!"
+        }
+
+    @classmethod
+    def upgrade_and_save_token(
+        cls,
+        token: str,
+        app_id: Optional[str] = None,
+        app_secret: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """
+        1-Click Token Upgrade: Takes any token (short-lived or long-lived), converts it to
+        Permanent Page Tokens, discovers all linked Instagram accounts, and saves them.
+        """
+        clean_token = token.strip()
+        aid = app_id or getattr(settings, "META_APP_ID", "") or os.getenv("META_APP_ID", "")
+        sec = app_secret or getattr(settings, "META_APP_SECRET", "") or os.getenv("META_APP_SECRET", "")
+
+        best_token = clean_token
+        if aid and sec:
+            try:
+                long_res = cls.exchange_for_long_lived_user_token(clean_token, aid, sec)
+                best_token = long_res.get("access_token") or clean_token
+            except Exception as e:
+                logger.warning(f"Could not convert token to long-lived: {e}")
+
+        discovered = cls.discover_instagram_accounts(best_token)
+
+        from storage.db import add_or_update_account
+        for acc in discovered:
+            add_or_update_account(acc)
+
+        primary_token = discovered[0].get("access_token") if discovered else best_token
+        primary_ig_id = discovered[0].get("ig_user_id") if discovered else ""
+
+        cls._save_tokens_to_env(access_token=primary_token, ig_user_id=primary_ig_id, app_id=aid, app_secret=sec)
+
+        return {
+            "success": True,
+            "discovered_count": len(discovered),
+            "accounts": discovered,
+            "is_permanent": bool(discovered),
+            "primary_ig_user_id": primary_ig_id,
+            "message": f"Successfully upgraded and saved {len(discovered)} Instagram accounts with permanent access tokens."
+        }
+
+    @staticmethod
+    def _save_tokens_to_env(access_token: str, ig_user_id: str = "", app_id: str = "", app_secret: str = "") -> None:
+        """Helper to safely write Meta tokens and IDs to .env file."""
+        env_path = settings.BASE_DIR / ".env"
+        lines = []
+        if env_path.exists():
+            with open(env_path, "r", encoding="utf-8") as f:
+                lines = f.readlines()
+
+        keys_to_update = {
+            "META_GRAPH_ACCESS_TOKEN": access_token,
+        }
+        if ig_user_id:
+            keys_to_update["INSTAGRAM_USER_ID"] = ig_user_id
+        if app_id:
+            keys_to_update["META_APP_ID"] = app_id
+        if app_secret:
+            keys_to_update["META_APP_SECRET"] = app_secret
+
+        updated_keys = set()
+        new_lines = []
+        for line in lines:
+            matched = False
+            for k, val in keys_to_update.items():
+                if line.startswith(f"{k}="):
+                    new_lines.append(f"{k}={val}\n")
+                    updated_keys.add(k)
+                    matched = True
+                    break
+            if not matched:
+                new_lines.append(line)
+
+        for k, val in keys_to_update.items():
+            if k not in updated_keys and val:
+                new_lines.append(f"{k}={val}\n")
+
+        with open(env_path, "w", encoding="utf-8") as f:
+            f.writelines(new_lines)
+
+        settings.META_ACCESS_TOKEN = access_token
+        settings.META_GRAPH_ACCESS_TOKEN = access_token
+        if ig_user_id:
+            settings.IG_USER_ID = ig_user_id
+            settings.INSTAGRAM_USER_ID = ig_user_id
+        if app_id:
+            settings.META_APP_ID = app_id
+        if app_secret:
+            settings.META_APP_SECRET = app_secret
+        logger.info("Updated Meta credentials in .env and runtime settings")

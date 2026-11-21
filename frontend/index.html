@@ -2622,25 +2622,54 @@
           <div id="llmTestResult" class="hidden p-3 rounded-md text-xs font-semibold"></div>
         </div>
 
-        <!-- Section A: Meta Graph API Setup & Auto-Discovery -->
-        <div class="cloud-card rounded-lg p-6 space-y-4">
-          <div class="border-b border-[#E8DCD1] pb-3">
-            <h3 class="text-base font-bold text-[#1C1917] flex items-center gap-2">
-              <span>🚀 Meta Graph API Connector & Mass Account Importer</span>
-            </h3>
-            <p class="text-xs text-[#78716C] mt-0.5">Connect your Meta Developer App or Long-Lived Token to automatically discover and import dozens of linked Instagram Business accounts in 1 click.</p>
+        <!-- Section A: Meta Graph API 1-Click Login & Permanent Token Connector -->
+        <div class="cloud-card rounded-lg p-6 space-y-5">
+          <div class="border-b border-[#E8DCD1] pb-3 flex flex-wrap justify-between items-center gap-2">
+            <div>
+              <h3 class="text-base font-bold text-[#1C1917] flex items-center gap-2">
+                <span>🚀 Meta 1-Click Login & Permanent Access Token Connector</span>
+                <span id="metaTokenBadge" class="text-[10px] px-2.5 py-0.5 rounded-full font-bold border bg-gray-100 text-gray-600 border-gray-200">● Checking Status...</span>
+              </h3>
+              <p class="text-xs text-[#78716C] mt-0.5">Eliminate manual token copying forever. Authenticate once via Meta OAuth to automatically generate <strong>Permanent Page Tokens</strong> that never expire.</p>
+            </div>
+            <button onclick="start1ClickMetaLogin()" class="orange-gradient-btn px-5 py-2.5 text-white font-bold text-xs rounded-md shadow-sm flex items-center gap-2 hover:opacity-95 transition">
+              <span>🔗 1-Click Login with Meta</span>
+            </button>
           </div>
 
+          <!-- OAuth App Credentials Row -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 bg-[#FAF8F5] p-3.5 rounded-md border border-[#E8DCD1]">
+            <div>
+              <label class="block text-[11px] font-bold text-[#1C1917] mb-1">Meta App ID</label>
+              <input id="metaAppIdInput" type="text" placeholder="e.g. 1657425335920029" 
+                class="w-full bg-white border border-[#E8DCD1] rounded px-3 py-1.5 text-xs text-[#1C1917] font-mono focus:outline-none focus:border-[#C86237]">
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-[#1C1917] mb-1">Meta App Secret</label>
+              <input id="metaAppSecretInput" type="password" placeholder="From Meta App Dashboard > Basic" 
+                class="w-full bg-white border border-[#E8DCD1] rounded px-3 py-1.5 text-xs text-[#1C1917] font-mono focus:outline-none focus:border-[#C86237]">
+            </div>
+            <div class="flex items-end">
+              <button onclick="saveMetaAppCredentials()" class="w-full py-1.5 bg-[#FAF8F5] hover:bg-[#F3EDE4] border border-[#E8DCD1] text-xs font-bold text-[#1C1917] rounded transition">
+                💾 Save App Credentials
+              </button>
+            </div>
+          </div>
+
+          <!-- Manual / Existing Token Quick Upgrade -->
           <div class="space-y-3">
-            <label class="block text-xs font-bold text-[#1C1917]">Meta Long-Lived User or System Access Token</label>
+            <div class="flex justify-between items-center">
+              <label class="block text-xs font-bold text-[#1C1917]">Or Paste Any Token (Short-Lived or System) & Auto-Convert to Permanent</label>
+              <span id="metaTokenLongevity" class="text-[11px] font-mono text-[#78716C]"></span>
+            </div>
             <div class="flex gap-3">
               <input id="metaDiscoveryToken" type="password" placeholder="EAAB..." 
                 class="flex-1 bg-[#FAF8F5] border border-[#E8DCD1] rounded-md px-4 py-2 text-xs text-[#1C1917] font-mono focus:outline-none focus:border-[#C86237]">
               <button onclick="testMetaToken()" class="px-4 py-2 bg-[#FAF8F5] hover:bg-[#F3EDE4] border border-[#E8DCD1] text-xs font-bold text-[#1C1917] rounded-md transition">
                 🔍 Test Health
               </button>
-              <button onclick="discoverMetaPages()" class="orange-gradient-btn px-5 py-2 text-white font-bold text-xs rounded-md shadow-sm whitespace-nowrap">
-                ⚡ Auto-Discover & Import Pages
+              <button onclick="upgradeTokenToPermanent()" class="orange-gradient-btn px-5 py-2 text-white font-bold text-xs rounded-md shadow-sm whitespace-nowrap">
+                ⚡ Convert to Permanent & Import All
               </button>
             </div>
             <div id="tokenHealthResult" class="text-xs hidden p-3 rounded-md"></div>
@@ -4747,6 +4776,130 @@
     }
 
     // Meta API Discovery & Settings
+    async function initMetaAuthStatus() {
+      try {
+        const res = await fetch("/api/auth/meta/status");
+        if (!res.ok) return;
+        const data = await res.json();
+        const badge = document.getElementById("metaTokenBadge");
+        const longevity = document.getElementById("metaTokenLongevity");
+        const appIdInput = document.getElementById("metaAppIdInput");
+        
+        if (data.app_id && appIdInput && !appIdInput.value) {
+          appIdInput.value = data.app_id;
+        }
+
+        if (data.connected) {
+          const insp = data.inspection || {};
+          const isPerm = insp.is_permanent || insp.expires_at === 0 || insp.type === "PAGE";
+          if (isPerm) {
+            badge.className = "text-[10px] px-2.5 py-0.5 rounded-full font-bold border bg-emerald-50 text-emerald-800 border-emerald-300";
+            badge.innerText = "● Permanent Page Token (Never Expires)";
+          } else {
+            badge.className = "text-[10px] px-2.5 py-0.5 rounded-full font-bold border bg-amber-50 text-amber-800 border-amber-300";
+            badge.innerText = "● Temporary Token (Convert Recommended)";
+          }
+          if (longevity) {
+            longevity.innerText = `Token: ${data.token_preview} | ${insp.longevity_label || 'Active'}`;
+          }
+        } else {
+          badge.className = "text-[10px] px-2.5 py-0.5 rounded-full font-bold border bg-rose-50 text-rose-800 border-rose-300";
+          badge.innerText = "○ Not Connected";
+        }
+      } catch (e) {
+        console.warn("Failed to check Meta auth status:", e);
+      }
+    }
+
+    function start1ClickMetaLogin() {
+      const appId = document.getElementById("metaAppIdInput").value.trim();
+      const url = appId ? `/api/auth/meta/login?redirect=true&app_id=${encodeURIComponent(appId)}` : `/api/auth/meta/login?redirect=true`;
+      
+      const width = 680;
+      const height = 750;
+      const left = (window.innerWidth - width) / 2;
+      const top = (window.innerHeight - height) / 2;
+      
+      const popup = window.open(
+        url,
+        "MetaOAuth",
+        `width=${width},height=${height},top=${top},left=${left},scrollbars=yes,status=no,resizable=yes`
+      );
+      if (!popup) {
+        window.location.href = url;
+      }
+    }
+
+    window.addEventListener("message", function(event) {
+      if (event.data && event.data.type === "META_CONNECTED") {
+        alert(`🎉 Successfully connected with Meta! ${event.data.count} Instagram account(s) ready.`);
+        initMetaAuthStatus();
+        loadDashboard();
+      }
+    });
+
+    async function saveMetaAppCredentials() {
+      const appId = document.getElementById("metaAppIdInput").value.trim();
+      const appSec = document.getElementById("metaAppSecretInput").value.trim();
+      if (!appId && !appSec) return alert("Please enter App ID or App Secret to save");
+
+      const res = await fetch("/api/auth/meta/save_credentials", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ app_id: appId, app_secret: appSec })
+      });
+      const data = await res.json();
+      alert("✅ Meta App credentials saved successfully!");
+      initMetaAuthStatus();
+    }
+
+    async function upgradeTokenToPermanent() {
+      const token = document.getElementById("metaDiscoveryToken").value.trim();
+      const appId = document.getElementById("metaAppIdInput").value.trim();
+      const appSec = document.getElementById("metaAppSecretInput").value.trim();
+      if (!token) return alert("Please paste an access token to upgrade");
+
+      const resBox = document.getElementById("tokenHealthResult");
+      resBox.className = "text-xs block p-3 bg-amber-50 text-amber-800 border border-amber-200 rounded-md";
+      resBox.innerText = "Upgrading token to Permanent Page Access Token and discovering linked accounts...";
+      resBox.classList.remove("hidden");
+
+      try {
+        const res = await fetch("/api/auth/meta/exchange", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ access_token: token, app_id: appId, app_secret: appSec })
+        });
+        const data = await res.json();
+        if (data.success) {
+          discoveredAccountsCache = data.accounts || [];
+          resBox.className = "text-xs block p-3 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-md font-bold";
+          resBox.innerText = `✅ Success! Generated Permanent Page Access Token and imported ${data.discovered_count} Instagram account(s).`;
+          
+          const container = document.getElementById("discoveredPagesContainer");
+          const list = document.getElementById("discoveredList");
+          document.getElementById("discoveredHeader").innerText = `Discovered Instagram Pages (${discoveredAccountsCache.length})`;
+          container.classList.remove("hidden");
+          list.innerHTML = discoveredAccountsCache.map(acc => `
+            <div class="p-3 bg-white border border-[#E8DCD1] rounded-md text-xs space-y-1 shadow-2xs">
+              <div class="font-bold text-[#1C1917]">${acc.handle}</div>
+              <div class="text-[10px] text-[#78716C]">${acc.display_name}</div>
+              <div class="text-[10px] text-emerald-700 font-bold">● Permanent Page Token</div>
+            </div>
+          `).join("");
+
+          initMetaAuthStatus();
+          loadDashboard();
+        } else {
+          resBox.className = "text-xs block p-3 bg-rose-50 text-rose-800 border border-rose-200 rounded-md font-bold";
+          resBox.innerText = `❌ Error: ${data.message || "Could not upgrade token"}`;
+        }
+      } catch (err) {
+        resBox.className = "text-xs block p-3 bg-rose-50 text-rose-800 border border-rose-200 rounded-md font-bold";
+        resBox.innerText = `❌ Error: ${err}`;
+      }
+    }
+
     async function testMetaToken() {
       const token = document.getElementById("metaDiscoveryToken").value.trim();
       const resBox = document.getElementById("tokenHealthResult");
@@ -7069,6 +7222,7 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
 
     // Startup
     loadDashboard();
+    initMetaAuthStatus();
     loadLlmSettings();
     loadGeminiSettings();
     fetchPipelineState();
