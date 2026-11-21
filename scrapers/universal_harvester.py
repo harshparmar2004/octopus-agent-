@@ -386,6 +386,20 @@ class UniversalContentHarvester:
 
         except Exception as ydl_err:
             err_str = str(ydl_err)
+            if platform == "instagram":
+                try:
+                    from scrapers.instagram_harvester import InstagramHarvester
+                    ig_harvester = InstagramHarvester(download_dir=self.download_dir)
+                    fb_res = ig_harvester._download_via_web_resolver(canonical, resolved_id)
+                    if fb_res and fb_res.get("filepath") and Path(fb_res["filepath"]).exists():
+                        fb_res["platform"] = info["platform_name"]
+                        fb_res["platform_emoji"] = info["platform_emoji"]
+                        fb_res["canonical_url"] = canonical
+                        self.last_error = None
+                        return fb_res
+                except Exception:
+                    pass
+
             if "isn't available to everyone" in err_str.lower() or "certain audiences" in err_str.lower():
                 self.last_error = "Instagram restricted access to this Reel (requires login / age-gated audience)."
             elif "empty media response" in err_str.lower():

@@ -56,3 +56,63 @@ def test_universal_harvester_fallback_local_cache(tmp_path):
     assert res is not None
     assert res["filepath"] == str(sample_file)
     assert res["platform"] == "YouTube Shorts"
+
+def test_instagram_harvester_fallback_on_ytdlp_failure(tmp_path):
+    from scrapers.instagram_harvester import InstagramHarvester
+    harvester = InstagramHarvester(download_dir=tmp_path)
+    reel_url = "https://www.instagram.com/reel/Dd7yhhroPAw/?iqvp=ZWd0bnBtZHpudm5o"
+    custom_id = "test_restricted_reel"
+
+    dummy_mp4 = tmp_path / f"{custom_id}_raw.mp4"
+
+    def fake_web_resolver(url, cid):
+        dummy_mp4.write_bytes(b"0" * 60000)
+        return {
+            "filepath": str(dummy_mp4),
+            "title": f"Instagram Reel {cid}",
+            "description": "High resolution Reel ingested via web resolver fallback",
+            "duration": 15,
+            "author": "instagram_reel"
+        }
+
+    with patch("yt_dlp.YoutubeDL") as mock_ydl:
+        mock_instance = MagicMock()
+        mock_instance.extract_info.side_effect = Exception("This content isn't available to everyone: It can't be seen by certain audiences.")
+        mock_ydl.return_value.__enter__.return_value = mock_instance
+
+        with patch.object(harvester, "_download_via_web_resolver", side_effect=fake_web_resolver) as mock_resolver:
+            result = harvester.download_reel(reel_url, custom_id)
+            assert result is not None
+            assert result["filepath"] == str(dummy_mp4)
+            assert harvester.last_error is None
+            mock_resolver.assert_called_once()
+
+def test_universal_harvester_restricted_reel_end_to_end(tmp_path):
+    u_harvester = UniversalContentHarvester(download_dir=tmp_path)
+    reel_url = "https://www.instagram.com/reel/DgABI44zkKn/?avpt=MTZwZ2dxaHRhbzhlbA=="
+    custom_id = "test_universal_restricted"
+
+    dummy_mp4 = tmp_path / f"{custom_id}_raw.mp4"
+
+    def fake_web_resolver(url, cid):
+        dummy_mp4.write_bytes(b"0" * 65000)
+        return {
+            "filepath": str(dummy_mp4),
+            "title": f"Instagram Reel {cid}",
+            "description": "High resolution Reel ingested via web resolver fallback",
+            "duration": 12,
+            "author": "instagram_reel"
+        }
+
+    with patch("yt_dlp.YoutubeDL") as mock_ydl:
+        mock_instance = MagicMock()
+        mock_instance.extract_info.side_effect = Exception("ERROR: [Instagram] DgABI44zkKn: empty media response")
+        mock_ydl.return_value.__enter__.return_value = mock_instance
+
+        with patch("scrapers.instagram_harvester.InstagramHarvester._download_via_web_resolver", side_effect=fake_web_resolver) as mock_web:
+            res = u_harvester.harvest(reel_url, custom_id)
+            assert res is not None
+            assert res["filepath"] == str(dummy_mp4)
+            assert res["platform"] == "Instagram Reel"
+            assert res["platform_emoji"] == "📸"
+            mock_web.assert_called_once()

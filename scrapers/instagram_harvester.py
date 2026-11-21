@@ -281,6 +281,101 @@ class InstagramHarvester:
         logger.info(f"Generated Netscape Instagram cookie file at {cookie_path}")
         return str(cookie_path)
 
+    def _download_via_web_resolver(self, permalink: str, custom_id: str) -> Optional[Dict[str, Any]]:
+        """
+        Serverless web resolver fallback for age-gated, login-walled, or audience-restricted Reels.
+        Resolves direct Instagram CDN stream URLs (scontent*.cdninstagram.com) without requiring
+        local browser session cookies or DPAPI decryption.
+        """
+        import html
+        import subprocess
+
+        clean_url = permalink.strip()
+        shortcode_match = re.search(r'/(?:reel|p|tv)/([A-Za-z0-9_-]{10,14})', permalink)
+        if shortcode_match:
+            clean_url = f"https://www.instagram.com/reel/{shortcode_match.group(1)}/"
+
+        out_path = self.download_dir / f"{custom_id}_raw.mp4"
+        logger.info(f"Triggering web resolver fallback for restricted Reel {clean_url} -> {out_path.name}")
+
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+            "Accept-Language": "en-US,en;q=0.9"
+        }
+
+        for attempt in range(1, 4):
+            try:
+                s = requests.Session()
+                s.headers.update(headers)
+                r_home = s.get("https://indown.io/reels", timeout=12)
+                ref_m = re.search(r'name=["\']referer["\']\s+value=["\']([^"\']+)["\']', r_home.text)
+                tok_m = re.search(r'name=["\']_token["\']\s+value=["\']([^"\']+)["\']', r_home.text)
+                if not ref_m or not tok_m:
+                    logger.debug(f"Web resolver attempt {attempt}: tokens not found")
+                    time.sleep(1)
+                    continue
+
+                payload = {
+                    "referer": ref_m.group(1),
+                    "_token": tok_m.group(1),
+                    "link": clean_url
+                }
+                r_dl = s.post("https://indown.io/download", data=payload, timeout=20)
+                if r_dl.status_code != 200:
+                    logger.debug(f"Web resolver attempt {attempt}: status {r_dl.status_code}")
+                    time.sleep(1)
+                    continue
+
+                matches = re.findall(r'href=["\'](https?://[^"\']*cdninstagram[^"\']*mp4[^"\']*)["\']', r_dl.text)
+                if not matches:
+                    matches = re.findall(r'href=["\'](https?://[^"\']*indown\.io/fetch\?url=[^"\']*)["\']', r_dl.text)
+                if not matches:
+                    matches = re.findall(r'href=["\'](https?://[^"\']*\.mp4[^"\']*)["\']', r_dl.text)
+
+                if not matches:
+                    logger.debug(f"Web resolver attempt {attempt}: no stream links in response")
+                    time.sleep(1)
+                    continue
+
+                video_stream_url = html.unescape(matches[0])
+                logger.info(f"Web resolver discovered video CDN stream: {video_stream_url[:75]}...")
+                with s.get(video_stream_url, stream=True, timeout=35) as r_stream:
+                    r_stream.raise_for_status()
+                    with open(out_path, "wb") as f_out:
+                        for chunk in r_stream.iter_content(chunk_size=65536):
+                            if chunk:
+                                f_out.write(chunk)
+
+                if out_path.exists() and out_path.stat().st_size > 50000:
+                    logger.info(f"Web resolver successfully downloaded {out_path.stat().st_size} bytes to {out_path.name}")
+                    dur = 15
+                    try:
+                        probe_cmd = [
+                            "ffprobe", "-v", "error",
+                            "-show_entries", "format=duration",
+                            "-of", "default=noprint_wrappers=1:nokey=1",
+                            str(out_path)
+                        ]
+                        p_res = subprocess.run(probe_cmd, capture_output=True, text=True, timeout=5)
+                        if p_res.returncode == 0 and p_res.stdout.strip():
+                            dur = int(float(p_res.stdout.strip()))
+                    except Exception:
+                        pass
+
+                    return {
+                        "filepath": str(out_path),
+                        "title": f"Instagram Reel {custom_id}",
+                        "description": "High resolution Reel ingested via web resolver fallback",
+                        "duration": dur,
+                        "author": "instagram_reel"
+                    }
+            except Exception as w_err:
+                logger.warning(f"Web resolver attempt {attempt} error: {w_err}")
+                time.sleep(1.2)
+
+        return None
+
     def download_reel(self, permalink: str, custom_id: str) -> Optional[Dict[str, Any]]:
         """
         Downloads high-res MP4 video from an Instagram Reel permalink or direct MP4 stream using yt-dlp,
@@ -381,7 +476,11 @@ class InstagramHarvester:
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                 info = ydl.extract_info(clean_url, download=True)
                 if not info:
-                    logger.warning(f"Could not extract info for {clean_url}")
+                    logger.warning(f"Could not extract info for {clean_url}, activating web resolver fallback...")
+                    fallback_res = self._download_via_web_resolver(clean_url, custom_id)
+                    if fallback_res:
+                        self.last_error = None
+                        return fallback_res
                     self.last_error = f"Could not extract info for {clean_url}"
                     return None
 
@@ -400,11 +499,17 @@ class InstagramHarvester:
                 }
         except Exception as e:
             err_str = str(e)
+            logger.warning(f"yt-dlp encountered error for {clean_url}: {e}. Triggering web resolver fallback...")
+            fallback_res = self._download_via_web_resolver(clean_url, custom_id)
+            if fallback_res:
+                self.last_error = None
+                return fallback_res
+
             if "isn't available to everyone" in err_str.lower() or "certain audiences" in err_str.lower():
                 self.last_error = "Instagram restricted access to this Reel (requires login / age-gated audience)."
             elif "empty media response" in err_str.lower():
                 self.last_error = "Instagram sent an empty response (requires login session / cookies)."
             else:
                 self.last_error = err_str
-            logger.error(f"yt-dlp failed downloading {clean_url}: {e}")
+            logger.error(f"All download methods failed for {clean_url}: {e}")
             return None
