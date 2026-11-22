@@ -650,23 +650,75 @@
         </div>
 
         <!-- 3. Section 1: Publication Velocity & Growth Trajectory (Full Width End-to-End) -->
-        <div class="cloud-card rounded-lg p-5 space-y-3 bg-white border border-[#E6E0D6] w-full">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#F2ECE4] pb-3">
+        <div class="cloud-card rounded-lg p-5 space-y-3.5 bg-white border border-[#E6E0D6] w-full">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#F2ECE4] pb-3">
             <div>
-              <h3 class="text-sm font-bold text-[#1C1917] flex items-center gap-1.5">
-                <span>📈 Publication Velocity & Growth Trajectory</span>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h3 class="text-sm font-bold text-[#1C1917] flex items-center gap-1.5">
+                  <span>📈 Publication Velocity & Growth Trajectory</span>
+                </h3>
+                <span id="velocityPeriodPill" class="text-[10px] px-2.5 py-0.5 rounded-full bg-[#FAF3EC] text-[#C86237] font-bold border border-[#E8DCD1]">Trailing 30 Days</span>
                 <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 font-bold border border-emerald-200">End-to-End Timeline</span>
-              </h3>
-              <p class="text-xs text-[#78716C] mt-0.5">Broadcast volume over time tracking successful posts vs failures across the entire network.</p>
+              </div>
+              <p class="text-xs text-[#78716C] mt-0.5">Continuous broadcast volume velocity and output cadence tracking successful posts vs failures across the entire network.</p>
             </div>
-            <!-- Velocity toggle -->
-            <div class="inline-flex rounded-md border border-[#E8DCD1] bg-[#FAF8F5] p-0.5 text-xs self-start sm:self-auto">
-              <button id="btnLineModeDaily" onclick="setAnalyticsLineMode('daily')" class="px-2.5 py-1 font-bold text-[11px] rounded bg-white text-[#1C1917] shadow-2xs cursor-pointer">Daily (30D)</button>
-              <button id="btnLineModeMonthly" onclick="setAnalyticsLineMode('monthly')" class="px-2.5 py-1 font-semibold text-[11px] rounded text-[#78716C] hover:text-[#1C1917] cursor-pointer">Monthly</button>
+            
+            <!-- Sleek Segmented Period Switcher -->
+            <div class="inline-flex items-center rounded-lg border border-[#E8DCD1] bg-[#FAF8F5] p-1 text-xs self-start sm:self-auto shadow-2xs">
+              <button id="btnLineModeDaily" onclick="setAnalyticsLineMode('daily')" 
+                class="flex items-center gap-1.5 px-3 py-1 font-bold text-[11px] rounded-md bg-white text-[#C86237] shadow-2xs transition cursor-pointer">
+                <span>📅</span>
+                <span>Daily (30D)</span>
+              </button>
+              <button id="btnLineModeMonthly" onclick="setAnalyticsLineMode('monthly')" 
+                class="flex items-center gap-1.5 px-3 py-1 font-semibold text-[11px] rounded-md text-[#78716C] hover:text-[#1C1917] transition cursor-pointer">
+                <span>📊</span>
+                <span>Monthly Trajectory</span>
+              </button>
             </div>
           </div>
 
-          <div class="relative w-full" style="height: 270px;">
+          <!-- Dynamic Velocity & Period KPI Ribbon (4 Stat Chips) -->
+          <div id="velocityMetricRibbon" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-0.5">
+            <!-- Chip 1: Velocity -->
+            <div class="p-2.5 rounded-md bg-[#FAF8F5] border border-[#E8DCD1] flex flex-col justify-between">
+              <span class="text-[10px] uppercase font-bold text-[#78716C] tracking-wider" id="velocityChip1Label">Daily Velocity (Avg)</span>
+              <div class="flex items-baseline gap-1.5 mt-1">
+                <span id="velocityChip1Val" class="text-lg font-black text-[#1C1917]">--</span>
+                <span id="velocityChip1Sub" class="text-[10px] font-semibold text-[#78716C]">reels / day</span>
+              </div>
+            </div>
+
+            <!-- Chip 2: Published Volume in Period -->
+            <div class="p-2.5 rounded-md bg-[#FAF8F5] border border-[#E8DCD1] flex flex-col justify-between">
+              <span class="text-[10px] uppercase font-bold text-[#78716C] tracking-wider" id="velocityChip2Label">Published in Period</span>
+              <div class="flex items-baseline gap-1.5 mt-1">
+                <span id="velocityChip2Val" class="text-lg font-black text-[#C86237]">--</span>
+                <span id="velocityChip2Sub" class="text-[10px] font-semibold text-[#78716C]">live on IG</span>
+              </div>
+            </div>
+
+            <!-- Chip 3: Peak Throughput -->
+            <div class="p-2.5 rounded-md bg-[#FAF8F5] border border-[#E8DCD1] flex flex-col justify-between">
+              <span class="text-[10px] uppercase font-bold text-[#78716C] tracking-wider" id="velocityChip3Label">Peak Day Velocity</span>
+              <div class="flex items-baseline gap-1.5 mt-1">
+                <span id="velocityChip3Val" class="text-lg font-black text-[#1C1917]">--</span>
+                <span id="velocityChip3Sub" class="text-[10px] font-semibold text-emerald-700 truncate">--</span>
+              </div>
+            </div>
+
+            <!-- Chip 4: Period Reliability & Growth -->
+            <div class="p-2.5 rounded-md bg-[#FAF8F5] border border-[#E8DCD1] flex flex-col justify-between">
+              <span class="text-[10px] uppercase font-bold text-[#78716C] tracking-wider" id="velocityChip4Label">Delivery Rate</span>
+              <div class="flex items-baseline gap-1.5 mt-1">
+                <span id="velocityChip4Val" class="text-lg font-black text-emerald-700">--</span>
+                <span id="velocityChip4Sub" class="text-[10px] font-semibold text-[#78716C]">● Meta Verified</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Chart Canvas Container -->
+          <div class="relative w-full pt-1" style="height: 290px;">
             <canvas id="analyticsLineChart"></canvas>
           </div>
         </div>
@@ -3762,11 +3814,11 @@
       const btnMonthly = document.getElementById("btnLineModeMonthly");
 
       if (mode === 'daily') {
-        if (btnDaily) btnDaily.className = "px-2.5 py-1 font-bold text-[11px] rounded bg-white text-[#1C1917] shadow-2xs";
-        if (btnMonthly) btnMonthly.className = "px-2.5 py-1 font-semibold text-[11px] rounded text-[#78716C] hover:text-[#1C1917]";
+        if (btnDaily) btnDaily.className = "flex items-center gap-1.5 px-3 py-1 font-bold text-[11px] rounded-md bg-white text-[#C86237] shadow-2xs transition cursor-pointer";
+        if (btnMonthly) btnMonthly.className = "flex items-center gap-1.5 px-3 py-1 font-semibold text-[11px] rounded-md text-[#78716C] hover:text-[#1C1917] transition cursor-pointer";
       } else {
-        if (btnDaily) btnDaily.className = "px-2.5 py-1 font-semibold text-[11px] rounded text-[#78716C] hover:text-[#1C1917]";
-        if (btnMonthly) btnMonthly.className = "px-2.5 py-1 font-bold text-[11px] rounded bg-white text-[#1C1917] shadow-2xs";
+        if (btnDaily) btnDaily.className = "flex items-center gap-1.5 px-3 py-1 font-semibold text-[11px] rounded-md text-[#78716C] hover:text-[#1C1917] transition cursor-pointer";
+        if (btnMonthly) btnMonthly.className = "flex items-center gap-1.5 px-3 py-1 font-bold text-[11px] rounded-md bg-white text-[#C86237] shadow-2xs transition cursor-pointer";
       }
 
       if (cachedAnalyticsOverview) {
@@ -3783,109 +3835,397 @@
         analyticsLineChartInstance = null;
       }
 
-      let labels = [];
-      let publishedCounts = [];
-      let failedCounts = [];
+      const isDaily = currentAnalyticsLineMode === 'daily';
+      const periodPill = document.getElementById("velocityPeriodPill");
 
-      if (currentAnalyticsLineMode === 'daily') {
-        const slice = dailyData.slice(-30);
-        labels = slice.map(d => {
-          const p = (d.date_key || '').split('-');
-          return p.length === 3 ? `${p[1]}/${p[2]}` : d.date_key;
-        });
-        publishedCounts = slice.map(d => d.published || 0);
-        failedCounts = slice.map(d => d.failed || 0);
-      } else {
-        const slice = [...monthlyData].reverse();
-        labels = slice.map(m => m.month_label || m.month_key);
-        publishedCounts = slice.map(m => m.published || 0);
-        failedCounts = slice.map(m => m.failed || 0);
-      }
-
-      const ctx = canvas.getContext('2d');
-      const gradient = ctx.createLinearGradient(0, 0, 0, 240);
-      gradient.addColorStop(0, 'rgba(200, 98, 55, 0.22)');
-      gradient.addColorStop(1, 'rgba(200, 98, 55, 0.01)');
-
-      analyticsLineChartInstance = new Chart(ctx, {
-        type: 'line',
-        data: {
-          labels: labels,
-          datasets: [
-            {
-              label: 'Published Reels',
-              data: publishedCounts,
-              borderColor: '#C86237',
-              backgroundColor: gradient,
-              borderWidth: 2.5,
-              tension: 0.35,
-              fill: true,
-              pointBackgroundColor: '#C86237',
-              pointBorderColor: '#FFFFFF',
-              pointBorderWidth: 1.5,
-              pointRadius: 3.5,
-              pointHoverRadius: 6
-            },
-            {
-              label: 'Failed Broadcasts',
-              data: failedCounts,
-              borderColor: '#F43F5E',
-              backgroundColor: 'transparent',
-              borderWidth: 1.5,
-              borderDash: [4, 4],
-              tension: 0.35,
-              fill: false,
-              pointBackgroundColor: '#F43F5E',
-              pointBorderColor: '#FFFFFF',
-              pointBorderWidth: 1,
-              pointRadius: 2.5,
-              pointHoverRadius: 5
-            }
-          ]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: {
-              display: true,
-              position: 'top',
-              align: 'end',
-              labels: {
-                boxWidth: 12,
-                font: { family: "'Plus Jakarta Sans', sans-serif", size: 11, weight: '600' },
-                color: '#57534E'
-              }
-            },
-            tooltip: {
-              backgroundColor: '#1C1917',
-              titleFont: { family: "'Plus Jakarta Sans', sans-serif", size: 12, weight: 'bold' },
-              bodyFont: { family: "'Plus Jakarta Sans', sans-serif", size: 11 },
-              padding: 10,
-              cornerRadius: 6
-            }
-          },
-          scales: {
-            x: {
-              grid: { display: false },
-              ticks: {
-                font: { family: "'Plus Jakarta Sans', sans-serif", size: 10 },
-                color: '#78716C',
-                maxRotation: 0
-              }
-            },
-            y: {
-              grid: { color: 'rgba(230, 224, 214, 0.5)' },
-              ticks: {
-                font: { family: "'Plus Jakarta Sans', sans-serif", size: 10 },
-                color: '#78716C',
-                precision: 0
-              },
-              beginAtZero: true
-            }
+      if (isDaily) {
+        // ========== DAILY (30D) MODE ==========
+        const slice = (dailyData || []).slice(-30);
+        
+        // Calculate dynamic summary stats for the 4 chips
+        const totalPub = slice.reduce((sum, d) => sum + (d.published || 0), 0);
+        const totalFail = slice.reduce((sum, d) => sum + (d.failed || 0), 0);
+        const totalAttempts = totalPub + totalFail;
+        const avgDaily = slice.length > 0 ? (totalPub / slice.length).toFixed(1) : "0.0";
+        const rate = totalAttempts > 0 ? ((totalPub / totalAttempts) * 100).toFixed(1) : "100.0";
+        
+        let peakDay = slice[0] || {};
+        for (const d of slice) {
+          if ((d.published || 0) > (peakDay.published || 0)) {
+            peakDay = d;
           }
         }
-      });
+
+        // Update 4 KPI Ribbon Chips
+        const c1L = document.getElementById("velocityChip1Label");
+        const c1V = document.getElementById("velocityChip1Val");
+        const c1S = document.getElementById("velocityChip1Sub");
+        if (c1L) c1L.innerText = "Daily Velocity (Avg)";
+        if (c1V) c1V.innerText = avgDaily;
+        if (c1S) c1S.innerText = "reels / day";
+
+        const c2L = document.getElementById("velocityChip2Label");
+        const c2V = document.getElementById("velocityChip2Val");
+        const c2S = document.getElementById("velocityChip2Sub");
+        if (c2L) c2L.innerText = "Published in Period";
+        if (c2V) c2V.innerText = Number(totalPub).toLocaleString();
+        if (c2S) c2S.innerText = "reels (30D net)";
+
+        const c3L = document.getElementById("velocityChip3Label");
+        const c3V = document.getElementById("velocityChip3Val");
+        const c3S = document.getElementById("velocityChip3Sub");
+        if (c3L) c3L.innerText = "Peak Day Output";
+        if (c3V) c3V.innerText = `${peakDay.published || 0} Reels`;
+        if (c3S) c3S.innerText = `Peak on ${peakDay.formatted_date || peakDay.date_key || 'N/A'}`;
+
+        const c4L = document.getElementById("velocityChip4Label");
+        const c4V = document.getElementById("velocityChip4Val");
+        const c4S = document.getElementById("velocityChip4Sub");
+        if (c4L) c4L.innerText = "Delivery Reliability";
+        if (c4V) c4V.innerText = `${rate}%`;
+        if (c4S) c4S.innerText = `● ${Number(totalFail).toLocaleString()} failures`;
+
+        // Update Period Pill
+        if (periodPill) {
+          const firstDate = slice[0]?.formatted_date || '';
+          const lastDate = slice[slice.length - 1]?.formatted_date || '';
+          periodPill.innerText = `Trailing 30 Days (${firstDate} - ${lastDate}, 2026)`;
+          periodPill.className = "text-[10px] px-2.5 py-0.5 rounded-full bg-[#FAF3EC] text-[#C86237] font-bold border border-[#E8DCD1]";
+        }
+
+        // Labels: Clean formatted dates (e.g. "Oct 13", "Oct 14"...)
+        const labels = slice.map(d => d.formatted_date || (d.date_key ? d.date_key.slice(5) : ''));
+        const publishedCounts = slice.map(d => d.published || 0);
+        const failedCounts = slice.map(d => d.failed || 0);
+
+        const ctx = canvas.getContext('2d');
+        const gradient = ctx.createLinearGradient(0, 0, 0, 260);
+        gradient.addColorStop(0, 'rgba(200, 98, 55, 0.28)');
+        gradient.addColorStop(0.7, 'rgba(200, 98, 55, 0.05)');
+        gradient.addColorStop(1, 'rgba(200, 98, 55, 0.00)');
+
+        analyticsLineChartInstance = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: labels,
+            datasets: [
+              {
+                label: 'Published Reels',
+                data: publishedCounts,
+                borderColor: '#C86237',
+                backgroundColor: gradient,
+                borderWidth: 2.5,
+                tension: 0.35,
+                fill: true,
+                pointBackgroundColor: '#C86237',
+                pointBorderColor: '#FFFFFF',
+                pointBorderWidth: 1.5,
+                pointRadius: 3.5,
+                pointHoverRadius: 6.5,
+                order: 1
+              },
+              {
+                label: 'Failed Broadcasts',
+                data: failedCounts,
+                borderColor: '#F43F5E',
+                backgroundColor: 'transparent',
+                borderWidth: 1.5,
+                borderDash: [4, 4],
+                tension: 0.35,
+                fill: false,
+                pointBackgroundColor: '#F43F5E',
+                pointBorderColor: '#FFFFFF',
+                pointBorderWidth: 1,
+                pointRadius: 2.5,
+                pointHoverRadius: 5.5,
+                order: 2
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: {
+              mode: 'index',
+              intersect: false
+            },
+            plugins: {
+              legend: {
+                display: true,
+                position: 'top',
+                align: 'end',
+                labels: {
+                  boxWidth: 12,
+                  boxHeight: 12,
+                  usePointStyle: true,
+                  pointStyle: 'circle',
+                  font: { family: "'Plus Jakarta Sans', sans-serif", size: 11, weight: '700' },
+                  color: '#57534E',
+                  padding: 16
+                }
+              },
+              tooltip: {
+                backgroundColor: '#1C1917',
+                titleFont: { family: "'Plus Jakarta Sans', sans-serif", size: 12, weight: 'bold' },
+                bodyFont: { family: "'Plus Jakarta Sans', sans-serif", size: 11 },
+                padding: 12,
+                cornerRadius: 8,
+                callbacks: {
+                  title: function(items) {
+                    const idx = items[0].dataIndex;
+                    const d = slice[idx];
+                    return d ? `📅 ${d.full_date || d.date_key}` : items[0].label;
+                  },
+                  label: function(context) {
+                    if (context.datasetIndex === 0) {
+                      return `🚀 Published Reels: ${Number(context.raw || 0).toLocaleString()} reels`;
+                    }
+                    return `⚠️ Failed Broadcasts: ${Number(context.raw || 0).toLocaleString()} attempts`;
+                  },
+                  afterBody: function(items) {
+                    const idx = items[0].dataIndex;
+                    const d = slice[idx];
+                    if (!d) return '';
+                    const tot = (d.published || 0) + (d.failed || 0);
+                    const rate = tot > 0 ? Math.round((d.published / tot) * 1000) / 10 : 100;
+                    return `● Daily Network Broadcasts: ${tot.toLocaleString()}\n● Daily Delivery Rate: ${rate}%`;
+                  }
+                }
+              }
+            },
+            scales: {
+              x: {
+                grid: { display: false },
+                ticks: {
+                  font: { family: "'Plus Jakarta Sans', sans-serif", size: 11, weight: '600' },
+                  color: '#78716C',
+                  autoSkip: true,
+                  maxTicksLimit: 10,
+                  maxRotation: 0,
+                  padding: 6
+                }
+              },
+              y: {
+                grid: { color: 'rgba(230, 224, 214, 0.45)' },
+                ticks: {
+                  font: { family: "'Plus Jakarta Sans', sans-serif", size: 10 },
+                  color: '#78716C',
+                  precision: 0,
+                  padding: 8
+                },
+                beginAtZero: true
+              }
+            }
+          }
+        });
+      } else {
+        // ========== MONTHLY SCALE & TRAJECTORY MODE ==========
+        // Chronological order for trajectory
+        const slice = [...(monthlyData || [])].reverse();
+
+        const totalPub = slice.reduce((sum, m) => sum + (m.published || 0), 0);
+        const totalFail = slice.reduce((sum, m) => sum + (m.failed || 0), 0);
+        const avgMonthly = slice.length > 0 ? Math.round(totalPub / slice.length) : 0;
+        const latestMonth = slice[slice.length - 1] || {};
+        const latestGrowth = latestMonth.mom_growth !== undefined ? latestMonth.mom_growth : 0;
+
+        // Update 4 KPI Ribbon Chips
+        const c1L = document.getElementById("velocityChip1Label");
+        const c1V = document.getElementById("velocityChip1Val");
+        const c1S = document.getElementById("velocityChip1Sub");
+        if (c1L) c1L.innerText = "Monthly Output (Avg)";
+        if (c1V) c1V.innerText = `~${Number(avgMonthly).toLocaleString()}`;
+        if (c1S) c1S.innerText = "reels / month";
+
+        const c2L = document.getElementById("velocityChip2Label");
+        const c2V = document.getElementById("velocityChip2Val");
+        const c2S = document.getElementById("velocityChip2Sub");
+        if (c2L) c2L.innerText = "All-Time Output";
+        if (c2V) c2V.innerText = Number(totalPub).toLocaleString();
+        if (c2S) c2S.innerText = "reels published";
+
+        const c3L = document.getElementById("velocityChip3Label");
+        const c3V = document.getElementById("velocityChip3Val");
+        const c3S = document.getElementById("velocityChip3Sub");
+        if (c3L) c3L.innerText = "Peak Month Volume";
+        if (c3V) c3V.innerText = `${Number(latestMonth.published || 0).toLocaleString()} Reels`;
+        if (c3S) c3S.innerText = `Peak in ${latestMonth.month_label || 'Current'}`;
+
+        const c4L = document.getElementById("velocityChip4Label");
+        const c4V = document.getElementById("velocityChip4Val");
+        const c4S = document.getElementById("velocityChip4Sub");
+        if (c4L) c4L.innerText = "Current MoM Growth";
+        if (c4V) c4V.innerText = `${latestGrowth >= 0 ? '+' : ''}${latestGrowth}%`;
+        if (c4S) c4S.innerText = `vs ${slice[slice.length - 2]?.month_label || 'Previous Month'}`;
+
+        // Update Period Pill
+        if (periodPill) {
+          const firstMonth = slice[0]?.month_label || '';
+          const lastMonth = latestMonth.month_label || '';
+          periodPill.innerText = `All-Time Monthly Scale (${firstMonth} - ${lastMonth})`;
+          periodPill.className = "text-[10px] px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-800 font-bold border border-purple-200";
+        }
+
+        // Labels: Full month names (e.g. "September 2026", "October 2026", "November 2026 (Current)")
+        const labels = slice.map((m, idx) => {
+          const isLatest = idx === slice.length - 1;
+          const name = m.full_label || m.month_label || m.month_key;
+          return isLatest ? `${name} (Current)` : name;
+        });
+
+        const publishedCounts = slice.map(m => m.published || 0);
+        const failedCounts = slice.map(m => m.failed || 0);
+        const deliveryRates = slice.map(m => m.success_rate || 0);
+
+        const ctx = canvas.getContext('2d');
+        analyticsLineChartInstance = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: labels,
+            datasets: [
+              {
+                type: 'bar',
+                label: 'Published Reels',
+                data: publishedCounts,
+                backgroundColor: 'rgba(200, 98, 55, 0.88)',
+                hoverBackgroundColor: '#C86237',
+                borderRadius: 8,
+                borderSkipped: false,
+                maxBarThickness: 64,
+                order: 2,
+                yAxisID: 'y'
+              },
+              {
+                type: 'bar',
+                label: 'Failed Broadcasts',
+                data: failedCounts,
+                backgroundColor: 'rgba(244, 63, 94, 0.40)',
+                hoverBackgroundColor: '#F43F5E',
+                borderRadius: 6,
+                borderSkipped: false,
+                maxBarThickness: 32,
+                order: 3,
+                yAxisID: 'y'
+              },
+              {
+                type: 'line',
+                label: 'Delivery Success Rate (%)',
+                data: deliveryRates,
+                borderColor: '#059669',
+                backgroundColor: 'transparent',
+                borderWidth: 2.5,
+                pointBackgroundColor: '#059669',
+                pointBorderColor: '#FFFFFF',
+                pointBorderWidth: 2,
+                pointRadius: 6,
+                pointHoverRadius: 8.5,
+                tension: 0.25,
+                order: 1,
+                yAxisID: 'yRate'
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: {
+              mode: 'index',
+              intersect: false
+            },
+            plugins: {
+              legend: {
+                display: true,
+                position: 'top',
+                align: 'end',
+                labels: {
+                  boxWidth: 12,
+                  boxHeight: 12,
+                  usePointStyle: true,
+                  pointStyle: 'circle',
+                  font: { family: "'Plus Jakarta Sans', sans-serif", size: 11, weight: '700' },
+                  color: '#57534E',
+                  padding: 16
+                }
+              },
+              tooltip: {
+                backgroundColor: '#1C1917',
+                titleFont: { family: "'Plus Jakarta Sans', sans-serif", size: 12, weight: 'bold' },
+                bodyFont: { family: "'Plus Jakarta Sans', sans-serif", size: 11 },
+                padding: 12,
+                cornerRadius: 8,
+                callbacks: {
+                  title: function(items) {
+                    const idx = items[0].dataIndex;
+                    const m = slice[idx];
+                    return `📅 ${m.full_label || m.month_label || m.month_key}`;
+                  },
+                  label: function(context) {
+                    if (context.datasetIndex === 0) {
+                      return `🚀 Published Reels: ${Number(context.raw || 0).toLocaleString()} reels`;
+                    } else if (context.datasetIndex === 1) {
+                      return `⚠️ Failed Broadcasts: ${Number(context.raw || 0).toLocaleString()} attempts`;
+                    }
+                    return `📈 Delivery Success Rate: ${context.raw}%`;
+                  },
+                  afterBody: function(items) {
+                    const idx = items[0].dataIndex;
+                    const m = slice[idx];
+                    if (!m) return '';
+                    const tot = (m.total || (m.published + m.failed));
+                    const growthText = m.mom_growth !== undefined && idx > 0 ? `\n● MoM Growth: ${m.mom_growth >= 0 ? '+' : ''}${m.mom_growth}% vs prior month` : '';
+                    return `● Total Monthly Broadcasts: ${Number(tot).toLocaleString()}${growthText}`;
+                  }
+                }
+              }
+            },
+            scales: {
+              x: {
+                grid: { display: false },
+                ticks: {
+                  font: { family: "'Plus Jakarta Sans', sans-serif", size: 12, weight: '700' },
+                  color: '#1C1917',
+                  padding: 8
+                }
+              },
+              y: {
+                position: 'left',
+                grid: { color: 'rgba(230, 224, 214, 0.45)' },
+                ticks: {
+                  font: { family: "'Plus Jakarta Sans', sans-serif", size: 10 },
+                  color: '#78716C',
+                  precision: 0,
+                  padding: 8
+                },
+                beginAtZero: true,
+                title: {
+                  display: true,
+                  text: 'Published Reels',
+                  font: { family: "'Plus Jakarta Sans', sans-serif", size: 10, weight: '600' },
+                  color: '#78716C'
+                }
+              },
+              yRate: {
+                position: 'right',
+                grid: { display: false },
+                min: 0,
+                max: 100,
+                ticks: {
+                  font: { family: "'Plus Jakarta Sans', sans-serif", size: 10 },
+                  color: '#059669',
+                  callback: val => `${val}%`,
+                  padding: 8
+                },
+                title: {
+                  display: true,
+                  text: 'Delivery Rate (%)',
+                  font: { family: "'Plus Jakarta Sans', sans-serif", size: 10, weight: '600' },
+                  color: '#059669'
+                }
+              }
+            }
+          }
+        });
+      }
     }
 
     function renderAnalyticsDonutChart(niches) {

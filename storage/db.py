@@ -925,34 +925,59 @@ def get_monthly_analytics() -> List[Dict[str, Any]]:
         "07": "Jul", "08": "Aug", "09": "Sep", "10": "Oct", "11": "Nov", "12": "Dec"
     }
 
+    full_month_names = {
+        "01": "January", "02": "February", "03": "March", "04": "April", "05": "May", "06": "June",
+        "07": "July", "08": "August", "09": "September", "10": "October", "11": "November", "12": "December"
+    }
+
     result = []
-    for r in rows:
+    # Reverse to chronological order to calculate MoM growth correctly
+    chrono_rows = list(reversed(rows))
+    prev_published = 0
+
+    for r in chrono_rows:
         item = dict(r)
         tot = item["total"] or 0
         pub = item["published"] or 0
         m_key = item["month_key"] or ""
         parts = m_key.split("-")
         label = f"{month_names.get(parts[1], parts[1])} {parts[0]}" if len(parts) == 2 else m_key
+        full_lbl = f"{full_month_names.get(parts[1], parts[1])} {parts[0]}" if len(parts) == 2 else m_key
         item["month_label"] = label
+        item["full_label"] = full_lbl
         item["success_rate"] = round((pub / tot * 100), 1) if tot > 0 else 100.0
+        
+        # Calculate MoM growth percentage
+        if prev_published > 0:
+            growth = round(((pub - prev_published) / prev_published * 100), 1)
+            item["mom_growth"] = growth
+        else:
+            item["mom_growth"] = 0.0
+        prev_published = pub
         result.append(item)
-    return result
+
+    # Return newest first as original convention for monthly archives
+    return list(reversed(result))
 
 def get_daily_analytics(days: int = 30) -> List[Dict[str, Any]]:
-    """Returns day-by-day publication volume for the velocity line chart."""
+    """Returns the most recent day-by-day publication volume for the velocity line chart,
+    ordered chronologically with clean date formatting."""
     conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("""
-        SELECT 
-            substr(created_at, 1, 10) as date_key,
-            count(*) as total,
-            sum(case when status in ('PUBLISHED', 'DELIVERED') then 1 else 0 end) as published,
-            sum(case when status='FAILED' then 1 else 0 end) as failed
-        FROM broadcast_logs
-        WHERE created_at IS NOT NULL
-        GROUP BY date_key
+        SELECT * FROM (
+            SELECT 
+                substr(created_at, 1, 10) as date_key,
+                count(*) as total,
+                sum(case when status in ('PUBLISHED', 'DELIVERED') then 1 else 0 end) as published,
+                sum(case when status='FAILED' then 1 else 0 end) as failed
+            FROM broadcast_logs
+            WHERE created_at IS NOT NULL
+            GROUP BY date_key
+            ORDER BY date_key DESC
+            LIMIT ?
+        )
         ORDER BY date_key ASC
-        LIMIT ?
     """, (days,))
     rows = cursor.fetchall()
     conn.close()
@@ -963,6 +988,16 @@ def get_daily_analytics(days: int = 30) -> List[Dict[str, Any]]:
         tot = item["total"] or 0
         pub = item["published"] or 0
         item["success_rate"] = round((pub / tot * 100), 1) if tot > 0 else 100.0
+
+        # Human-friendly clean date formats
+        try:
+            dt = datetime.datetime.strptime(item["date_key"], "%Y-%m-%d")
+            item["formatted_date"] = dt.strftime("%b %d")      # e.g. "Oct 13", "Nov 22"
+            item["full_date"] = dt.strftime("%A, %b %d, %Y")  # e.g. "Sunday, Nov 22, 2026"
+        except Exception:
+            item["formatted_date"] = item["date_key"]
+            item["full_date"] = item["date_key"]
+
         result.append(item)
     return result
 
