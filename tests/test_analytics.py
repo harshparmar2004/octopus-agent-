@@ -14,8 +14,12 @@ from storage.db import (
     get_daily_analytics,
     get_accounts_analytics,
     get_niches_analytics,
-    get_filtered_broadcast_history
+    get_filtered_broadcast_history,
+    get_monthly_state_breakdown,
+    get_all_accounts,
+    DB_PATH
 )
+import sqlite3
 
 client = TestClient(app)
 
@@ -166,4 +170,65 @@ class TestAnalyticsModule:
                 "dance" in (itm.get("account_display_name") or "").lower()
             )
             assert match_found
+
+    def test_08_accounts_integrity(self):
+        """Verify 0 orphan broadcast logs, accounts table consistency, and non-null niches."""
+        conn = sqlite3.connect(DB_PATH)
+        c = conn.cursor()
+        c.execute("""
+            SELECT COUNT(*) FROM broadcast_logs b
+            LEFT JOIN accounts a ON b.account_id = a.id
+            WHERE a.id IS NULL
+        """)
+        orphans = c.fetchone()[0]
+        conn.close()
+        assert orphans == 0, f"Expected 0 orphan broadcast logs, found {orphans}"
+
+        accounts = get_all_accounts()
+        assert len(accounts) >= 360
+        for acc in accounts:
+            assert acc.get("niche_id") is not None and acc.get("niche_id") != ""
+            assert acc.get("niche") is not None and acc.get("niche") != ""
+
+    def test_09_monthly_state_breakdown(self):
+        """Verify get_monthly_state_breakdown for past month (2026-10) and current month (2026-11)."""
+        # October 2026 (last month)
+        oct_state = get_monthly_state_breakdown("2026-10")
+        assert oct_state["month_key"] == "2026-10"
+        assert oct_state["total_broadcasts"] == 806
+        assert oct_state["published_count"] == 745
+        assert oct_state["active_accounts"] == 323
+        assert oct_state["active_niches"] >= 10
+        assert len(oct_state["niches_breakdown"]) > 0
+        for n in oct_state["niches_breakdown"]:
+            assert "niche_id" in n
+            assert "niche_name" in n
+            assert "accounts_count" in n
+            assert "published_count" in n
+            assert "total_broadcasts" in n
+            assert "percentage_of_month" in n
+            assert 0.0 <= n["percentage_of_month"] <= 100.0
+
+        # November 2026 (current month)
+        nov_state = get_monthly_state_breakdown("2026-11")
+        assert nov_state["month_key"] == "2026-11"
+        assert nov_state["total_broadcasts"] == 1430
+        assert nov_state["published_count"] == 1304
+        assert nov_state["active_accounts"] == 368
+
+    def test_10_api_monthly_state_endpoint(self):
+        """Verify GET /api/analytics/monthly-state endpoint."""
+        res_oct = client.get("/api/analytics/monthly-state?month=2026-10")
+        assert res_oct.status_code == 200
+        data_oct = res_oct.json()
+        assert data_oct["status"] == "success"
+        assert data_oct["data"]["month_key"] == "2026-10"
+        assert data_oct["data"]["published_count"] == 745
+        assert data_oct["data"]["active_accounts"] == 323
+
+        res_all = client.get("/api/analytics/monthly-state?month=all")
+        assert res_all.status_code == 200
+        data_all = res_all.json()
+        assert data_all["status"] == "success"
+        assert data_all["data"]["total_broadcasts"] >= 2800
 

@@ -732,7 +732,82 @@
 
         </div>
 
-        <!-- 5. Interactive Drill-Down Publication History Section -->
+        <!-- 5. Dedicated Monthly Performance & State Section (Single Box with Filters & Niche Ledger) -->
+        <div id="analyticsMonthlyStateSection" class="cloud-card rounded-lg p-5 space-y-4 bg-white border border-[#E6E0D6]">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E6E0D6] pb-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-base font-bold text-[#1C1917] flex items-center gap-1.5">
+                  <span>📅</span> Monthly Performance & Niche State Snapshot
+                </span>
+                <span id="monthlyStateActiveBadge" class="text-xs font-semibold px-2 py-0.5 bg-[#FAF3EC] text-[#C86237] border border-[#E8DCD1] rounded-full">November 2026</span>
+              </div>
+              <p class="text-xs text-[#78716C] mt-0.5">Stored historical state: Breakdown of which niches, active accounts, and published reels across monthly periods.</p>
+            </div>
+
+            <!-- Month Period Selector for the State Box -->
+            <div class="flex items-center gap-2">
+              <label class="text-xs font-semibold text-[#78716C] whitespace-nowrap">Selected Month:</label>
+              <select id="monthlyStateSelector" onchange="onMonthlyStatePeriodChange()" class="bg-[#FAF8F5] border border-[#E8DCD1] rounded-md px-3 py-1.5 text-xs font-semibold text-[#1C1917] focus:outline-hidden focus:ring-1 focus:ring-[#C86237]">
+                <option value="2026-11">November 2026 (Current)</option>
+                <option value="2026-10">October 2026 (Last Month)</option>
+                <option value="2026-09">September 2026</option>
+                <option value="all">All Stored Records</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Monthly KPI Mini-Cards -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="p-3 rounded-lg border border-[#E6E0D6] bg-[#FAF8F5]">
+              <div class="text-[10px] font-bold text-[#78716C] uppercase tracking-wider">Reels Published</div>
+              <div id="monthlyStatePubCount" class="text-xl font-black text-[#1C1917] font-mono mt-0.5">1,304</div>
+              <div id="monthlyStatePubSub" class="text-[10px] text-emerald-700 font-medium">91.2% Success Rate</div>
+            </div>
+            <div class="p-3 rounded-lg border border-[#E6E0D6] bg-[#FAF8F5]">
+              <div class="text-[10px] font-bold text-[#78716C] uppercase tracking-wider">Active Accounts</div>
+              <div id="monthlyStateAccountsCount" class="text-xl font-black text-[#1C1917] font-mono mt-0.5">368 Pages</div>
+              <div class="text-[10px] text-[#78716C]">Published this month</div>
+            </div>
+            <div class="p-3 rounded-lg border border-[#E6E0D6] bg-[#FAF8F5]">
+              <div class="text-[10px] font-bold text-[#78716C] uppercase tracking-wider">Active Niches</div>
+              <div id="monthlyStateNichesCount" class="text-xl font-black text-[#1C1917] font-mono mt-0.5">10 Niches</div>
+              <div class="text-[10px] text-[#78716C]">Covered in schedule</div>
+            </div>
+            <div class="p-3 rounded-lg border border-[#E6E0D6] bg-[#FAF8F5]">
+              <div class="text-[10px] font-bold text-[#78716C] uppercase tracking-wider">Broadcast Attempts</div>
+              <div id="monthlyStateTotalCount" class="text-xl font-black text-[#1C1917] font-mono mt-0.5">1,430</div>
+              <div id="monthlyStateFailSub" class="text-[10px] text-rose-700 font-medium">109 Errors (7.6%)</div>
+            </div>
+          </div>
+
+          <!-- Stored Niche Breakdown Table for this Month -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-[#1C1917] uppercase tracking-wider text-[11px]">Monthly Niche Breakdown Ledger</span>
+              <span class="text-[11px] text-[#78716C]">Click any niche to drill down into logs</span>
+            </div>
+            <div class="overflow-x-auto rounded-lg border border-[#E6E0D6]">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-[#FAF8F5] text-[#78716C] font-semibold text-[11px] border-b border-[#E6E0D6]">
+                  <tr>
+                    <th class="py-2.5 px-3">Niche Category</th>
+                    <th class="py-2.5 px-3 text-center">Accounts Published</th>
+                    <th class="py-2.5 px-3 text-center">Reels Published</th>
+                    <th class="py-2.5 px-3 text-center">Delivery Rate</th>
+                    <th class="py-2.5 px-3">Share of Month</th>
+                    <th class="py-2.5 px-3 text-right">Quick Filter</th>
+                  </tr>
+                </thead>
+                <tbody id="monthlyStateNicheTableBody" class="divide-y divide-[#F2ECE4] bg-white">
+                  <!-- Injected dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6. Interactive Drill-Down Publication History Section -->
         <div id="analyticsHistorySection" class="cloud-card rounded-lg p-5 space-y-4 bg-white border border-[#E6E0D6]">
           <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[#E6E0D6] pb-3">
             <div>
@@ -758,7 +833,7 @@
             <!-- Account Filter -->
             <div>
               <label class="block text-[11px] font-semibold text-[#78716C] mb-1">Destination Account</label>
-              <select id="analyticsFilterAccount" onchange="onAnalyticsFilterChange()" class="w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-md px-2.5 py-1.5 text-[#1C1917] focus:outline-hidden focus:ring-1 focus:ring-[#C86237]">
+              <select id="analyticsFilterAccount" onchange="onAnalyticsAccountChange()" class="w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-md px-2.5 py-1.5 text-[#1C1917] focus:outline-hidden focus:ring-1 focus:ring-[#C86237]">
                 <option value="all">All Accounts</option>
               </select>
             </div>
@@ -766,7 +841,7 @@
             <!-- Niche Filter -->
             <div>
               <label class="block text-[11px] font-semibold text-[#78716C] mb-1">Niche Cluster</label>
-              <select id="analyticsFilterNiche" onchange="onAnalyticsFilterChange()" class="w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-md px-2.5 py-1.5 text-[#1C1917] focus:outline-hidden focus:ring-1 focus:ring-[#C86237]">
+              <select id="analyticsFilterNiche" onchange="onAnalyticsNicheChange()" class="w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-md px-2.5 py-1.5 text-[#1C1917] focus:outline-hidden focus:ring-1 focus:ring-[#C86237]">
                 <option value="all">All Niches</option>
               </select>
             </div>
@@ -3645,10 +3720,17 @@
         renderAnalyticsBarChart(data.accounts || []);
         renderAnalyticsMonthlyCards(data.monthly || []);
 
-        // 3. Populate Filter Dropdowns
+        // 3. Populate Monthly State Snapshot Box
+        if (data.monthly_state) {
+          renderMonthlyStateBox(data.monthly_state);
+        } else {
+          onMonthlyStatePeriodChange();
+        }
+
+        // 4. Populate Filter Dropdowns
         populateAnalyticsDropdowns(data.accounts || [], data.niches || [], data.monthly || []);
 
-        // 4. Load History Table
+        // 5. Load History Table
         loadAnalyticsHistory(1);
 
       } catch (err) {
@@ -3990,36 +4072,231 @@
       }).join('');
     }
 
-    function populateAnalyticsDropdowns(accounts, niches, monthly) {
-      const accSelect = document.getElementById("analyticsFilterAccount");
-      if (accSelect && accSelect.options.length <= 1) {
-        accounts.forEach(a => {
-          const opt = document.createElement("option");
-          opt.value = a.id;
-          opt.innerText = `${a.handle || a.id} (${a.published_count || 0} reels)`;
-          accSelect.appendChild(opt);
-        });
+    let allAnalyticsAccounts = [];
+    let allAnalyticsNiches = [];
+    let allAnalyticsMonthly = [];
+    let currentMonthlyStateData = null;
+
+    function renderMonthlyStateBox(stateData) {
+      if (!stateData) return;
+      currentMonthlyStateData = stateData;
+
+      if (document.getElementById("monthlyStateActiveBadge")) {
+        document.getElementById("monthlyStateActiveBadge").innerText = stateData.month_label || stateData.month_key;
+      }
+      if (document.getElementById("monthlyStatePubCount")) {
+        document.getElementById("monthlyStatePubCount").innerText = Number(stateData.published_count || 0).toLocaleString();
+      }
+      if (document.getElementById("monthlyStatePubSub")) {
+        document.getElementById("monthlyStatePubSub").innerText = `${stateData.success_rate || 100}% Success Rate`;
+      }
+      if (document.getElementById("monthlyStateAccountsCount")) {
+        document.getElementById("monthlyStateAccountsCount").innerText = `${stateData.active_accounts || 0} Pages`;
+      }
+      if (document.getElementById("monthlyStateNichesCount")) {
+        document.getElementById("monthlyStateNichesCount").innerText = `${stateData.active_niches || 0} Niches`;
+      }
+      if (document.getElementById("monthlyStateTotalCount")) {
+        document.getElementById("monthlyStateTotalCount").innerText = Number(stateData.total_broadcasts || 0).toLocaleString();
+      }
+      if (document.getElementById("monthlyStateFailSub")) {
+        const failRate = stateData.total_broadcasts > 0 ? (Math.round((stateData.failed_count || 0) / stateData.total_broadcasts * 1000) / 10) : 0;
+        document.getElementById("monthlyStateFailSub").innerText = `${stateData.failed_count || 0} Errors (${failRate}%)`;
       }
 
+      // Render Niche Table Rows
+      const tbody = document.getElementById("monthlyStateNicheTableBody");
+      if (tbody) {
+        const niches = stateData.niches_breakdown || [];
+        if (!niches.length) {
+          tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-xs text-[#78716C]">No niche publication activity recorded for this period.</td></tr>`;
+        } else {
+          tbody.innerHTML = niches.map(n => {
+            const color = n.brand_color || '#C86237';
+            const pct = n.percentage_of_month || 0;
+            return `
+              <tr class="hover:bg-[#FAF8F5] transition text-xs">
+                <td class="py-2.5 px-3">
+                  <div class="flex items-center gap-2">
+                    <span class="text-base">${n.avatar_icon || '📁'}</span>
+                    <div>
+                      <div class="font-bold text-[#1C1917] text-xs font-sans">${escapeHtml(n.niche_name)}</div>
+                      <div class="text-[10px] text-[#78716C] font-mono">${escapeHtml(n.niche_id)}</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="py-2.5 px-3 text-center">
+                  <span class="font-bold font-mono text-[#1C1917]">${n.accounts_count}</span>
+                  <span class="text-[10px] text-[#78716C] ml-1">pages</span>
+                </td>
+                <td class="py-2.5 px-3 text-center">
+                  <span class="font-bold font-mono text-emerald-800">${Number(n.published_count).toLocaleString()}</span>
+                  <span class="text-[10px] text-[#78716C]">/ ${Number(n.total_broadcasts).toLocaleString()}</span>
+                </td>
+                <td class="py-2.5 px-3 text-center">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold ${n.success_rate >= 90 ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'} font-mono">
+                    ${n.success_rate}%
+                  </span>
+                </td>
+                <td class="py-2.5 px-3">
+                  <div class="w-full max-w-[130px]">
+                    <div class="flex justify-between text-[10px] font-bold text-[#1C1917] mb-0.5 font-mono">
+                      <span>${pct}%</span>
+                    </div>
+                    <div class="w-full bg-[#FAF3EC] border border-[#E8DCD1] h-1.5 rounded-full overflow-hidden">
+                      <div class="h-full rounded-full" style="width: ${Math.min(100, pct)}%; background-color: ${color};"></div>
+                    </div>
+                  </div>
+                </td>
+                <td class="py-2.5 px-3 text-right">
+                  <button onclick="drillDownNicheMonth('${n.niche_id}', '${stateData.month_key}')" class="px-2.5 py-1 bg-[#FAF3EC] hover:bg-[#C86237] hover:text-white text-[#C86237] border border-[#E8DCD1] rounded text-[11px] font-semibold transition cursor-pointer">
+                    🔍 Filter Logs
+                  </button>
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
+      }
+    }
+
+    async function onMonthlyStatePeriodChange() {
+      const selector = document.getElementById("monthlyStateSelector");
+      if (!selector) return;
+      const monthVal = selector.value;
+      try {
+        const res = await fetch(`/api/analytics/monthly-state?month=${encodeURIComponent(monthVal)}`);
+        if (!res.ok) throw new Error("Failed to load monthly state");
+        const json = await res.json();
+        if (json.data) {
+          renderMonthlyStateBox(json.data);
+        }
+      } catch (err) {
+        console.error("Monthly state load error:", err);
+      }
+    }
+
+    function drillDownNicheMonth(nicheId, monthKey) {
+      const monthSelect = document.getElementById("analyticsFilterMonth");
       const nicheSelect = document.getElementById("analyticsFilterNiche");
-      if (nicheSelect && nicheSelect.options.length <= 1) {
+      if (monthSelect && monthKey) monthSelect.value = monthKey;
+      if (nicheSelect && nicheId) {
+        nicheSelect.value = nicheId;
+        onAnalyticsNicheChange();
+      } else {
+        onAnalyticsFilterChange();
+      }
+      const sec = document.getElementById("analyticsHistorySection");
+      if (sec) sec.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function populateAccountDropdownOptions(nicheId = "all", keepSelectedId = "all") {
+      const accSelect = document.getElementById("analyticsFilterAccount");
+      if (!accSelect || !allAnalyticsAccounts) return;
+
+      accSelect.innerHTML = '<option value="all">All Accounts</option>';
+      const filtered = (nicheId && nicheId !== "all") 
+        ? allAnalyticsAccounts.filter(a => a.niche_id === nicheId || a.niche === nicheId)
+        : allAnalyticsAccounts;
+
+      filtered.forEach(a => {
+        const opt = document.createElement("option");
+        opt.value = a.id;
+        const namePart = a.display_name && a.display_name !== a.handle ? `${a.display_name} (${a.handle})` : a.handle;
+        opt.innerText = `${namePart} · ${a.published_count || 0} reels`;
+        accSelect.appendChild(opt);
+      });
+
+      if (keepSelectedId && keepSelectedId !== "all" && filtered.some(a => a.id === keepSelectedId)) {
+        accSelect.value = keepSelectedId;
+      } else {
+        accSelect.value = "all";
+      }
+    }
+
+    function populateAnalyticsDropdowns(accounts, niches, monthly) {
+      allAnalyticsAccounts = accounts || [];
+      allAnalyticsNiches = niches || [];
+      allAnalyticsMonthly = monthly || [];
+
+      // 1. Populate Niche dropdown
+      const nicheSelect = document.getElementById("analyticsFilterNiche");
+      if (nicheSelect) {
+        const currentNiche = nicheSelect.value || "all";
+        nicheSelect.innerHTML = '<option value="all">All Niches</option>';
         niches.forEach(n => {
           const opt = document.createElement("option");
           opt.value = n.id;
-          opt.innerText = `${n.name} (${n.published_count || 0} reels)`;
+          opt.innerText = `${n.avatar_icon || '📁'} ${n.name} (${n.published_count || 0} reels)`;
           nicheSelect.appendChild(opt);
         });
+        if (niches.some(n => n.id === currentNiche)) nicheSelect.value = currentNiche;
       }
 
+      // 2. Populate Account dropdown (respecting current niche selection)
+      populateAccountDropdownOptions(nicheSelect ? nicheSelect.value : "all", document.getElementById("analyticsFilterAccount")?.value);
+
+      // 3. Populate Month dropdown
       const monthSelect = document.getElementById("analyticsFilterMonth");
-      if (monthSelect && monthSelect.options.length <= 1) {
+      if (monthSelect) {
+        const currentMonth = monthSelect.value || "all";
+        monthSelect.innerHTML = '<option value="all">All Months</option>';
         monthly.forEach(m => {
           const opt = document.createElement("option");
           opt.value = m.month_key;
-          opt.innerText = `${m.month_label || m.month_key} (${m.total || 0} broadcasts)`;
+          opt.innerText = `${m.month_label || m.month_key} (${Number(m.total || 0).toLocaleString()} broadcasts)`;
           monthSelect.appendChild(opt);
         });
+        if (monthly.some(m => m.month_key === currentMonth)) monthSelect.value = currentMonth;
       }
+
+      // 4. Populate Monthly State Selector dropdown
+      const stateSelector = document.getElementById("monthlyStateSelector");
+      if (stateSelector) {
+        const currentSelection = stateSelector.value || "2026-11";
+        stateSelector.innerHTML = '';
+        monthly.forEach((m, idx) => {
+          const opt = document.createElement("option");
+          opt.value = m.month_key;
+          const tag = idx === 0 ? ' (Current)' : (idx === 1 ? ' (Last Month)' : '');
+          opt.innerText = `${m.month_label || m.month_key}${tag}`;
+          stateSelector.appendChild(opt);
+        });
+        const allOpt = document.createElement("option");
+        allOpt.value = "all";
+        allOpt.innerText = "All Stored Records";
+        stateSelector.appendChild(allOpt);
+
+        if (stateSelector.querySelector(`option[value="${currentSelection}"]`)) {
+          stateSelector.value = currentSelection;
+        }
+      }
+    }
+
+    // Bidirectional account-to-niche synchronization
+    function onAnalyticsAccountChange() {
+      const accSelect = document.getElementById("analyticsFilterAccount");
+      const nicheSelect = document.getElementById("analyticsFilterNiche");
+      const selectedAccId = accSelect ? accSelect.value : "all";
+
+      if (selectedAccId && selectedAccId !== "all" && allAnalyticsAccounts) {
+        const acc = allAnalyticsAccounts.find(a => a.id === selectedAccId);
+        if (acc && acc.niche_id && nicheSelect) {
+          nicheSelect.value = acc.niche_id;
+        }
+      }
+      onAnalyticsFilterChange();
+    }
+
+    // Bidirectional niche-to-account synchronization
+    function onAnalyticsNicheChange() {
+      const nicheSelect = document.getElementById("analyticsFilterNiche");
+      const accSelect = document.getElementById("analyticsFilterAccount");
+      const selectedNicheId = nicheSelect ? nicheSelect.value : "all";
+      const currentAcc = accSelect ? accSelect.value : "all";
+
+      populateAccountDropdownOptions(selectedNicheId, currentAcc);
+      onAnalyticsFilterChange();
     }
 
     function onAnalyticsFilterChange() {
@@ -4050,28 +4327,34 @@
       const pills = [];
 
       if (acc && acc !== "all") {
+        const accObj = allAnalyticsAccounts.find(a => a.id === acc);
+        const label = accObj ? (accObj.display_name || accObj.handle) : `@${acc}`;
         pills.push(`
           <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-semibold bg-[#FAF3EC] text-[#C86237] border border-[#E8DCD1]">
-            <span>Account: @${acc}</span>
-            <button onclick="clearAnalyticsFilter('account')" class="hover:text-black font-bold">&times;</button>
+            <span>Account: ${escapeHtml(label)}</span>
+            <button onclick="clearAnalyticsFilter('account')" class="hover:text-black font-bold cursor-pointer">&times;</button>
           </span>
         `);
       }
 
       if (niche && niche !== "all") {
+        const nicheObj = allAnalyticsNiches.find(n => n.id === niche);
+        const label = nicheObj ? nicheObj.name : niche;
         pills.push(`
           <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-semibold bg-[#FAF3EC] text-[#C86237] border border-[#E8DCD1]">
-            <span>Niche: ${niche}</span>
-            <button onclick="clearAnalyticsFilter('niche')" class="hover:text-black font-bold">&times;</button>
+            <span>Niche: ${escapeHtml(label)}</span>
+            <button onclick="clearAnalyticsFilter('niche')" class="hover:text-black font-bold cursor-pointer">&times;</button>
           </span>
         `);
       }
 
       if (month && month !== "all") {
+        const monthObj = allAnalyticsMonthly.find(m => m.month_key === month);
+        const label = monthObj ? (monthObj.month_label || monthObj.month_key) : month;
         pills.push(`
           <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-semibold bg-[#FAF3EC] text-[#C86237] border border-[#E8DCD1]">
-            <span>Month: ${month}</span>
-            <button onclick="clearAnalyticsFilter('month')" class="hover:text-black font-bold">&times;</button>
+            <span>Month: ${escapeHtml(label)}</span>
+            <button onclick="clearAnalyticsFilter('month')" class="hover:text-black font-bold cursor-pointer">&times;</button>
           </span>
         `);
       }
@@ -4080,7 +4363,7 @@
         pills.push(`
           <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-semibold bg-[#FAF3EC] text-[#C86237] border border-[#E8DCD1]">
             <span>Status: ${status}</span>
-            <button onclick="clearAnalyticsFilter('status')" class="hover:text-black font-bold">&times;</button>
+            <button onclick="clearAnalyticsFilter('status')" class="hover:text-black font-bold cursor-pointer">&times;</button>
           </span>
         `);
       }
@@ -4088,8 +4371,8 @@
       if (search) {
         pills.push(`
           <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-semibold bg-[#FAF3EC] text-[#C86237] border border-[#E8DCD1]">
-            <span>Search: "${search}"</span>
-            <button onclick="clearAnalyticsFilter('search')" class="hover:text-black font-bold">&times;</button>
+            <span>Search: "${escapeHtml(search)}"</span>
+            <button onclick="clearAnalyticsFilter('search')" class="hover:text-black font-bold cursor-pointer">&times;</button>
           </span>
         `);
       }
@@ -4103,7 +4386,10 @@
         if (el) el.value = "all";
       } else if (type === 'niche') {
         const el = document.getElementById("analyticsFilterNiche");
-        if (el) el.value = "all";
+        if (el) {
+          el.value = "all";
+          populateAccountDropdownOptions("all", document.getElementById("analyticsFilterAccount")?.value);
+        }
       } else if (type === 'month') {
         const el = document.getElementById("analyticsFilterMonth");
         if (el) el.value = "all";
@@ -4118,8 +4404,9 @@
     }
 
     function resetAnalyticsFilters() {
-      if (document.getElementById("analyticsFilterAccount")) document.getElementById("analyticsFilterAccount").value = "all";
       if (document.getElementById("analyticsFilterNiche")) document.getElementById("analyticsFilterNiche").value = "all";
+      populateAccountDropdownOptions("all", "all");
+      if (document.getElementById("analyticsFilterAccount")) document.getElementById("analyticsFilterAccount").value = "all";
       if (document.getElementById("analyticsFilterMonth")) document.getElementById("analyticsFilterMonth").value = "all";
       if (document.getElementById("analyticsFilterStatus")) document.getElementById("analyticsFilterStatus").value = "all";
       if (document.getElementById("analyticsFilterSearch")) document.getElementById("analyticsFilterSearch").value = "";
@@ -4128,16 +4415,24 @@
 
     function drillDownByAccount(accountId) {
       const el = document.getElementById("analyticsFilterAccount");
-      if (el) el.value = accountId;
-      onAnalyticsFilterChange();
+      if (el) {
+        el.value = accountId;
+        onAnalyticsAccountChange();
+      } else {
+        onAnalyticsFilterChange();
+      }
       const sec = document.getElementById("analyticsHistorySection");
       if (sec) sec.scrollIntoView({ behavior: 'smooth' });
     }
 
     function drillDownByNiche(nicheId) {
       const el = document.getElementById("analyticsFilterNiche");
-      if (el) el.value = nicheId;
-      onAnalyticsFilterChange();
+      if (el) {
+        el.value = nicheId;
+        onAnalyticsNicheChange();
+      } else {
+        onAnalyticsFilterChange();
+      }
       const sec = document.getElementById("analyticsHistorySection");
       if (sec) sec.scrollIntoView({ behavior: 'smooth' });
     }

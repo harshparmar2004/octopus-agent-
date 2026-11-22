@@ -57,7 +57,8 @@ from storage.db import (
     get_daily_analytics,
     get_accounts_analytics,
     get_niches_analytics,
-    get_filtered_broadcast_history
+    get_filtered_broadcast_history,
+    get_monthly_state_breakdown
 )
 
 logging.basicConfig(level=logging.INFO)
@@ -327,13 +328,24 @@ def get_analytics_overview():
     daily_trends = get_daily_analytics(days=30)
     accounts = get_accounts_analytics()
     niches = get_niches_analytics()
+    monthly_state = get_monthly_state_breakdown(month_key="latest")
     return {
         "status": "success",
         "summary": summary,
         "monthly": monthly,
         "daily_trends": daily_trends,
         "accounts": accounts,
-        "niches": niches
+        "niches": niches,
+        "monthly_state": monthly_state
+    }
+
+@app.get("/api/analytics/monthly-state")
+def get_analytics_monthly_state(month: Optional[str] = Query(None)):
+    """Returns deep per-niche and per-account monthly performance state."""
+    data = get_monthly_state_breakdown(month_key=month)
+    return {
+        "status": "success",
+        "data": data
     }
 
 @app.get("/api/analytics/history")
