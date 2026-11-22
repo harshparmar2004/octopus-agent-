@@ -78,13 +78,20 @@ class TestAnalyticsModule:
             assert "percentage_of_total" in n
 
     def test_04_db_filtered_broadcast_history(self):
-        """Verify filtered, paginated publication history."""
+        """Verify filtered, paginated publication history and dynamic breakdown stats."""
         # Unfiltered page 1
         res = get_filtered_broadcast_history(page=1, page_size=10)
         assert "items" in res
         assert "total" in res
         assert "page" in res
         assert "total_pages" in res
+        assert "filtered_summary" in res
+        fs = res["filtered_summary"]
+        assert fs["total_reels"] == res["total"]
+        assert fs["total_pages"] >= 1
+        assert fs["published_count"] >= 0
+        assert 0.0 <= fs["success_rate"] <= 100.0
+
         assert res["page"] == 1
         assert len(res["items"]) <= 10
 
@@ -92,6 +99,7 @@ class TestAnalyticsModule:
         res_pub = get_filtered_broadcast_history(status="PUBLISHED", page=1, page_size=5)
         for item in res_pub["items"]:
             assert item["status"] == "PUBLISHED"
+        assert res_pub["filtered_summary"]["published_count"] == res_pub["total"]
 
     def test_05_api_analytics_overview(self):
         """Verify GET /api/analytics/overview returns 200 and complete payload."""
@@ -108,7 +116,7 @@ class TestAnalyticsModule:
         assert data["summary"]["published_count"] > 0
 
     def test_06_api_analytics_history(self):
-        """Verify GET /api/analytics/history returns 200 with pagination and filters."""
+        """Verify GET /api/analytics/history returns 200 with pagination, filters, and filtered_summary."""
         response = client.get("/api/analytics/history?page=1&page_size=10")
         assert response.status_code == 200
         data = response.json()
@@ -116,11 +124,14 @@ class TestAnalyticsModule:
         assert "items" in data
         assert "total" in data
         assert "total_pages" in data
+        assert "filtered_summary" in data
+        assert data["filtered_summary"]["total_reels"] == data["total"]
         assert len(data["items"]) <= 10
 
         # Query with account_id filter
         res_acc = client.get("/api/analytics/history?account_id=cute_aarohi_007&page=1&page_size=5")
         assert res_acc.status_code == 200
         data_acc = res_acc.json()
+        assert data_acc["filtered_summary"]["total_pages"] == 1
         for itm in data_acc["items"]:
             assert itm["account_id"] == "cute_aarohi_007"

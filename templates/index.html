@@ -797,6 +797,80 @@
             </div>
           </div>
 
+          <!-- Dynamic Filter Breakdown Summary (Small Boxes in Numerical Terms) -->
+          <div id="analyticsFilterMiniBoxes" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-1">
+            
+            <!-- Box 1: Total Matching Reels -->
+            <div onclick="setAnalyticsFilterStatus('all')" class="p-3 rounded-lg border border-[#E6E0D6] bg-[#FAF8F5] hover:bg-white hover:border-[#C86237]/60 hover:shadow-2xs transition cursor-pointer group">
+              <div class="flex items-center justify-between text-[10px] font-bold text-[#78716C] uppercase tracking-wider">
+                <span>Total Reels</span>
+                <span class="text-xs">🎬</span>
+              </div>
+              <div id="filterBoxTotalReels" class="text-xl font-black text-[#1C1917] tracking-tight mt-1 font-mono">1,428</div>
+              <div class="text-[10px] text-[#78716C] mt-0.5 truncate" id="filterBoxTotalSub">All network reels</div>
+            </div>
+
+            <!-- Box 2: Total Involved Pages -->
+            <div class="p-3 rounded-lg border border-[#E6E0D6] bg-[#FAF8F5] transition">
+              <div class="flex items-center justify-between text-[10px] font-bold text-[#78716C] uppercase tracking-wider">
+                <span>Pages</span>
+                <span class="text-xs">👥</span>
+              </div>
+              <div id="filterBoxTotalPages" class="text-xl font-black text-[#1C1917] tracking-tight mt-1 font-mono">5 Pages</div>
+              <div class="text-[10px] text-[#78716C] mt-0.5 truncate" id="filterBoxPagesSub">All active pages</div>
+            </div>
+
+            <!-- Box 3: Published Reels (Green Box) -->
+            <div onclick="setAnalyticsFilterStatus('PUBLISHED')" class="p-3 rounded-lg border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-50 hover:shadow-2xs transition cursor-pointer group">
+              <div class="flex items-center justify-between text-[10px] font-bold text-emerald-800 uppercase tracking-wider">
+                <span>Published</span>
+                <span class="text-xs">✓</span>
+              </div>
+              <div id="filterBoxPublished" class="text-xl font-black text-emerald-900 tracking-tight mt-1 font-mono">1,302</div>
+              <div class="text-[10px] text-emerald-700 font-medium mt-0.5 truncate flex items-center justify-between">
+                <span>Live on IG</span>
+                <span class="text-[9px] font-bold px-1 rounded bg-emerald-200/60" id="filterBoxPubPct">91.2%</span>
+              </div>
+            </div>
+
+            <!-- Box 4: Failed Broadcasts (Red Box) -->
+            <div onclick="setAnalyticsFilterStatus('FAILED')" class="p-3 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-50 hover:shadow-2xs transition cursor-pointer group">
+              <div class="flex items-center justify-between text-[10px] font-bold text-rose-800 uppercase tracking-wider">
+                <span>Failed</span>
+                <span class="text-xs">✕</span>
+              </div>
+              <div id="filterBoxFailed" class="text-xl font-black text-rose-900 tracking-tight mt-1 font-mono">109</div>
+              <div class="text-[10px] text-rose-700 font-medium mt-0.5 truncate flex items-center justify-between">
+                <span>Errors</span>
+                <span class="text-[9px] font-bold px-1 rounded bg-rose-200/60" id="filterBoxFailPct">7.6%</span>
+              </div>
+            </div>
+
+            <!-- Box 5: Ready / In Queue (Amber Box) -->
+            <div onclick="setAnalyticsFilterStatus('READY')" class="p-3 rounded-lg border border-amber-200 bg-amber-50/70 hover:bg-amber-50 hover:shadow-2xs transition cursor-pointer group">
+              <div class="flex items-center justify-between text-[10px] font-bold text-amber-800 uppercase tracking-wider">
+                <span>Ready / Queue</span>
+                <span class="text-xs">⏳</span>
+              </div>
+              <div id="filterBoxReady" class="text-xl font-black text-amber-900 tracking-tight mt-1 font-mono">17</div>
+              <div class="text-[10px] text-amber-700 font-medium mt-0.5 truncate flex items-center justify-between">
+                <span>Queued</span>
+                <span class="text-[9px] font-bold px-1 rounded bg-amber-200/60" id="filterBoxReadyPct">1.2%</span>
+              </div>
+            </div>
+
+            <!-- Box 6: Success Rate % Out of 100 -->
+            <div class="p-3 rounded-lg border border-[#E8DCD1] bg-[#FAF3EC] transition">
+              <div class="flex items-center justify-between text-[10px] font-bold text-[#C86237] uppercase tracking-wider">
+                <span>Success Rate</span>
+                <span class="text-xs">🎯</span>
+              </div>
+              <div id="filterBoxSuccessRate" class="text-xl font-black text-[#1C1917] tracking-tight mt-1 font-mono">91.2%</div>
+              <div class="text-[10px] text-[#C86237] font-medium mt-0.5 truncate" id="filterBoxSuccessSub">From 100% attempts</div>
+            </div>
+
+          </div>
+
           <!-- History Table -->
           <div class="overflow-x-auto rounded border border-[#E6E0D6]">
             <table class="w-full text-left text-xs">
@@ -4076,6 +4150,14 @@
       if (sec) sec.scrollIntoView({ behavior: 'smooth' });
     }
 
+    function setAnalyticsFilterStatus(status) {
+      const el = document.getElementById("analyticsFilterStatus");
+      if (el) {
+        el.value = status;
+        onAnalyticsFilterChange();
+      }
+    }
+
     async function loadAnalyticsHistory(page = 1) {
       analyticsHistoryCurrentPage = page;
       const tbody = document.getElementById("analyticsHistoryTbody");
@@ -4110,6 +4192,37 @@
 
         if (document.getElementById("analyticsHistoryTotalBadge")) {
           document.getElementById("analyticsHistoryTotalBadge").innerText = `${total.toLocaleString()} Records`;
+        }
+
+        // Update Dynamic Filter Breakdown Mini-Boxes (Numerical Terms)
+        const fs = data.filtered_summary || {};
+        const totalReels = fs.total_reels != null ? fs.total_reels : total;
+        const totalPagesCount = fs.total_pages != null ? fs.total_pages : (acc !== 'all' ? 1 : 5);
+        const pubCount = fs.published_count != null ? fs.published_count : 0;
+        const failCount = fs.failed_count != null ? fs.failed_count : 0;
+        const readyCount = fs.ready_count != null ? fs.ready_count : 0;
+        const succRate = fs.success_rate != null ? fs.success_rate : (totalReels > 0 ? Math.round((pubCount / totalReels) * 1000) / 10 : 100);
+
+        const pubPct = totalReels > 0 ? Math.round((pubCount / totalReels) * 1000) / 10 : 0;
+        const failPct = totalReels > 0 ? Math.round((failCount / totalReels) * 1000) / 10 : 0;
+        const readyPct = totalReels > 0 ? Math.round((readyCount / totalReels) * 1000) / 10 : 0;
+
+        if (document.getElementById("filterBoxTotalReels")) document.getElementById("filterBoxTotalReels").innerText = totalReels.toLocaleString();
+        if (document.getElementById("filterBoxTotalPages")) document.getElementById("filterBoxTotalPages").innerText = `${totalPagesCount.toLocaleString()} Page${totalPagesCount === 1 ? '' : 's'}`;
+        if (document.getElementById("filterBoxPublished")) document.getElementById("filterBoxPublished").innerText = pubCount.toLocaleString();
+        if (document.getElementById("filterBoxPubPct")) document.getElementById("filterBoxPubPct").innerText = `${pubPct}%`;
+        if (document.getElementById("filterBoxFailed")) document.getElementById("filterBoxFailed").innerText = failCount.toLocaleString();
+        if (document.getElementById("filterBoxFailPct")) document.getElementById("filterBoxFailPct").innerText = `${failPct}%`;
+        if (document.getElementById("filterBoxReady")) document.getElementById("filterBoxReady").innerText = readyCount.toLocaleString();
+        if (document.getElementById("filterBoxReadyPct")) document.getElementById("filterBoxReadyPct").innerText = `${readyPct}%`;
+        if (document.getElementById("filterBoxSuccessRate")) document.getElementById("filterBoxSuccessRate").innerText = `${succRate}%`;
+
+        const isFiltered = (acc !== 'all' || niche !== 'all' || month !== 'all' || status !== 'all' || !!search);
+        if (document.getElementById("filterBoxTotalSub")) {
+          document.getElementById("filterBoxTotalSub").innerText = isFiltered ? 'Filtered selection' : 'All network reels';
+        }
+        if (document.getElementById("filterBoxPagesSub")) {
+          document.getElementById("filterBoxPagesSub").innerText = isFiltered ? (acc !== 'all' ? `@${acc}` : `${totalPagesCount} involved`) : 'All active pages';
         }
 
         if (!items.length) {

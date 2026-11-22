@@ -957,16 +957,36 @@ def get_filtered_broadcast_history(
 
     where_clause = " AND ".join(conditions)
 
-    # 1. Count total matching
-    count_sql = f"""
-        SELECT count(*)
+    # 1. Count total matching & aggregate real-time breakdown stats for the filtered subset
+    stats_sql = f"""
+        SELECT 
+            count(*) as total_broadcasts,
+            count(distinct b.account_id) as total_pages,
+            sum(case when b.status='PUBLISHED' then 1 else 0 end) as published_count,
+            sum(case when b.status='FAILED' then 1 else 0 end) as failed_count,
+            sum(case when b.status in ('READY', 'PENDING') then 1 else 0 end) as ready_count
         FROM broadcast_logs b
         LEFT JOIN reels_tracker r ON b.reel_id = r.id
         LEFT JOIN accounts a ON b.account_id = a.id
         WHERE {where_clause}
     """
-    cursor.execute(count_sql, params)
-    total_count = cursor.fetchone()[0] or 0
+    cursor.execute(stats_sql, params)
+    stats_row = cursor.fetchone()
+    total_count = stats_row["total_broadcasts"] or 0
+    total_pages_count = stats_row["total_pages"] or 0
+    published_count = stats_row["published_count"] or 0
+    failed_count = stats_row["failed_count"] or 0
+    ready_count = stats_row["ready_count"] or 0
+    success_rate = round((published_count / total_count * 100), 1) if total_count > 0 else 100.0
+
+    filtered_summary = {
+        "total_reels": total_count,
+        "total_pages": total_pages_count,
+        "published_count": published_count,
+        "failed_count": failed_count,
+        "ready_count": ready_count,
+        "success_rate": success_rate
+    }
 
     # 2. Fetch page items
     offset = max(0, (page - 1) * page_size)
@@ -1009,6 +1029,7 @@ def get_filtered_broadcast_history(
     return {
         "items": items,
         "total": total_count,
+        "filtered_summary": filtered_summary,
         "page": page,
         "page_size": page_size,
         "total_pages": max(1, total_pages)
