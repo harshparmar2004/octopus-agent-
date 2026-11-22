@@ -702,3 +702,315 @@ def set_niche_template(niche_id: str, template_id: str) -> bool:
     conn.commit()
     conn.close()
     return True
+
+
+# ==================== REAL-TIME NETWORK ANALYTICS ====================
+
+def get_analytics_summary() -> Dict[str, Any]:
+    """Computes real-time overall performance metrics across the entire network."""
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        SELECT 
+            count(*) as total_broadcasts,
+            sum(case when status='PUBLISHED' then 1 else 0 end) as published_count,
+            sum(case when status='FAILED' then 1 else 0 end) as failed_count,
+            sum(case when status in ('READY', 'PENDING') then 1 else 0 end) as ready_count
+        FROM broadcast_logs
+    """)
+    b_row = cursor.fetchone()
+    total_b = b_row["total_broadcasts"] or 0
+    pub_b = b_row["published_count"] or 0
+    fail_b = b_row["failed_count"] or 0
+    ready_b = b_row["ready_count"] or 0
+
+    cursor.execute("SELECT count(*), sum(case when is_active=1 then 1 else 0 end) FROM accounts")
+    acc_row = cursor.fetchone()
+    total_acc = acc_row[0] or 0
+    active_acc = acc_row[1] or 0
+
+    cursor.execute("SELECT count(*) FROM reels_tracker")
+    total_reels = cursor.fetchone()[0] or 0
+
+    cursor.execute("SELECT count(*) FROM niches")
+    total_niches = cursor.fetchone()[0] or 0
+
+    cursor.execute("SELECT count(*) FROM monitored_sources")
+    total_sources = cursor.fetchone()[0] or 0
+
+    conn.close()
+
+    success_rate = round((pub_b / total_b * 100), 1) if total_b > 0 else 100.0
+    active_rate = round((active_acc / total_acc * 100), 1) if total_acc > 0 else 100.0
+    schedule_adherence = round((pub_b / (pub_b + ready_b) * 100), 1) if (pub_b + ready_b) > 0 else 100.0
+
+    return {
+        "total_broadcasts": total_b,
+        "published_count": pub_b,
+        "failed_count": fail_b,
+        "ready_count": ready_b,
+        "success_rate": success_rate,
+        "total_accounts": total_acc,
+        "active_accounts": active_acc,
+        "active_rate": active_rate,
+        "schedule_adherence": schedule_adherence,
+        "total_reels": total_reels,
+        "total_niches": total_niches,
+        "total_sources": total_sources
+    }
+
+def get_monthly_analytics() -> List[Dict[str, Any]]:
+    """Returns monthly publication volume, success rates, and failure tallies."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT 
+            substr(created_at, 1, 7) as month_key,
+            count(*) as total,
+            sum(case when status='PUBLISHED' then 1 else 0 end) as published,
+            sum(case when status='FAILED' then 1 else 0 end) as failed,
+            sum(case when status in ('READY', 'PENDING') then 1 else 0 end) as ready
+        FROM broadcast_logs
+        WHERE created_at IS NOT NULL
+        GROUP BY month_key
+        ORDER BY month_key DESC
+    """)
+    rows = cursor.fetchall()
+    conn.close()
+
+    month_names = {
+        "01": "Jan", "02": "Feb", "03": "Mar", "04": "Apr", "05": "May", "06": "Jun",
+        "07": "Jul", "08": "Aug", "09": "Sep", "10": "Oct", "11": "Nov", "12": "Dec"
+    }
+
+    result = []
+    for r in rows:
+        item = dict(r)
+        tot = item["total"] or 0
+        pub = item["published"] or 0
+        m_key = item["month_key"] or ""
+        parts = m_key.split("-")
+        label = f"{month_names.get(parts[1], parts[1])} {parts[0]}" if len(parts) == 2 else m_key
+        item["month_label"] = label
+        item["success_rate"] = round((pub / tot * 100), 1) if tot > 0 else 100.0
+        result.append(item)
+    return result
+
+def get_daily_analytics(days: int = 30) -> List[Dict[str, Any]]:
+    """Returns day-by-day publication volume for the velocity line chart."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT 
+            substr(created_at, 1, 10) as date_key,
+            count(*) as total,
+            sum(case when status='PUBLISHED' then 1 else 0 end) as published,
+            sum(case when status='FAILED' then 1 else 0 end) as failed
+        FROM broadcast_logs
+        WHERE created_at IS NOT NULL
+        GROUP BY date_key
+        ORDER BY date_key ASC
+        LIMIT ?
+    """, (days,))
+    rows = cursor.fetchall()
+    conn.close()
+
+    result = []
+    for r in rows:
+        item = dict(r)
+        tot = item["total"] or 0
+        pub = item["published"] or 0
+        item["success_rate"] = round((pub / tot * 100), 1) if tot > 0 else 100.0
+        result.append(item)
+    return result
+
+def get_accounts_analytics() -> List[Dict[str, Any]]:
+    """Computes publication statistics per Instagram account, including share %."""
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT sum(case when status='PUBLISHED' then 1 else 0 end) FROM broadcast_logs")
+    total_network_published = cursor.fetchone()[0] or 1
+
+    cursor.execute("""
+        SELECT 
+            a.id, 
+            a.handle, 
+            a.display_name, 
+            a.niche, 
+            a.niche_id, 
+            a.is_active, 
+            a.brand_color, 
+            a.avatar_initials, 
+            a.profile_pic_url,
+            count(b.id) as total_broadcasts,
+            sum(case when b.status='PUBLISHED' then 1 else 0 end) as published_count,
+            sum(case when b.status='FAILED' then 1 else 0 end) as failed_count,
+            max(b.published_at) as last_published_at
+        FROM accounts a
+        LEFT JOIN broadcast_logs b ON a.id = b.account_id
+        GROUP BY a.id
+        ORDER BY published_count DESC, total_broadcasts DESC
+    """)
+    rows = cursor.fetchall()
+    conn.close()
+
+    result = []
+    for r in rows:
+        item = dict(r)
+        tot = item["total_broadcasts"] or 0
+        pub = item["published_count"] or 0
+        item["success_rate"] = round((pub / tot * 100), 1) if tot > 0 else 0.0
+        item["percentage_of_total"] = round((pub / total_network_published * 100), 1)
+        result.append(item)
+    return result
+
+def get_niches_analytics() -> List[Dict[str, Any]]:
+    """Computes aggregated publication volume and account presence for each niche."""
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT sum(case when status='PUBLISHED' then 1 else 0 end) FROM broadcast_logs")
+    total_network_published = cursor.fetchone()[0] or 1
+
+    cursor.execute("SELECT id, name, brand_color, avatar_icon FROM niches")
+    niches_raw = [dict(r) for r in cursor.fetchall()]
+
+    result = []
+    for n in niches_raw:
+        nid = n["id"]
+        nname = n["name"]
+        cursor.execute("""
+            SELECT 
+                count(b.id) as total_broadcasts,
+                sum(case when b.status='PUBLISHED' then 1 else 0 end) as published_count,
+                sum(case when b.status='FAILED' then 1 else 0 end) as failed_count
+            FROM broadcast_logs b
+            LEFT JOIN accounts a ON b.account_id = a.id
+            WHERE a.niche_id = ? OR a.niche = ? OR a.niche = ? OR b.account_id LIKE ?
+        """, (nid, nname, nid, f"%{nid}%"))
+        n_stats = dict(cursor.fetchone())
+        pub = n_stats["published_count"] or 0
+        tot = n_stats["total_broadcasts"] or 0
+
+        cursor.execute("SELECT count(*) FROM accounts WHERE niche_id = ? OR niche = ? OR niche = ?", (nid, nname, nid))
+        acc_count = cursor.fetchone()[0] or 0
+
+        cursor.execute("SELECT count(*) FROM monitored_sources WHERE niche_id = ? OR category = ?", (nid, nid))
+        src_count = cursor.fetchone()[0] or 0
+
+        result.append({
+            "id": nid,
+            "name": nname,
+            "brand_color": n.get("brand_color", "#ea580c"),
+            "avatar_icon": n.get("avatar_icon", "💡"),
+            "accounts_count": acc_count,
+            "sources_count": src_count,
+            "total_broadcasts": tot,
+            "published_count": pub,
+            "failed_count": n_stats["failed_count"] or 0,
+            "success_rate": round((pub / tot * 100), 1) if tot > 0 else 100.0,
+            "percentage_of_total": round((pub / total_network_published * 100), 1)
+        })
+
+    conn.close()
+    result.sort(key=lambda x: x["published_count"], reverse=True)
+    return result
+
+def get_filtered_broadcast_history(
+    account_id: Optional[str] = None,
+    niche_id: Optional[str] = None,
+    month: Optional[str] = None,
+    status: Optional[str] = None,
+    search: Optional[str] = None,
+    page: int = 1,
+    page_size: int = 25
+) -> Dict[str, Any]:
+    """Returns filtered, paginated broadcast logs joined with accounts and reels."""
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    conditions = ["1=1"]
+    params: List[Any] = []
+
+    if account_id and account_id.strip() and account_id != "all":
+        conditions.append("b.account_id = ?")
+        params.append(account_id.strip())
+
+    if niche_id and niche_id.strip() and niche_id != "all":
+        conditions.append("(a.niche_id = ? OR a.niche = ? OR b.account_id LIKE ?)")
+        params.extend([niche_id.strip(), niche_id.strip(), f"%{niche_id.strip()}%"])
+
+    if month and month.strip() and month != "all":
+        conditions.append("b.created_at LIKE ?")
+        params.append(f"{month.strip()}%")
+
+    if status and status.strip() and status != "all":
+        conditions.append("b.status = ?")
+        params.append(status.strip().upper())
+
+    if search and search.strip():
+        term = f"%{search.strip()}%"
+        conditions.append("(r.hook_text LIKE ? OR r.original_title LIKE ? OR b.account_id LIKE ? OR a.handle LIKE ?)")
+        params.extend([term, term, term, term])
+
+    where_clause = " AND ".join(conditions)
+
+    # 1. Count total matching
+    count_sql = f"""
+        SELECT count(*)
+        FROM broadcast_logs b
+        LEFT JOIN reels_tracker r ON b.reel_id = r.id
+        LEFT JOIN accounts a ON b.account_id = a.id
+        WHERE {where_clause}
+    """
+    cursor.execute(count_sql, params)
+    total_count = cursor.fetchone()[0] or 0
+
+    # 2. Fetch page items
+    offset = max(0, (page - 1) * page_size)
+    select_sql = f"""
+        SELECT 
+            b.id, 
+            b.reel_id, 
+            b.account_id, 
+            b.status, 
+            b.instagram_media_id, 
+            b.instagram_post_url, 
+            b.rendered_video_path, 
+            b.rendered_filename, 
+            b.error_message, 
+            b.published_at, 
+            b.created_at,
+            r.hook_text, 
+            r.original_title, 
+            r.source_url,
+            COALESCE(a.handle, '@' || b.account_id) as account_handle, 
+            COALESCE(a.display_name, b.account_id) as account_display_name, 
+            COALESCE(a.niche, 'General') as account_niche, 
+            COALESCE(a.brand_color, '#C86237') as account_brand_color, 
+            COALESCE(a.avatar_initials, 'OC') as account_avatar_initials, 
+            a.profile_pic_url as account_profile_pic_url
+        FROM broadcast_logs b
+        LEFT JOIN reels_tracker r ON b.reel_id = r.id
+        LEFT JOIN accounts a ON b.account_id = a.id
+        WHERE {where_clause}
+        ORDER BY b.id DESC
+        LIMIT ? OFFSET ?
+    """
+    cursor.execute(select_sql, params + [page_size, offset])
+    items = [dict(r) for r in cursor.fetchall()]
+    conn.close()
+
+    import math
+    total_pages = math.ceil(total_count / page_size) if page_size > 0 else 1
+
+    return {
+        "items": items,
+        "total": total_count,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": max(1, total_pages)
+    }
+

@@ -51,7 +51,13 @@ from storage.db import (
     get_niche_cluster,
     save_niche_automation_config,
     bulk_add_accounts_to_niche,
-    bulk_add_sources_to_niche
+    bulk_add_sources_to_niche,
+    get_analytics_summary,
+    get_monthly_analytics,
+    get_daily_analytics,
+    get_accounts_analytics,
+    get_niches_analytics,
+    get_filtered_broadcast_history
 )
 
 logging.basicConfig(level=logging.INFO)
@@ -312,6 +318,49 @@ def run_niche_pipeline(niche_id: str, req: RunNicheRequest, background_tasks: Ba
 @app.get("/api/stats")
 def get_stats():
     return get_network_stats()
+
+@app.get("/api/analytics/overview")
+def get_analytics_overview():
+    """Returns aggregated real-time analytics for the dashboard."""
+    summary = get_analytics_summary()
+    monthly = get_monthly_analytics()
+    daily_trends = get_daily_analytics(days=30)
+    accounts = get_accounts_analytics()
+    niches = get_niches_analytics()
+    return {
+        "status": "success",
+        "summary": summary,
+        "monthly": monthly,
+        "daily_trends": daily_trends,
+        "accounts": accounts,
+        "niches": niches
+    }
+
+@app.get("/api/analytics/history")
+def get_analytics_history(
+    account_id: Optional[str] = Query(None),
+    niche_id: Optional[str] = Query(None),
+    month: Optional[str] = Query(None),
+    status: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(25, ge=1, le=100)
+):
+    """Returns filtered, paginated publication history logs with deep drill-down."""
+    history = get_filtered_broadcast_history(
+        account_id=account_id,
+        niche_id=niche_id,
+        month=month,
+        status=status,
+        search=search,
+        page=page,
+        page_size=page_size
+    )
+    return {
+        "status": "success",
+        **history
+    }
+
 
 @app.get("/api/accounts")
 def list_accounts(niche: Optional[str] = None, search: Optional[str] = None):

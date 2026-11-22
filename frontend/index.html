@@ -6,6 +6,7 @@
   <title>Octopus Agent | Cloud Control Center</title>
   <link rel="icon" type="image/png" href="/assets/octopus_logo.png">
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -127,6 +128,17 @@
             </svg>
             <span>Overview</span>
           </div>
+        </button>
+
+        <!-- Analytics -->
+        <button onclick="switchTab('analytics')" id="tabBtn_analytics" class="w-full flex items-center justify-between px-4 py-2.5 nav-item-inactive transition">
+          <div class="flex items-center gap-3">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+            </svg>
+            <span>Analytics</span>
+          </div>
+          <span id="badgeAnalytics" class="text-xs bg-[#FAF8F5] text-[#78716C] px-1.5 py-0.5 rounded border border-[#E8DCD1]">Live</span>
         </button>
 
         <!-- 2. Niche groups -->
@@ -502,6 +514,321 @@
           </div>
         </div>
       </section>
+
+      <!-- ==================== TAB: REAL-TIME NETWORK ANALYTICS ==================== -->
+      <section id="view_analytics" class="space-y-6 hidden max-w-[1240px] mx-auto">
+
+        <!-- 1. Header Toolbar -->
+        <div class="cloud-card rounded-lg px-4 py-3 border border-[#E6E0D6] bg-white flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-2xs">
+          <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-lg bg-[#FAF3EC] border border-[#E8DCD1] flex items-center justify-center text-[#C86237] text-sm">
+              📊
+            </div>
+            <div>
+              <h2 class="text-sm font-bold text-[#1C1917] flex items-center gap-2">
+                <span>Network Performance & Real-Time Analytics Intelligence</span>
+                <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 font-bold border border-emerald-200">● Live SQLite Telemetry</span>
+              </h2>
+              <p class="text-xs text-[#78716C] mt-0.5">Comprehensive real-time telemetry across all broadcasts, destination accounts, niche clusters, and video assets.</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button onclick="loadAnalyticsView(true)" class="px-3 py-1.5 bg-[#FAF8F5] hover:bg-[#F3EDE4] border border-[#E8DCD1] text-[#1C1917] font-bold text-xs rounded-md shadow-2xs transition flex items-center gap-1.5">
+              <span id="analyticsSyncSpin">🔄</span>
+              <span>Refresh Metrics</span>
+            </button>
+            <div class="text-[11px] text-[#78716C] px-2.5 py-1 bg-[#FAF8F5] border border-[#E8DCD1] rounded-md font-mono" id="analyticsLastUpdated">
+              Updated: Just now
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. KPI Cards with SVG Circular Progress Rings (Percentage of 100) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          
+          <!-- Metric 1: Broadcast Success Rate -->
+          <div class="cloud-card rounded-lg p-4 space-y-2 border border-[#E6E0D6] bg-white">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-bold text-[#78716C] uppercase tracking-wider">Success Rate</span>
+              <span class="text-[10px] text-emerald-700 font-bold bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">Deliverability</span>
+            </div>
+            <div class="flex items-center justify-between pt-1">
+              <div>
+                <div id="analyticsSuccessRateVal" class="text-2xl font-black text-[#1C1917] tracking-tight">0%</div>
+                <div id="analyticsSuccessRateSub" class="text-[11px] text-[#78716C] mt-0.5">0 of 0 broadcasts</div>
+              </div>
+              <!-- Circular Progress Ring (Emerald) -->
+              <div class="relative w-14 h-14 flex items-center justify-center shrink-0">
+                <svg class="w-14 h-14 -rotate-90" viewBox="0 0 48 48">
+                  <circle cx="24" cy="24" r="19" stroke="#E6E0D6" stroke-width="4.5" fill="none"/>
+                  <circle id="ringSuccessRate" cx="24" cy="24" r="19" stroke="#10B981" stroke-width="4.5" stroke-linecap="round" fill="none" stroke-dasharray="119.38" stroke-dashoffset="119.38" class="transition-all duration-700"/>
+                </svg>
+                <span id="ringSuccessRateText" class="absolute text-[10px] font-bold text-[#1C1917]">0%</span>
+              </div>
+            </div>
+            <div class="text-[10px] text-[#78716C] pt-2 border-t border-[#F2ECE4] flex items-center justify-between">
+              <span>Delivery from 100% attempts</span>
+              <span class="text-emerald-600 font-semibold font-mono" id="analyticsDeliveryRatio">100%</span>
+            </div>
+          </div>
+
+          <!-- Metric 2: Active Accounts Ratio -->
+          <div class="cloud-card rounded-lg p-4 space-y-2 border border-[#E6E0D6] bg-white">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-bold text-[#78716C] uppercase tracking-wider">Active Pages Online</span>
+              <span class="text-[10px] text-blue-700 font-bold bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded">Network Health</span>
+            </div>
+            <div class="flex items-center justify-between pt-1">
+              <div>
+                <div id="analyticsActiveRateVal" class="text-2xl font-black text-[#1C1917] tracking-tight">0%</div>
+                <div id="analyticsActiveRateSub" class="text-[11px] text-[#78716C] mt-0.5">0 of 0 accounts active</div>
+              </div>
+              <!-- Circular Progress Ring (Blue) -->
+              <div class="relative w-14 h-14 flex items-center justify-center shrink-0">
+                <svg class="w-14 h-14 -rotate-90" viewBox="0 0 48 48">
+                  <circle cx="24" cy="24" r="19" stroke="#E6E0D6" stroke-width="4.5" fill="none"/>
+                  <circle id="ringActiveRate" cx="24" cy="24" r="19" stroke="#3B82F6" stroke-width="4.5" stroke-linecap="round" fill="none" stroke-dasharray="119.38" stroke-dashoffset="119.38" class="transition-all duration-700"/>
+                </svg>
+                <span id="ringActiveRateText" class="absolute text-[10px] font-bold text-[#1C1917]">0%</span>
+              </div>
+            </div>
+            <div class="text-[10px] text-[#78716C] pt-2 border-t border-[#F2ECE4] flex items-center justify-between">
+              <span>Pages ready to publish</span>
+              <span class="text-blue-600 font-semibold font-mono" id="analyticsActiveCount">0 Active</span>
+            </div>
+          </div>
+
+          <!-- Metric 3: Schedule Adherence Rate -->
+          <div class="cloud-card rounded-lg p-4 space-y-2 border border-[#E6E0D6] bg-white">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-bold text-[#78716C] uppercase tracking-wider">Schedule Clearance</span>
+              <span class="text-[10px] text-purple-700 font-bold bg-purple-50 border border-purple-200 px-1.5 py-0.5 rounded">Automation</span>
+            </div>
+            <div class="flex items-center justify-between pt-1">
+              <div>
+                <div id="analyticsAdherenceVal" class="text-2xl font-black text-[#1C1917] tracking-tight">0%</div>
+                <div id="analyticsAdherenceSub" class="text-[11px] text-[#78716C] mt-0.5">0 published / 0 pending</div>
+              </div>
+              <!-- Circular Progress Ring (Brand Orange) -->
+              <div class="relative w-14 h-14 flex items-center justify-center shrink-0">
+                <svg class="w-14 h-14 -rotate-90" viewBox="0 0 48 48">
+                  <circle cx="24" cy="24" r="19" stroke="#E6E0D6" stroke-width="4.5" fill="none"/>
+                  <circle id="ringAdherence" cx="24" cy="24" r="19" stroke="#C86237" stroke-width="4.5" stroke-linecap="round" fill="none" stroke-dasharray="119.38" stroke-dashoffset="119.38" class="transition-all duration-700"/>
+                </svg>
+                <span id="ringAdherenceText" class="absolute text-[10px] font-bold text-[#1C1917]">0%</span>
+              </div>
+            </div>
+            <div class="text-[10px] text-[#78716C] pt-2 border-t border-[#F2ECE4] flex items-center justify-between">
+              <span>Queue clearance velocity</span>
+              <span class="text-[#C86237] font-semibold font-mono" id="analyticsQueuePending">0 Ready</span>
+            </div>
+          </div>
+
+          <!-- Metric 4: Library & Coverage -->
+          <div class="cloud-card rounded-lg p-4 space-y-2 border border-[#E6E0D6] bg-white">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-bold text-[#78716C] uppercase tracking-wider">Reels & Sources</span>
+              <span class="text-[10px] text-amber-700 font-bold bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">Asset Scale</span>
+            </div>
+            <div class="flex items-center justify-between pt-1">
+              <div>
+                <div id="analyticsTotalReelsVal" class="text-2xl font-black text-[#1C1917] tracking-tight">0</div>
+                <div id="analyticsTotalReelsSub" class="text-[11px] text-[#78716C] mt-0.5">0 competitor sources</div>
+              </div>
+              <div class="w-14 h-14 rounded-full bg-[#FAF3EC] border border-[#E8DCD1] flex flex-col items-center justify-center text-[#C86237]">
+                <span class="text-base">🎬</span>
+                <span id="analyticsNichesCountVal" class="text-[9px] font-bold">9 Niches</span>
+              </div>
+            </div>
+            <div class="text-[10px] text-[#78716C] pt-2 border-t border-[#F2ECE4] flex items-center justify-between">
+              <span>Monitored content stream</span>
+              <span class="text-[#1C1917] font-semibold font-mono" id="analyticsSourcesBadge">3,256 Sources</span>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 3. Charts Row 1: Line Graph & Donut Graph -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          
+          <!-- Line Graph: Publication Velocity & Trend (7 cols) -->
+          <div class="lg:col-span-7 cloud-card rounded-lg p-5 space-y-3 bg-white border border-[#E6E0D6]">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-[#1C1917] flex items-center gap-1.5">
+                  <span>📈 Publication Velocity & Growth Trajectory</span>
+                </h3>
+                <p class="text-xs text-[#78716C] mt-0.5">Broadcast volume over time tracking successful posts vs failures.</p>
+              </div>
+              <!-- Velocity toggle -->
+              <div class="inline-flex rounded-md border border-[#E8DCD1] bg-[#FAF8F5] p-0.5 text-xs">
+                <button id="btnLineModeDaily" onclick="setAnalyticsLineMode('daily')" class="px-2.5 py-1 font-bold text-[11px] rounded bg-white text-[#1C1917] shadow-2xs">Daily (30D)</button>
+                <button id="btnLineModeMonthly" onclick="setAnalyticsLineMode('monthly')" class="px-2.5 py-1 font-semibold text-[11px] rounded text-[#78716C] hover:text-[#1C1917]">Monthly</button>
+              </div>
+            </div>
+
+            <div class="relative w-full" style="height: 250px;">
+              <canvas id="analyticsLineChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Donut Graph: Niche Cluster Distribution % from 100 (5 cols) -->
+          <div class="lg:col-span-5 cloud-card rounded-lg p-5 space-y-3 bg-white border border-[#E6E0D6]">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-sm font-bold text-[#1C1917]">🍩 Niche Cluster Share (% of 100)</h3>
+                <p class="text-xs text-[#78716C] mt-0.5">Distribution of published reels across niche clusters.</p>
+              </div>
+              <span id="analyticsDonutTotalPill" class="text-[10px] font-bold px-2 py-0.5 bg-[#FAF8F5] border border-[#E8DCD1] rounded text-[#78716C]">9 Niches</span>
+            </div>
+
+            <div class="relative w-full flex items-center justify-center" style="height: 170px;">
+              <canvas id="analyticsDonutChart"></canvas>
+            </div>
+
+            <!-- Interactive Niche Legend with % out of 100 -->
+            <div id="analyticsNichesLegend" class="space-y-1.5 pt-2 border-t border-[#F2ECE4] max-h-40 overflow-y-auto no-scrollbar text-xs">
+              <!-- Injected dynamically -->
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 4. Charts Row 2: Bar Graph & Monthly Cards Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          
+          <!-- Bar Graph: Published Reels per Destination Account (7 cols) -->
+          <div class="lg:col-span-7 cloud-card rounded-lg p-5 space-y-3 bg-white border border-[#E6E0D6]">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-[#1C1917] flex items-center gap-1.5">
+                  <span>📊 Published Reels per Destination Account</span>
+                </h3>
+                <p class="text-xs text-[#78716C] mt-0.5">Volume of successful posts deployed to each Instagram handle. (Click any bar to filter)</p>
+              </div>
+              <span class="text-[11px] text-[#C86237] font-semibold bg-[#FAF3EC] border border-[#E8DCD1] px-2 py-0.5 rounded">Interactive Drill-Down</span>
+            </div>
+
+            <div class="relative w-full" style="height: 220px;">
+              <canvas id="analyticsBarChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Monthly Performance Records Grid (5 cols) -->
+          <div class="lg:col-span-5 cloud-card rounded-lg p-5 space-y-3 bg-white border border-[#E6E0D6]">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-sm font-bold text-[#1C1917]">📅 Monthly Records Archive</h3>
+                <p class="text-xs text-[#78716C] mt-0.5">Historical publication logs broken down by monthly period.</p>
+              </div>
+              <span class="text-[10px] text-[#78716C] font-mono">SQLite WAL</span>
+            </div>
+
+            <div id="analyticsMonthlyCardsGrid" class="space-y-2.5 max-h-[220px] overflow-y-auto no-scrollbar">
+              <!-- Injected dynamically with click-to-filter -->
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 5. Interactive Drill-Down Publication History Section -->
+        <div id="analyticsHistorySection" class="cloud-card rounded-lg p-5 space-y-4 bg-white border border-[#E6E0D6]">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[#E6E0D6] pb-3">
+            <div>
+              <h3 class="text-base font-bold text-[#1C1917] flex items-center gap-2">
+                <span>📑 Interactive Publication History Log</span>
+                <span id="analyticsHistoryTotalBadge" class="text-xs font-semibold px-2 py-0.5 bg-[#FAF8F5] text-[#C86237] border border-[#E8DCD1] rounded-full">0 Records</span>
+              </h3>
+              <p class="text-xs text-[#78716C] mt-0.5">Complete historical records with video preview playback, Instagram post verification, and account audit details.</p>
+            </div>
+            
+            <button onclick="resetAnalyticsFilters()" class="text-xs text-[#78716C] hover:text-[#C86237] font-semibold flex items-center gap-1 transition">
+              <span>✕</span> Reset All Filters
+            </button>
+          </div>
+
+          <!-- Dynamic Active Filter Pills Container -->
+          <div id="analyticsActivePills" class="flex flex-wrap items-center gap-2 empty:hidden">
+            <!-- Injected dynamically -->
+          </div>
+
+          <!-- Filter Toolbar Controls -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-2.5 text-xs">
+            <!-- Account Filter -->
+            <div>
+              <label class="block text-[11px] font-semibold text-[#78716C] mb-1">Destination Account</label>
+              <select id="analyticsFilterAccount" onchange="onAnalyticsFilterChange()" class="w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-md px-2.5 py-1.5 text-[#1C1917] focus:outline-hidden focus:ring-1 focus:ring-[#C86237]">
+                <option value="all">All Accounts</option>
+              </select>
+            </div>
+
+            <!-- Niche Filter -->
+            <div>
+              <label class="block text-[11px] font-semibold text-[#78716C] mb-1">Niche Cluster</label>
+              <select id="analyticsFilterNiche" onchange="onAnalyticsFilterChange()" class="w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-md px-2.5 py-1.5 text-[#1C1917] focus:outline-hidden focus:ring-1 focus:ring-[#C86237]">
+                <option value="all">All Niches</option>
+              </select>
+            </div>
+
+            <!-- Month Filter -->
+            <div>
+              <label class="block text-[11px] font-semibold text-[#78716C] mb-1">Monthly Period</label>
+              <select id="analyticsFilterMonth" onchange="onAnalyticsFilterChange()" class="w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-md px-2.5 py-1.5 text-[#1C1917] focus:outline-hidden focus:ring-1 focus:ring-[#C86237]">
+                <option value="all">All Months</option>
+              </select>
+            </div>
+
+            <!-- Status Filter -->
+            <div>
+              <label class="block text-[11px] font-semibold text-[#78716C] mb-1">Delivery Status</label>
+              <select id="analyticsFilterStatus" onchange="onAnalyticsFilterChange()" class="w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-md px-2.5 py-1.5 text-[#1C1917] focus:outline-hidden focus:ring-1 focus:ring-[#C86237]">
+                <option value="all">All Statuses</option>
+                <option value="PUBLISHED">Published Only</option>
+                <option value="FAILED">Failed Only</option>
+                <option value="READY">Ready / Pending</option>
+              </select>
+            </div>
+
+            <!-- Search Keyword -->
+            <div>
+              <label class="block text-[11px] font-semibold text-[#78716C] mb-1">Search Keywords</label>
+              <input id="analyticsFilterSearch" type="text" placeholder="Search hook or handle..." oninput="debounceAnalyticsSearch()" class="w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-md px-2.5 py-1.5 text-[#1C1917] focus:outline-hidden focus:ring-1 focus:ring-[#C86237]">
+            </div>
+          </div>
+
+          <!-- History Table -->
+          <div class="overflow-x-auto rounded border border-[#E6E0D6]">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-[#FAF8F5] text-[#78716C] uppercase text-[10px] font-bold tracking-wider border-b border-[#E6E0D6]">
+                <tr>
+                  <th class="p-3 w-16">ID</th>
+                  <th class="p-3">Destination Account</th>
+                  <th class="p-3">Reel Hook &amp; Title</th>
+                  <th class="p-3">Niche Category</th>
+                  <th class="p-3">Delivery Status</th>
+                  <th class="p-3">Published Timestamp</th>
+                  <th class="p-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="analyticsHistoryTbody" class="divide-y divide-[#E6E0D6] bg-white">
+                <!-- Injected dynamically -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- History Pagination Controls -->
+          <div id="analyticsPaginationBar" class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 text-xs text-[#78716C] border-t border-[#E6E0D6]">
+            <div id="analyticsPaginationInfo">Showing records 1 - 25 of 1,428</div>
+            <div id="analyticsPaginationControls" class="flex items-center gap-1.5">
+              <!-- Injected dynamically -->
+            </div>
+          </div>
+
+        </div>
+
+      </section>
+
       <!-- ==================== TAB: NICHE AUTOMATION PODS ==================== -->
       <section id="view_niche_pods" class="space-y-6 hidden">
         <!-- Niche Selector Bar -->
@@ -3050,6 +3377,7 @@
 
     const tabTitles = {
       overview: { title: "Overview", sub: "Cloud Analytics & Live Activity" },
+      analytics: { title: "Network Analytics & Performance", sub: "Real-time publication metrics, account breakdowns, monthly records, and distribution graphs" },
       niche_pods: { title: "Niche groups", sub: "1-Source ➔ All-Pages Multi-Tentacle Network Hub" },
       pipeline: { title: "Workflow", sub: "Telegram Remote Command Center & Pipeline Setup" },
       accounts: { title: "Accounts", sub: "Mass Scaling (Dozens to Hundreds of Pages)" },
@@ -3082,7 +3410,7 @@
 
     function switchTab(tabKey) {
       currentActiveTab = tabKey;
-      const tabs = ["overview", "niche_pods", "pipeline", "accounts", "ingest", "sources", "reels", "broadcasts", "settings", "scheduler"];
+      const tabs = ["overview", "analytics", "niche_pods", "pipeline", "accounts", "ingest", "sources", "reels", "broadcasts", "settings", "scheduler"];
       
       for (let i = 0; i < tabs.length; i++) {
         const t = tabs[i];
@@ -3159,11 +3487,755 @@
         loadSchedulerView();
       }
 
+      if (tabKey === 'analytics') {
+        loadAnalyticsView();
+      }
+
       if (tabKey === 'settings') {
         loadLlmSettings();
         loadGeminiSettings();
       }
     }
+
+    // =========================================================================
+    // REAL-TIME ANALYTICS & PERFORMANCE INTELLIGENCE CONTROLLER
+    // =========================================================================
+    let cachedAnalyticsOverview = null;
+    let analyticsLineChartInstance = null;
+    let analyticsDonutChartInstance = null;
+    let analyticsBarChartInstance = null;
+    let currentAnalyticsLineMode = 'daily';
+    let analyticsHistoryCurrentPage = 1;
+    let analyticsHistoryPageSize = 25;
+    let analyticsSearchDebounceTimer = null;
+
+    function updateSvgProgressRing(ringId, textId, percentage) {
+      const ring = document.getElementById(ringId);
+      const text = document.getElementById(textId);
+      const pct = Math.max(0, Math.min(100, Math.round((Number(percentage) || 0) * 10) / 10));
+      if (text) text.innerText = `${pct}%`;
+      if (ring) {
+        const radius = 19;
+        const circumference = 2 * Math.PI * radius; // ~119.38
+        const offset = circumference - (pct / 100) * circumference;
+        ring.style.strokeDasharray = `${circumference} ${circumference}`;
+        ring.style.strokeDashoffset = `${offset}`;
+      }
+    }
+
+    async function loadAnalyticsView(force = false) {
+      const spin = document.getElementById("analyticsSyncSpin");
+      if (spin) spin.classList.add("animate-spin");
+
+      try {
+        const res = await fetch("/api/analytics/overview");
+        if (!res.ok) throw new Error("Failed to load analytics overview");
+        const data = await res.json();
+        cachedAnalyticsOverview = data;
+
+        const summary = data.summary || {};
+        
+        // 1. Metric Cards & Progress Rings
+        const successRate = summary.success_rate || 0;
+        const activeRate = summary.active_rate || 0;
+        const adherence = summary.schedule_adherence || 0;
+
+        if (document.getElementById("analyticsSuccessRateVal")) document.getElementById("analyticsSuccessRateVal").innerText = `${successRate}%`;
+        if (document.getElementById("analyticsSuccessRateSub")) document.getElementById("analyticsSuccessRateSub").innerText = `${Number(summary.published_count || 0).toLocaleString()} of ${Number(summary.total_broadcasts || 0).toLocaleString()} broadcasts`;
+        if (document.getElementById("analyticsDeliveryRatio")) document.getElementById("analyticsDeliveryRatio").innerText = `${successRate}% Delivered`;
+        updateSvgProgressRing("ringSuccessRate", "ringSuccessRateText", successRate);
+
+        if (document.getElementById("analyticsActiveRateVal")) document.getElementById("analyticsActiveRateVal").innerText = `${activeRate}%`;
+        if (document.getElementById("analyticsActiveRateSub")) document.getElementById("analyticsActiveRateSub").innerText = `${summary.active_accounts || 0} of ${summary.total_accounts || 0} accounts active`;
+        if (document.getElementById("analyticsActiveCount")) document.getElementById("analyticsActiveCount").innerText = `${summary.active_accounts || 0} Pages Online`;
+        updateSvgProgressRing("ringActiveRate", "ringActiveRateText", activeRate);
+
+        if (document.getElementById("analyticsAdherenceVal")) document.getElementById("analyticsAdherenceVal").innerText = `${adherence}%`;
+        if (document.getElementById("analyticsAdherenceSub")) document.getElementById("analyticsAdherenceSub").innerText = `${Number(summary.published_count || 0).toLocaleString()} published / ${summary.ready_count || 0} pending`;
+        if (document.getElementById("analyticsQueuePending")) document.getElementById("analyticsQueuePending").innerText = `${summary.ready_count || 0} Ready in Queue`;
+        updateSvgProgressRing("ringAdherence", "ringAdherenceText", adherence);
+
+        if (document.getElementById("analyticsTotalReelsVal")) document.getElementById("analyticsTotalReelsVal").innerText = Number(summary.total_reels || 0).toLocaleString();
+        if (document.getElementById("analyticsTotalReelsSub")) document.getElementById("analyticsTotalReelsSub").innerText = `${Number(summary.total_sources || 0).toLocaleString()} competitor sources`;
+        if (document.getElementById("analyticsNichesCountVal")) document.getElementById("analyticsNichesCountVal").innerText = `${summary.total_niches || 0} Niches`;
+        if (document.getElementById("analyticsSourcesBadge")) document.getElementById("analyticsSourcesBadge").innerText = `${Number(summary.total_sources || 0).toLocaleString()} Sources`;
+
+        if (document.getElementById("analyticsLastUpdated")) {
+          const now = new Date();
+          document.getElementById("analyticsLastUpdated").innerText = `Updated: ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+        }
+
+        // 2. Charts
+        renderAnalyticsLineChart(data.daily_trends || [], data.monthly || []);
+        renderAnalyticsDonutChart(data.niches || []);
+        renderAnalyticsBarChart(data.accounts || []);
+        renderAnalyticsMonthlyCards(data.monthly || []);
+
+        // 3. Populate Filter Dropdowns
+        populateAnalyticsDropdowns(data.accounts || [], data.niches || [], data.monthly || []);
+
+        // 4. Load History Table
+        loadAnalyticsHistory(1);
+
+      } catch (err) {
+        console.error("loadAnalyticsView error:", err);
+      } finally {
+        if (spin) setTimeout(() => spin.classList.remove("animate-spin"), 400);
+      }
+    }
+
+    function setAnalyticsLineMode(mode) {
+      currentAnalyticsLineMode = mode;
+      const btnDaily = document.getElementById("btnLineModeDaily");
+      const btnMonthly = document.getElementById("btnLineModeMonthly");
+
+      if (mode === 'daily') {
+        if (btnDaily) btnDaily.className = "px-2.5 py-1 font-bold text-[11px] rounded bg-white text-[#1C1917] shadow-2xs";
+        if (btnMonthly) btnMonthly.className = "px-2.5 py-1 font-semibold text-[11px] rounded text-[#78716C] hover:text-[#1C1917]";
+      } else {
+        if (btnDaily) btnDaily.className = "px-2.5 py-1 font-semibold text-[11px] rounded text-[#78716C] hover:text-[#1C1917]";
+        if (btnMonthly) btnMonthly.className = "px-2.5 py-1 font-bold text-[11px] rounded bg-white text-[#1C1917] shadow-2xs";
+      }
+
+      if (cachedAnalyticsOverview) {
+        renderAnalyticsLineChart(cachedAnalyticsOverview.daily_trends || [], cachedAnalyticsOverview.monthly || []);
+      }
+    }
+
+    function renderAnalyticsLineChart(dailyData, monthlyData) {
+      const canvas = document.getElementById("analyticsLineChart");
+      if (!canvas || typeof Chart === "undefined") return;
+
+      if (analyticsLineChartInstance) {
+        analyticsLineChartInstance.destroy();
+        analyticsLineChartInstance = null;
+      }
+
+      let labels = [];
+      let publishedCounts = [];
+      let failedCounts = [];
+
+      if (currentAnalyticsLineMode === 'daily') {
+        const slice = dailyData.slice(-30);
+        labels = slice.map(d => {
+          const p = (d.date_key || '').split('-');
+          return p.length === 3 ? `${p[1]}/${p[2]}` : d.date_key;
+        });
+        publishedCounts = slice.map(d => d.published || 0);
+        failedCounts = slice.map(d => d.failed || 0);
+      } else {
+        const slice = [...monthlyData].reverse();
+        labels = slice.map(m => m.month_label || m.month_key);
+        publishedCounts = slice.map(m => m.published || 0);
+        failedCounts = slice.map(m => m.failed || 0);
+      }
+
+      const ctx = canvas.getContext('2d');
+      const gradient = ctx.createLinearGradient(0, 0, 0, 240);
+      gradient.addColorStop(0, 'rgba(200, 98, 55, 0.22)');
+      gradient.addColorStop(1, 'rgba(200, 98, 55, 0.01)');
+
+      analyticsLineChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: 'Published Reels',
+              data: publishedCounts,
+              borderColor: '#C86237',
+              backgroundColor: gradient,
+              borderWidth: 2.5,
+              tension: 0.35,
+              fill: true,
+              pointBackgroundColor: '#C86237',
+              pointBorderColor: '#FFFFFF',
+              pointBorderWidth: 1.5,
+              pointRadius: 3.5,
+              pointHoverRadius: 6
+            },
+            {
+              label: 'Failed Broadcasts',
+              data: failedCounts,
+              borderColor: '#F43F5E',
+              backgroundColor: 'transparent',
+              borderWidth: 1.5,
+              borderDash: [4, 4],
+              tension: 0.35,
+              fill: false,
+              pointBackgroundColor: '#F43F5E',
+              pointBorderColor: '#FFFFFF',
+              pointBorderWidth: 1,
+              pointRadius: 2.5,
+              pointHoverRadius: 5
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              display: true,
+              position: 'top',
+              align: 'end',
+              labels: {
+                boxWidth: 12,
+                font: { family: "'Plus Jakarta Sans', sans-serif", size: 11, weight: '600' },
+                color: '#57534E'
+              }
+            },
+            tooltip: {
+              backgroundColor: '#1C1917',
+              titleFont: { family: "'Plus Jakarta Sans', sans-serif", size: 12, weight: 'bold' },
+              bodyFont: { family: "'Plus Jakarta Sans', sans-serif", size: 11 },
+              padding: 10,
+              cornerRadius: 6
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: {
+                font: { family: "'Plus Jakarta Sans', sans-serif", size: 10 },
+                color: '#78716C',
+                maxRotation: 0
+              }
+            },
+            y: {
+              grid: { color: 'rgba(230, 224, 214, 0.5)' },
+              ticks: {
+                font: { family: "'Plus Jakarta Sans', sans-serif", size: 10 },
+                color: '#78716C',
+                precision: 0
+              },
+              beginAtZero: true
+            }
+          }
+        }
+      });
+    }
+
+    function renderAnalyticsDonutChart(niches) {
+      const canvas = document.getElementById("analyticsDonutChart");
+      if (!canvas || typeof Chart === "undefined") return;
+
+      if (analyticsDonutChartInstance) {
+        analyticsDonutChartInstance.destroy();
+        analyticsDonutChartInstance = null;
+      }
+
+      const activeNiches = niches.filter(n => (n.published_count || 0) > 0 || (n.total_broadcasts || 0) > 0);
+      const displayNiches = activeNiches.length ? activeNiches : niches;
+
+      const labels = displayNiches.map(n => n.name);
+      const data = displayNiches.map(n => n.published_count || 0);
+      const colors = displayNiches.map(n => n.brand_color || '#C86237');
+
+      if (document.getElementById("analyticsDonutTotalPill")) {
+        document.getElementById("analyticsDonutTotalPill").innerText = `${displayNiches.length} Active Niches`;
+      }
+
+      const ctx = canvas.getContext('2d');
+      analyticsDonutChartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: labels,
+          datasets: [{
+            data: data,
+            backgroundColor: colors,
+            borderColor: '#FFFFFF',
+            borderWidth: 2,
+            hoverOffset: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '70%',
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#1C1917',
+              padding: 10,
+              cornerRadius: 6,
+              callbacks: {
+                label: function(context) {
+                  const val = context.raw || 0;
+                  const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                  const pct = total > 0 ? Math.round((val / total) * 1000) / 10 : 0;
+                  return ` ${context.label}: ${val} reels (${pct}%)`;
+                }
+              }
+            }
+          },
+          onClick: (e, items) => {
+            if (items && items.length > 0) {
+              const idx = items[0].index;
+              const n = displayNiches[idx];
+              if (n) drillDownByNiche(n.id);
+            }
+          }
+        }
+      });
+
+      // Render interactive legend list
+      const legendContainer = document.getElementById("analyticsNichesLegend");
+      if (legendContainer) {
+        const totalPublished = data.reduce((a, b) => a + b, 0) || 1;
+        legendContainer.innerHTML = displayNiches.map(n => {
+          const pub = n.published_count || 0;
+          const pct = Math.round((pub / totalPublished) * 1000) / 10;
+          return `
+            <div onclick="drillDownByNiche('${n.id}')" class="flex items-center justify-between p-1.5 rounded hover:bg-[#FAF8F5] cursor-pointer transition group">
+              <div class="flex items-center gap-2 truncate">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0 group-hover:scale-125 transition" style="background-color: ${n.brand_color || '#C86237'}"></span>
+                <span class="text-xs font-semibold text-[#1C1917] group-hover:text-[#C86237] transition truncate">${escapeHtml(n.name)}</span>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="text-xs font-mono text-[#78716C]">${pub.toLocaleString()}</span>
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#FAF8F5] border border-[#E8DCD1] text-[#1C1917]">${pct}%</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    function renderAnalyticsBarChart(accounts) {
+      const canvas = document.getElementById("analyticsBarChart");
+      if (!canvas || typeof Chart === "undefined") return;
+
+      if (analyticsBarChartInstance) {
+        analyticsBarChartInstance.destroy();
+        analyticsBarChartInstance = null;
+      }
+
+      // Show top 8 accounts by published count
+      const topAccounts = accounts.slice(0, 8);
+      const labels = topAccounts.map(a => a.handle || `@${a.id}`);
+      const data = topAccounts.map(a => a.published_count || 0);
+      const colors = topAccounts.map(a => a.brand_color || '#C86237');
+
+      const ctx = canvas.getContext('2d');
+      analyticsBarChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: 'Published Reels',
+            data: data,
+            backgroundColor: colors,
+            borderRadius: 4,
+            borderSkipped: false
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          indexAxis: 'y',
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#1C1917',
+              padding: 10,
+              cornerRadius: 6,
+              callbacks: {
+                afterLabel: function(context) {
+                  const acc = topAccounts[context.dataIndex];
+                  if (acc) {
+                    return `Success Rate: ${acc.success_rate}%\nTotal Attempts: ${acc.total_broadcasts}`;
+                  }
+                  return '';
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: 'rgba(230, 224, 214, 0.5)' },
+              ticks: { font: { family: "'Plus Jakarta Sans', sans-serif", size: 10 }, color: '#78716C', precision: 0 }
+            },
+            y: {
+              grid: { display: false },
+              ticks: { font: { family: "'Plus Jakarta Sans', sans-serif", size: 11, weight: '600' }, color: '#1C1917' }
+            }
+          },
+          onClick: (e, items) => {
+            if (items && items.length > 0) {
+              const idx = items[0].index;
+              const a = topAccounts[idx];
+              if (a) drillDownByAccount(a.id);
+            }
+          }
+        }
+      });
+    }
+
+    function renderAnalyticsMonthlyCards(monthly) {
+      const container = document.getElementById("analyticsMonthlyCardsGrid");
+      if (!container) return;
+
+      if (!monthly || !monthly.length) {
+        container.innerHTML = `<div class="text-xs text-[#78716C] p-3 text-center">No monthly records found yet.</div>`;
+        return;
+      }
+
+      container.innerHTML = monthly.map(m => {
+        const successRate = m.success_rate || 0;
+        return `
+          <div onclick="drillDownByMonth('${m.month_key}')" class="p-3 rounded-lg border border-[#E6E0D6] bg-[#FAF8F5] hover:bg-white hover:border-[#C86237]/60 hover:shadow-xs transition cursor-pointer group">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-[#1C1917] group-hover:text-[#C86237] transition flex items-center gap-1.5">
+                <span>🗓️</span> ${escapeHtml(m.month_label || m.month_key)}
+              </span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${successRate >= 90 ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'}">
+                ${successRate}% Success
+              </span>
+            </div>
+            <div class="grid grid-cols-4 gap-2 mt-2 pt-2 border-t border-[#E8DCD1]/60 text-center text-xs">
+              <div>
+                <div class="text-[10px] text-[#78716C]">Total</div>
+                <div class="font-bold font-mono text-[#1C1917]">${Number(m.total || 0).toLocaleString()}</div>
+              </div>
+              <div>
+                <div class="text-[10px] text-emerald-700">Published</div>
+                <div class="font-bold font-mono text-emerald-700">${Number(m.published || 0).toLocaleString()}</div>
+              </div>
+              <div>
+                <div class="text-[10px] text-rose-700">Failed</div>
+                <div class="font-bold font-mono text-rose-700">${Number(m.failed || 0).toLocaleString()}</div>
+              </div>
+              <div>
+                <div class="text-[10px] text-amber-700">Ready</div>
+                <div class="font-bold font-mono text-amber-700">${Number(m.ready || 0).toLocaleString()}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function populateAnalyticsDropdowns(accounts, niches, monthly) {
+      const accSelect = document.getElementById("analyticsFilterAccount");
+      if (accSelect && accSelect.options.length <= 1) {
+        accounts.forEach(a => {
+          const opt = document.createElement("option");
+          opt.value = a.id;
+          opt.innerText = `${a.handle || a.id} (${a.published_count || 0} reels)`;
+          accSelect.appendChild(opt);
+        });
+      }
+
+      const nicheSelect = document.getElementById("analyticsFilterNiche");
+      if (nicheSelect && nicheSelect.options.length <= 1) {
+        niches.forEach(n => {
+          const opt = document.createElement("option");
+          opt.value = n.id;
+          opt.innerText = `${n.name} (${n.published_count || 0} reels)`;
+          nicheSelect.appendChild(opt);
+        });
+      }
+
+      const monthSelect = document.getElementById("analyticsFilterMonth");
+      if (monthSelect && monthSelect.options.length <= 1) {
+        monthly.forEach(m => {
+          const opt = document.createElement("option");
+          opt.value = m.month_key;
+          opt.innerText = `${m.month_label || m.month_key} (${m.total || 0} broadcasts)`;
+          monthSelect.appendChild(opt);
+        });
+      }
+    }
+
+    function onAnalyticsFilterChange() {
+      analyticsHistoryCurrentPage = 1;
+      renderActiveFilterPills();
+      loadAnalyticsHistory(1);
+    }
+
+    function debounceAnalyticsSearch() {
+      clearTimeout(analyticsSearchDebounceTimer);
+      analyticsSearchDebounceTimer = setTimeout(() => {
+        analyticsHistoryCurrentPage = 1;
+        renderActiveFilterPills();
+        loadAnalyticsHistory(1);
+      }, 250);
+    }
+
+    function renderActiveFilterPills() {
+      const container = document.getElementById("analyticsActivePills");
+      if (!container) return;
+
+      const acc = document.getElementById("analyticsFilterAccount")?.value;
+      const niche = document.getElementById("analyticsFilterNiche")?.value;
+      const month = document.getElementById("analyticsFilterMonth")?.value;
+      const status = document.getElementById("analyticsFilterStatus")?.value;
+      const search = document.getElementById("analyticsFilterSearch")?.value?.trim();
+
+      const pills = [];
+
+      if (acc && acc !== "all") {
+        pills.push(`
+          <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-semibold bg-[#FAF3EC] text-[#C86237] border border-[#E8DCD1]">
+            <span>Account: @${acc}</span>
+            <button onclick="clearAnalyticsFilter('account')" class="hover:text-black font-bold">&times;</button>
+          </span>
+        `);
+      }
+
+      if (niche && niche !== "all") {
+        pills.push(`
+          <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-semibold bg-[#FAF3EC] text-[#C86237] border border-[#E8DCD1]">
+            <span>Niche: ${niche}</span>
+            <button onclick="clearAnalyticsFilter('niche')" class="hover:text-black font-bold">&times;</button>
+          </span>
+        `);
+      }
+
+      if (month && month !== "all") {
+        pills.push(`
+          <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-semibold bg-[#FAF3EC] text-[#C86237] border border-[#E8DCD1]">
+            <span>Month: ${month}</span>
+            <button onclick="clearAnalyticsFilter('month')" class="hover:text-black font-bold">&times;</button>
+          </span>
+        `);
+      }
+
+      if (status && status !== "all") {
+        pills.push(`
+          <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-semibold bg-[#FAF3EC] text-[#C86237] border border-[#E8DCD1]">
+            <span>Status: ${status}</span>
+            <button onclick="clearAnalyticsFilter('status')" class="hover:text-black font-bold">&times;</button>
+          </span>
+        `);
+      }
+
+      if (search) {
+        pills.push(`
+          <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-semibold bg-[#FAF3EC] text-[#C86237] border border-[#E8DCD1]">
+            <span>Search: "${search}"</span>
+            <button onclick="clearAnalyticsFilter('search')" class="hover:text-black font-bold">&times;</button>
+          </span>
+        `);
+      }
+
+      container.innerHTML = pills.join('');
+    }
+
+    function clearAnalyticsFilter(type) {
+      if (type === 'account') {
+        const el = document.getElementById("analyticsFilterAccount");
+        if (el) el.value = "all";
+      } else if (type === 'niche') {
+        const el = document.getElementById("analyticsFilterNiche");
+        if (el) el.value = "all";
+      } else if (type === 'month') {
+        const el = document.getElementById("analyticsFilterMonth");
+        if (el) el.value = "all";
+      } else if (type === 'status') {
+        const el = document.getElementById("analyticsFilterStatus");
+        if (el) el.value = "all";
+      } else if (type === 'search') {
+        const el = document.getElementById("analyticsFilterSearch");
+        if (el) el.value = "";
+      }
+      onAnalyticsFilterChange();
+    }
+
+    function resetAnalyticsFilters() {
+      if (document.getElementById("analyticsFilterAccount")) document.getElementById("analyticsFilterAccount").value = "all";
+      if (document.getElementById("analyticsFilterNiche")) document.getElementById("analyticsFilterNiche").value = "all";
+      if (document.getElementById("analyticsFilterMonth")) document.getElementById("analyticsFilterMonth").value = "all";
+      if (document.getElementById("analyticsFilterStatus")) document.getElementById("analyticsFilterStatus").value = "all";
+      if (document.getElementById("analyticsFilterSearch")) document.getElementById("analyticsFilterSearch").value = "";
+      onAnalyticsFilterChange();
+    }
+
+    function drillDownByAccount(accountId) {
+      const el = document.getElementById("analyticsFilterAccount");
+      if (el) el.value = accountId;
+      onAnalyticsFilterChange();
+      const sec = document.getElementById("analyticsHistorySection");
+      if (sec) sec.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function drillDownByNiche(nicheId) {
+      const el = document.getElementById("analyticsFilterNiche");
+      if (el) el.value = nicheId;
+      onAnalyticsFilterChange();
+      const sec = document.getElementById("analyticsHistorySection");
+      if (sec) sec.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function drillDownByMonth(monthKey) {
+      const el = document.getElementById("analyticsFilterMonth");
+      if (el) el.value = monthKey;
+      onAnalyticsFilterChange();
+      const sec = document.getElementById("analyticsHistorySection");
+      if (sec) sec.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    async function loadAnalyticsHistory(page = 1) {
+      analyticsHistoryCurrentPage = page;
+      const tbody = document.getElementById("analyticsHistoryTbody");
+      if (!tbody) return;
+
+      tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-xs text-[#78716C]"><span class="animate-spin inline-block mr-2">🔄</span> Loading publication history...</td></tr>`;
+
+      const acc = document.getElementById("analyticsFilterAccount")?.value || "all";
+      const niche = document.getElementById("analyticsFilterNiche")?.value || "all";
+      const month = document.getElementById("analyticsFilterMonth")?.value || "all";
+      const status = document.getElementById("analyticsFilterStatus")?.value || "all";
+      const search = document.getElementById("analyticsFilterSearch")?.value?.trim() || "";
+
+      const params = new URLSearchParams({
+        page: page,
+        page_size: analyticsHistoryPageSize
+      });
+      if (acc && acc !== "all") params.append("account_id", acc);
+      if (niche && niche !== "all") params.append("niche_id", niche);
+      if (month && month !== "all") params.append("month", month);
+      if (status && status !== "all") params.append("status", status);
+      if (search) params.append("search", search);
+
+      try {
+        const res = await fetch(`/api/analytics/history?${params.toString()}`);
+        if (!res.ok) throw new Error("History fetch error");
+        const data = await res.json();
+
+        const items = data.items || [];
+        const total = data.total || 0;
+        const totalPages = data.total_pages || 1;
+
+        if (document.getElementById("analyticsHistoryTotalBadge")) {
+          document.getElementById("analyticsHistoryTotalBadge").innerText = `${total.toLocaleString()} Records`;
+        }
+
+        if (!items.length) {
+          tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-xs text-[#78716C]">No broadcast history matches the selected filters.</td></tr>`;
+          renderAnalyticsPagination(0, 1, 1);
+          return;
+        }
+
+        tbody.innerHTML = items.map(item => {
+          const status = item.status || 'PENDING';
+          let statusBadge = '';
+          if (status === 'PUBLISHED') {
+            statusBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">✓ Published</span>`;
+          } else if (status === 'FAILED') {
+            const errTooltip = escapeHtml(item.error_message || 'Broadcast failed');
+            statusBadge = `<span title="${errTooltip}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-800 border border-rose-200 cursor-help">✕ Failed</span>`;
+          } else {
+            statusBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">⏳ Ready</span>`;
+          }
+
+          const videoUrl = item.rendered_video_path || item.source_url || '';
+          const hasVideo = !!videoUrl;
+          const postUrl = item.instagram_post_url;
+
+          return `
+            <tr class="hover:bg-[#FAF8F5] transition text-xs">
+              <td class="p-3 font-mono text-[11px] text-[#78716C]">#${item.id}</td>
+              <td class="p-3">
+                <div class="flex items-center gap-2">
+                  <div class="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0" style="background-color: ${item.account_brand_color || '#C86237'}">
+                    ${escapeHtml(item.account_avatar_initials || 'OC')}
+                  </div>
+                  <div class="truncate">
+                    <div class="font-bold text-[#1C1917] truncate">${escapeHtml(item.account_display_name || item.account_id)}</div>
+                    <div class="text-[10px] text-[#78716C] font-mono">${escapeHtml(item.account_handle || ('@' + item.account_id))}</div>
+                  </div>
+                </div>
+              </td>
+              <td class="p-3 max-w-xs">
+                <div class="font-semibold text-[#1C1917] truncate italic">"${escapeHtml(item.hook_text || item.original_title || 'Autonomous Reel')}"</div>
+                <div class="text-[10px] text-[#78716C] font-mono mt-0.5">Reel: ${escapeHtml(item.reel_id || 'N/A')}</div>
+              </td>
+              <td class="p-3">
+                <span class="inline-block text-[10px] font-semibold px-2 py-0.5 rounded bg-[#FAF3EC] text-[#C86237] border border-[#E8DCD1]">
+                  ${escapeHtml(item.account_niche || 'General')}
+                </span>
+              </td>
+              <td class="p-3">${statusBadge}</td>
+              <td class="p-3 text-[11px] text-[#78716C] whitespace-nowrap font-mono">
+                ${escapeHtml(item.published_at || item.created_at || 'Recent')}
+              </td>
+              <td class="p-3 text-right whitespace-nowrap">
+                <div class="flex items-center justify-end gap-1.5">
+                  ${hasVideo ? `
+                    <button onclick="openVideoModal('${videoUrl}')" class="px-2 py-1 text-[11px] font-bold text-[#C86237] bg-[#FAF3EC] hover:bg-[#F3EDE4] border border-[#E8DCD1] rounded transition flex items-center gap-1 shadow-2xs">
+                      <span>▶</span> Play
+                    </button>
+                  ` : ''}
+                  ${postUrl ? `
+                    <a href="${postUrl}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 text-[11px] font-semibold text-[#1C1917] bg-white hover:bg-[#FAF8F5] border border-[#E8DCD1] rounded transition flex items-center gap-1">
+                      <span>🔗</span> View
+                    </a>
+                  ` : ''}
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        renderAnalyticsPagination(total, page, totalPages);
+
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-xs text-rose-600">Failed to load history: ${err.message}</td></tr>`;
+      }
+    }
+
+    function renderAnalyticsPagination(total, page, totalPages) {
+      const info = document.getElementById("analyticsPaginationInfo");
+      const controls = document.getElementById("analyticsPaginationControls");
+      if (!info || !controls) return;
+
+      if (total === 0) {
+        info.innerText = `0 records found`;
+        controls.innerHTML = ``;
+        return;
+      }
+
+      const start = (page - 1) * analyticsHistoryPageSize + 1;
+      const end = Math.min(page * analyticsHistoryPageSize, total);
+      info.innerText = `Showing records ${start.toLocaleString()} - ${end.toLocaleString()} of ${total.toLocaleString()}`;
+
+      let btns = [];
+
+      // Prev button
+      btns.push(`
+        <button onclick="loadAnalyticsHistory(${page - 1})" ${page <= 1 ? 'disabled class="px-2 py-1 text-xs border border-[#E8DCD1] rounded text-[#A8A29E] bg-[#FAF8F5] cursor-not-allowed"' : 'class="px-2 py-1 text-xs border border-[#E8DCD1] rounded text-[#1C1917] bg-white hover:bg-[#FAF8F5]"'}>
+          &larr; Prev
+        </button>
+      `);
+
+      // Page numbers around current
+      const maxPagesToShow = 5;
+      let startP = Math.max(1, page - 2);
+      let endP = Math.min(totalPages, startP + maxPagesToShow - 1);
+      if (endP - startP < maxPagesToShow - 1) {
+        startP = Math.max(1, endP - maxPagesToShow + 1);
+      }
+
+      for (let p = startP; p <= endP; p++) {
+        if (p === page) {
+          btns.push(`<span class="px-2.5 py-1 text-xs font-bold rounded bg-[#C86237] text-white shadow-2xs">${p}</span>`);
+        } else {
+          btns.push(`<button onclick="loadAnalyticsHistory(${p})" class="px-2.5 py-1 text-xs font-semibold rounded border border-[#E8DCD1] bg-white text-[#1C1917] hover:bg-[#FAF8F5]">${p}</button>`);
+        }
+      }
+
+      // Next button
+      btns.push(`
+        <button onclick="loadAnalyticsHistory(${page + 1})" ${page >= totalPages ? 'disabled class="px-2 py-1 text-xs border border-[#E8DCD1] rounded text-[#A8A29E] bg-[#FAF8F5] cursor-not-allowed"' : 'class="px-2 py-1 text-xs border border-[#E8DCD1] rounded text-[#1C1917] bg-white hover:bg-[#FAF8F5]"'}>
+          Next &rarr;
+        </button>
+      `);
+
+      controls.innerHTML = btns.join('');
+    }
+
 
     function runScrapeMonitoringPass() {
       triggerDaemonCycle();
