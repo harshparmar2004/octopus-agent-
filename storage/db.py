@@ -952,8 +952,8 @@ def get_filtered_broadcast_history(
 
     if search and search.strip():
         term = f"%{search.strip()}%"
-        conditions.append("(r.hook_text LIKE ? OR r.original_title LIKE ? OR b.account_id LIKE ? OR a.handle LIKE ?)")
-        params.extend([term, term, term, term])
+        conditions.append("(r.hook_text LIKE ? OR r.original_title LIKE ? OR b.account_id LIKE ? OR a.handle LIKE ? OR a.display_name LIKE ? OR a.niche LIKE ? OR a.niche_id LIKE ?)")
+        params.extend([term, term, term, term, term, term, term])
 
     where_clause = " AND ".join(conditions)
 

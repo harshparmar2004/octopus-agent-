@@ -135,3 +135,35 @@ class TestAnalyticsModule:
         assert data_acc["filtered_summary"]["total_pages"] == 1
         for itm in data_acc["items"]:
             assert itm["account_id"] == "cute_aarohi_007"
+
+    def test_07_search_by_name_or_niche(self):
+        """Verify searching by account display_name, handle, or niche."""
+        # 1. Search by display name substring ("Aarohi")
+        res_name = client.get("/api/analytics/history?search=Aarohi&page=1&page_size=10")
+        assert res_name.status_code == 200
+        data_name = res_name.json()
+        assert data_name["status"] == "success"
+        assert data_name["total"] > 0
+        assert data_name["filtered_summary"]["total_reels"] == data_name["total"]
+        for itm in data_name["items"]:
+            assert (
+                "aarohi" in (itm.get("account_display_name") or "").lower() or 
+                "aarohi" in (itm.get("account_handle") or "").lower() or
+                "aarohi" in (itm.get("account_id") or "").lower()
+            )
+
+        # 2. Search by niche ("Dance")
+        res_niche = client.get("/api/analytics/history?search=Dance&page=1&page_size=10")
+        assert res_niche.status_code == 200
+        data_niche = res_niche.json()
+        assert data_niche["status"] == "success"
+        assert data_niche["total"] > 0
+        for itm in data_niche["items"]:
+            # item must match either niche, hook, or account details
+            match_found = (
+                "dance" in (itm.get("account_niche") or "").lower() or
+                "dance" in (itm.get("hook_text") or "").lower() or
+                "dance" in (itm.get("account_display_name") or "").lower()
+            )
+            assert match_found
+
