@@ -649,87 +649,103 @@
 
         </div>
 
-        <!-- 3. Charts Row 1: Line Graph & Donut Graph -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          
-          <!-- Line Graph: Publication Velocity & Trend (7 cols) -->
-          <div class="lg:col-span-7 cloud-card rounded-lg p-5 space-y-3 bg-white border border-[#E6E0D6]">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h3 class="text-sm font-bold text-[#1C1917] flex items-center gap-1.5">
-                  <span>📈 Publication Velocity & Growth Trajectory</span>
-                </h3>
-                <p class="text-xs text-[#78716C] mt-0.5">Broadcast volume over time tracking successful posts vs failures.</p>
-              </div>
-              <!-- Velocity toggle -->
-              <div class="inline-flex rounded-md border border-[#E8DCD1] bg-[#FAF8F5] p-0.5 text-xs">
-                <button id="btnLineModeDaily" onclick="setAnalyticsLineMode('daily')" class="px-2.5 py-1 font-bold text-[11px] rounded bg-white text-[#1C1917] shadow-2xs">Daily (30D)</button>
-                <button id="btnLineModeMonthly" onclick="setAnalyticsLineMode('monthly')" class="px-2.5 py-1 font-semibold text-[11px] rounded text-[#78716C] hover:text-[#1C1917]">Monthly</button>
-              </div>
+        <!-- 3. Section 1: Publication Velocity & Growth Trajectory (Full Width End-to-End) -->
+        <div class="cloud-card rounded-lg p-5 space-y-3 bg-white border border-[#E6E0D6] w-full">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#F2ECE4] pb-3">
+            <div>
+              <h3 class="text-sm font-bold text-[#1C1917] flex items-center gap-1.5">
+                <span>📈 Publication Velocity & Growth Trajectory</span>
+                <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 font-bold border border-emerald-200">End-to-End Timeline</span>
+              </h3>
+              <p class="text-xs text-[#78716C] mt-0.5">Broadcast volume over time tracking successful posts vs failures across the entire network.</p>
             </div>
-
-            <div class="relative w-full" style="height: 250px;">
-              <canvas id="analyticsLineChart"></canvas>
+            <!-- Velocity toggle -->
+            <div class="inline-flex rounded-md border border-[#E8DCD1] bg-[#FAF8F5] p-0.5 text-xs self-start sm:self-auto">
+              <button id="btnLineModeDaily" onclick="setAnalyticsLineMode('daily')" class="px-2.5 py-1 font-bold text-[11px] rounded bg-white text-[#1C1917] shadow-2xs cursor-pointer">Daily (30D)</button>
+              <button id="btnLineModeMonthly" onclick="setAnalyticsLineMode('monthly')" class="px-2.5 py-1 font-semibold text-[11px] rounded text-[#78716C] hover:text-[#1C1917] cursor-pointer">Monthly</button>
             </div>
           </div>
 
-          <!-- Donut Graph: Niche Cluster Distribution % from 100 (5 cols) -->
-          <div class="lg:col-span-5 cloud-card rounded-lg p-5 space-y-3 bg-white border border-[#E6E0D6]">
-            <div class="flex items-center justify-between">
-              <div>
-                <h3 class="text-sm font-bold text-[#1C1917]">🍩 Niche Cluster Share (% of 100)</h3>
-                <p class="text-xs text-[#78716C] mt-0.5">Distribution of published reels across niche clusters.</p>
-              </div>
-              <span id="analyticsDonutTotalPill" class="text-[10px] font-bold px-2 py-0.5 bg-[#FAF8F5] border border-[#E8DCD1] rounded text-[#78716C]">9 Niches</span>
-            </div>
+          <div class="relative w-full" style="height: 270px;">
+            <canvas id="analyticsLineChart"></canvas>
+          </div>
+        </div>
 
-            <div class="relative w-full flex items-center justify-center" style="height: 170px;">
+        <!-- 4. Section 2: Niche Cluster Share (% of 100) (Full Width End-to-End) -->
+        <div class="cloud-card rounded-lg p-5 space-y-4 bg-white border border-[#E6E0D6] w-full">
+          <div class="flex items-center justify-between border-b border-[#F2ECE4] pb-3">
+            <div>
+              <h3 class="text-sm font-bold text-[#1C1917] flex items-center gap-1.5">
+                <span>🍩 Niche Cluster Share (% of 100)</span>
+                <span class="text-[10px] px-2 py-0.5 rounded bg-[#FAF3EC] text-[#C86237] font-bold border border-[#E8DCD1]">Volume Distribution</span>
+              </h3>
+              <p class="text-xs text-[#78716C] mt-0.5">Proportional share of total published reels across all niche culture clusters.</p>
+            </div>
+            <span id="analyticsDonutTotalPill" class="text-[10px] font-bold px-2.5 py-1 bg-[#FAF8F5] border border-[#E8DCD1] rounded text-[#78716C]">9 Niches</span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+            <!-- Donut Chart Left (4 cols) -->
+            <div class="md:col-span-4 flex items-center justify-center relative" style="height: 210px;">
               <canvas id="analyticsDonutChart"></canvas>
             </div>
 
-            <!-- Interactive Niche Legend with % out of 100 -->
-            <div id="analyticsNichesLegend" class="space-y-1.5 pt-2 border-t border-[#F2ECE4] max-h-40 overflow-y-auto no-scrollbar text-xs">
-              <!-- Injected dynamically -->
+            <!-- Dynamic Interactive Niche Legend Right (8 cols) -->
+            <div class="md:col-span-8">
+              <div id="analyticsNichesLegend" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+                <!-- Injected dynamically with click-to-filter -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. Section 3: Published Reels Distribution across Particular Niches (Horizontally Scrollable) -->
+        <div class="cloud-card rounded-lg p-5 space-y-3 bg-white border border-[#E6E0D6] w-full">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#F2ECE4] pb-3">
+            <div>
+              <h3 class="text-sm font-bold text-[#1C1917] flex items-center gap-1.5">
+                <span>📊 Published Reels Distribution across Particular Niches</span>
+                <span class="text-[10px] px-2 py-0.5 rounded bg-blue-50 text-blue-800 font-bold border border-blue-200">Per Niche Cluster</span>
+              </h3>
+              <p class="text-xs text-[#78716C] mt-0.5">Total volume of successfully deployed reels for each particular niche cluster. (Scroll horizontally & click any bar to filter logs)</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-[10px] text-[#78716C] bg-[#FAF8F5] border border-[#E8DCD1] px-2 py-0.5 rounded flex items-center gap-1">
+                <span>↔️</span> Horizontal Scrollable
+              </span>
+              <span class="text-[11px] text-[#C86237] font-semibold bg-[#FAF3EC] border border-[#E8DCD1] px-2 py-0.5 rounded">Click Bar to Filter</span>
             </div>
           </div>
 
-        </div>
-
-        <!-- 4. Charts Row 2: Bar Graph & Monthly Cards Grid -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          
-          <!-- Bar Graph: Published Reels per Destination Account (7 cols) -->
-          <div class="lg:col-span-7 cloud-card rounded-lg p-5 space-y-3 bg-white border border-[#E6E0D6]">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h3 class="text-sm font-bold text-[#1C1917] flex items-center gap-1.5">
-                  <span>📊 Published Reels per Destination Account</span>
-                </h3>
-                <p class="text-xs text-[#78716C] mt-0.5">Volume of successful posts deployed to each Instagram handle. (Click any bar to filter)</p>
-              </div>
-              <span class="text-[11px] text-[#C86237] font-semibold bg-[#FAF3EC] border border-[#E8DCD1] px-2 py-0.5 rounded">Interactive Drill-Down</span>
-            </div>
-
-            <div class="relative w-full" style="height: 220px;">
+          <!-- Horizontally Scrollable Container for the Niche Bar Chart -->
+          <div class="overflow-x-auto pb-2 scrollbar-thin">
+            <div class="min-w-[780px] w-full" style="height: 260px;">
               <canvas id="analyticsBarChart"></canvas>
             </div>
           </div>
+          <div class="flex items-center justify-between text-[11px] text-[#78716C] pt-1">
+            <span>Showing all active niche clusters</span>
+            <span class="font-mono text-[10px]">Left-to-right comparison</span>
+          </div>
+        </div>
 
-          <!-- Monthly Performance Records Grid (5 cols) -->
-          <div class="lg:col-span-5 cloud-card rounded-lg p-5 space-y-3 bg-white border border-[#E6E0D6]">
-            <div class="flex items-center justify-between">
-              <div>
-                <h3 class="text-sm font-bold text-[#1C1917]">📅 Monthly Records Archive</h3>
-                <p class="text-xs text-[#78716C] mt-0.5">Historical publication logs broken down by monthly period.</p>
-              </div>
-              <span class="text-[10px] text-[#78716C] font-mono">SQLite WAL</span>
+        <!-- 6. Section 4: Monthly Records Archive (Full Width Grid) -->
+        <div class="cloud-card rounded-lg p-5 space-y-3 bg-white border border-[#E6E0D6] w-full">
+          <div class="flex items-center justify-between border-b border-[#F2ECE4] pb-3">
+            <div>
+              <h3 class="text-sm font-bold text-[#1C1917] flex items-center gap-1.5">
+                <span>📅 Monthly Records Archive</span>
+                <span class="text-[10px] px-2 py-0.5 rounded bg-purple-50 text-purple-800 font-bold border border-purple-200">Historical Archives</span>
+              </h3>
+              <p class="text-xs text-[#78716C] mt-0.5">Historical publication logs broken down by monthly period. Click any month card to filter history logs.</p>
             </div>
-
-            <div id="analyticsMonthlyCardsGrid" class="space-y-2.5 max-h-[220px] overflow-y-auto no-scrollbar">
-              <!-- Injected dynamically with click-to-filter -->
-            </div>
+            <span class="text-[10px] text-[#78716C] font-mono px-2 py-0.5 bg-[#FAF8F5] border border-[#E8DCD1] rounded">SQLite WAL</span>
           </div>
 
+          <!-- Responsive Monthly Cards Grid -->
+          <div id="analyticsMonthlyCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+            <!-- Injected dynamically with click-to-filter -->
+          </div>
         </div>
 
         <!-- 5. Dedicated Monthly Performance & State Section (Single Box with Filters & Niche Ledger) -->
@@ -3717,7 +3733,7 @@
         // 2. Charts
         renderAnalyticsLineChart(data.daily_trends || [], data.monthly || []);
         renderAnalyticsDonutChart(data.niches || []);
-        renderAnalyticsBarChart(data.accounts || []);
+        renderAnalyticsBarChart(data.niches || []);
         renderAnalyticsMonthlyCards(data.monthly || []);
 
         // 3. Populate Monthly State Snapshot Box
@@ -3943,14 +3959,15 @@
           const pub = n.published_count || 0;
           const pct = Math.round((pub / totalPublished) * 1000) / 10;
           return `
-            <div onclick="drillDownByNiche('${n.id}')" class="flex items-center justify-between p-1.5 rounded hover:bg-[#FAF8F5] cursor-pointer transition group">
+            <div onclick="drillDownByNiche('${n.id}')" class="flex items-center justify-between p-2 rounded-md bg-[#FAF8F5] border border-[#E8DCD1]/70 hover:bg-white hover:border-[#C86237] hover:shadow-2xs cursor-pointer transition group">
               <div class="flex items-center gap-2 truncate">
+                <span class="text-sm shrink-0">${n.avatar_icon || '📁'}</span>
                 <span class="w-2.5 h-2.5 rounded-full shrink-0 group-hover:scale-125 transition" style="background-color: ${n.brand_color || '#C86237'}"></span>
                 <span class="text-xs font-semibold text-[#1C1917] group-hover:text-[#C86237] transition truncate">${escapeHtml(n.name)}</span>
               </div>
-              <div class="flex items-center gap-2 shrink-0">
-                <span class="text-xs font-mono text-[#78716C]">${pub.toLocaleString()}</span>
-                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#FAF8F5] border border-[#E8DCD1] text-[#1C1917]">${pct}%</span>
+              <div class="flex items-center gap-1.5 shrink-0 ml-1">
+                <span class="text-xs font-mono text-[#78716C] font-semibold">${pub.toLocaleString()}</span>
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white border border-[#E8DCD1] text-[#1C1917] font-mono">${pct}%</span>
               </div>
             </div>
           `;
@@ -3958,7 +3975,7 @@
       }
     }
 
-    function renderAnalyticsBarChart(accounts) {
+    function renderAnalyticsBarChart(niches) {
       const canvas = document.getElementById("analyticsBarChart");
       if (!canvas || typeof Chart === "undefined") return;
 
@@ -3967,11 +3984,18 @@
         analyticsBarChartInstance = null;
       }
 
-      // Show top 8 accounts by published count
-      const topAccounts = accounts.slice(0, 8);
-      const labels = topAccounts.map(a => a.handle || `@${a.id}`);
-      const data = topAccounts.map(a => a.published_count || 0);
-      const colors = topAccounts.map(a => a.brand_color || '#C86237');
+      // Plot all particular niches from real database records
+      const rawNiches = niches || [];
+      const activeNiches = rawNiches.filter(n => (n.published_count || 0) > 0 || (n.total_broadcasts || 0) > 0);
+      const displayNiches = activeNiches.length ? activeNiches : rawNiches;
+
+      const labels = displayNiches.map(n => {
+        const icon = n.avatar_icon || '📁';
+        const name = n.name || n.id;
+        return `${icon} ${name}`;
+      });
+      const data = displayNiches.map(n => n.published_count || 0);
+      const colors = displayNiches.map(n => n.brand_color || '#C86237');
 
       const ctx = canvas.getContext('2d');
       analyticsBarChartInstance = new Chart(ctx, {
@@ -3982,25 +4006,35 @@
             label: 'Published Reels',
             data: data,
             backgroundColor: colors,
-            borderRadius: 4,
-            borderSkipped: false
+            borderRadius: 6,
+            borderSkipped: false,
+            maxBarThickness: 48
           }]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          indexAxis: 'y',
           plugins: {
             legend: { display: false },
             tooltip: {
               backgroundColor: '#1C1917',
-              padding: 10,
+              titleFont: { family: "'Plus Jakarta Sans', sans-serif", size: 12, weight: '700' },
+              bodyFont: { family: "'Plus Jakarta Sans', sans-serif", size: 11 },
+              padding: 12,
               cornerRadius: 6,
               callbacks: {
+                title: function(items) {
+                  const idx = items[0].dataIndex;
+                  const n = displayNiches[idx];
+                  return n ? `${n.avatar_icon || '📁'} ${n.name}` : items[0].label;
+                },
+                label: function(context) {
+                  return `Published Reels: ${Number(context.raw || 0).toLocaleString()} reels`;
+                },
                 afterLabel: function(context) {
-                  const acc = topAccounts[context.dataIndex];
-                  if (acc) {
-                    return `Success Rate: ${acc.success_rate}%\nTotal Attempts: ${acc.total_broadcasts}`;
+                  const n = displayNiches[context.dataIndex];
+                  if (n) {
+                    return `Share of Network: ${n.percentage_of_total || 0}%\nActive Pages: ${n.accounts_count || 0} pages\nTotal Broadcasts: ${Number(n.total_broadcasts || 0).toLocaleString()}\nDelivery Rate: ${n.success_rate || 0}%`;
                   }
                   return '';
                 }
@@ -4009,19 +4043,28 @@
           },
           scales: {
             x: {
-              grid: { color: 'rgba(230, 224, 214, 0.5)' },
-              ticks: { font: { family: "'Plus Jakarta Sans', sans-serif", size: 10 }, color: '#78716C', precision: 0 }
+              grid: { display: false },
+              ticks: { 
+                font: { family: "'Plus Jakarta Sans', sans-serif", size: 11, weight: '600' }, 
+                color: '#1C1917',
+                maxRotation: 20,
+                minRotation: 0
+              }
             },
             y: {
-              grid: { display: false },
-              ticks: { font: { family: "'Plus Jakarta Sans', sans-serif", size: 11, weight: '600' }, color: '#1C1917' }
+              grid: { color: 'rgba(230, 224, 214, 0.5)' },
+              ticks: { 
+                font: { family: "'Plus Jakarta Sans', sans-serif", size: 10 }, 
+                color: '#78716C', 
+                precision: 0 
+              }
             }
           },
           onClick: (e, items) => {
             if (items && items.length > 0) {
               const idx = items[0].index;
-              const a = topAccounts[idx];
-              if (a) drillDownByAccount(a.id);
+              const n = displayNiches[idx];
+              if (n) drillDownByNiche(n.id);
             }
           }
         }
