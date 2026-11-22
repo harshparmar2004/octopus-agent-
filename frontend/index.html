@@ -4724,6 +4724,10 @@
           renderBroadcastLogs(cachedBroadcastLogsList);
         }
 
+        if (currentActiveTab === 'analytics') {
+          loadAnalyticsView();
+        }
+
         // Asynchronously preload sources and reels in background so tab switching is instantaneous
         setTimeout(loadSourcesAndReelsBackground, 60);
       } catch (err) {

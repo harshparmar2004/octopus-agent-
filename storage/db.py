@@ -855,7 +855,7 @@ def get_analytics_summary() -> Dict[str, Any]:
     cursor.execute("""
         SELECT 
             count(*) as total_broadcasts,
-            sum(case when status='PUBLISHED' then 1 else 0 end) as published_count,
+            sum(case when status in ('PUBLISHED', 'DELIVERED') then 1 else 0 end) as published_count,
             sum(case when status='FAILED' then 1 else 0 end) as failed_count,
             sum(case when status in ('READY', 'PENDING') then 1 else 0 end) as ready_count
         FROM broadcast_logs
@@ -909,7 +909,7 @@ def get_monthly_analytics() -> List[Dict[str, Any]]:
         SELECT 
             substr(created_at, 1, 7) as month_key,
             count(*) as total,
-            sum(case when status='PUBLISHED' then 1 else 0 end) as published,
+            sum(case when status in ('PUBLISHED', 'DELIVERED') then 1 else 0 end) as published,
             sum(case when status='FAILED' then 1 else 0 end) as failed,
             sum(case when status in ('READY', 'PENDING') then 1 else 0 end) as ready
         FROM broadcast_logs
@@ -946,7 +946,7 @@ def get_daily_analytics(days: int = 30) -> List[Dict[str, Any]]:
         SELECT 
             substr(created_at, 1, 10) as date_key,
             count(*) as total,
-            sum(case when status='PUBLISHED' then 1 else 0 end) as published,
+            sum(case when status in ('PUBLISHED', 'DELIVERED') then 1 else 0 end) as published,
             sum(case when status='FAILED' then 1 else 0 end) as failed
         FROM broadcast_logs
         WHERE created_at IS NOT NULL
@@ -1003,7 +1003,7 @@ def get_monthly_state_breakdown(month_key: Optional[str] = None) -> Dict[str, An
             count(*) as total_broadcasts,
             count(distinct b.account_id) as active_accounts,
             count(distinct COALESCE(a.niche_id, 'general')) as active_niches,
-            sum(case when b.status='PUBLISHED' then 1 else 0 end) as published_count,
+            sum(case when b.status in ('PUBLISHED', 'DELIVERED') then 1 else 0 end) as published_count,
             sum(case when b.status='FAILED' then 1 else 0 end) as failed_count,
             sum(case when b.status in ('READY', 'PENDING') then 1 else 0 end) as ready_count
         FROM broadcast_logs b
@@ -1021,18 +1021,20 @@ def get_monthly_state_breakdown(month_key: Optional[str] = None) -> Dict[str, An
     # 2. Per-Niche Breakdown for this Month
     cursor.execute(f"""
         SELECT 
-            COALESCE(a.niche_id, 'general') as niche_id,
-            COALESCE(a.niche, 'General') as niche_name,
-            COALESCE(a.brand_color, '#7C5CFF') as brand_color,
+            COALESCE(n.id, a.niche_id, 'general') as niche_id,
+            COALESCE(n.name, a.niche, 'General') as niche_name,
+            COALESCE(n.brand_color, a.brand_color, '#C86237') as brand_color,
+            COALESCE(n.avatar_icon, '📁') as avatar_icon,
             count(b.id) as total_broadcasts,
             count(distinct b.account_id) as accounts_count,
-            sum(case when b.status='PUBLISHED' then 1 else 0 end) as published_count,
+            sum(case when b.status in ('PUBLISHED', 'DELIVERED') then 1 else 0 end) as published_count,
             sum(case when b.status='FAILED' then 1 else 0 end) as failed_count,
             sum(case when b.status in ('READY', 'PENDING') then 1 else 0 end) as ready_count
         FROM broadcast_logs b
         LEFT JOIN accounts a ON b.account_id = a.id
+        LEFT JOIN niches n ON (a.niche_id = n.id OR LOWER(a.niche) = LOWER(n.name) OR LOWER(a.niche_id) = LOWER(n.id))
         {where_clause}
-        GROUP BY COALESCE(a.niche_id, 'general')
+        GROUP BY COALESCE(n.id, a.niche_id, 'general')
         ORDER BY published_count DESC, total_broadcasts DESC
     """, params)
     niche_rows = cursor.fetchall()
@@ -1049,7 +1051,8 @@ def get_monthly_state_breakdown(month_key: Optional[str] = None) -> Dict[str, An
         n_pub = n_item["published_count"] or 0
         n_item["success_rate"] = round((n_pub / n_tot * 100), 1) if n_tot > 0 else 0.0
         n_item["percentage_of_month"] = round((n_pub / pub_c * 100), 1) if pub_c > 0 else 0.0
-        n_item["avatar_icon"] = niche_icons.get(n_item["niche_id"], "📁")
+        if not n_item.get("avatar_icon") or n_item["avatar_icon"] == "📁":
+            n_item["avatar_icon"] = niche_icons.get(n_item["niche_id"], "📁")
         niches_breakdown.append(n_item)
 
     # 3. Top Accounts Breakdown for this Month
@@ -1063,7 +1066,7 @@ def get_monthly_state_breakdown(month_key: Optional[str] = None) -> Dict[str, An
             COALESCE(a.brand_color, '#7C5CFF') as brand_color,
             COALESCE(a.avatar_initials, 'OC') as avatar_initials,
             count(b.id) as total_broadcasts,
-            sum(case when b.status='PUBLISHED' then 1 else 0 end) as published_count,
+            sum(case when b.status in ('PUBLISHED', 'DELIVERED') then 1 else 0 end) as published_count,
             sum(case when b.status='FAILED' then 1 else 0 end) as failed_count
         FROM broadcast_logs b
         LEFT JOIN accounts a ON b.account_id = a.id
@@ -1102,7 +1105,7 @@ def get_accounts_analytics() -> List[Dict[str, Any]]:
     conn = get_connection()
     cursor = conn.cursor()
 
-    cursor.execute("SELECT sum(case when status='PUBLISHED' then 1 else 0 end) FROM broadcast_logs")
+    cursor.execute("SELECT sum(case when status in ('PUBLISHED', 'DELIVERED') then 1 else 0 end) FROM broadcast_logs")
     total_network_published = cursor.fetchone()[0] or 1
 
     cursor.execute("""
@@ -1117,7 +1120,7 @@ def get_accounts_analytics() -> List[Dict[str, Any]]:
             a.avatar_initials, 
             a.profile_pic_url,
             count(b.id) as total_broadcasts,
-            sum(case when b.status='PUBLISHED' then 1 else 0 end) as published_count,
+            sum(case when b.status in ('PUBLISHED', 'DELIVERED') then 1 else 0 end) as published_count,
             sum(case when b.status='FAILED' then 1 else 0 end) as failed_count,
             max(b.published_at) as last_published_at
         FROM accounts a
@@ -1143,7 +1146,7 @@ def get_niches_analytics() -> List[Dict[str, Any]]:
     conn = get_connection()
     cursor = conn.cursor()
 
-    cursor.execute("SELECT sum(case when status='PUBLISHED' then 1 else 0 end) FROM broadcast_logs")
+    cursor.execute("SELECT sum(case when status in ('PUBLISHED', 'DELIVERED') then 1 else 0 end) FROM broadcast_logs")
     total_network_published = cursor.fetchone()[0] or 1
 
     cursor.execute("SELECT id, name, brand_color, avatar_icon FROM niches")
@@ -1156,20 +1159,26 @@ def get_niches_analytics() -> List[Dict[str, Any]]:
         cursor.execute("""
             SELECT 
                 count(b.id) as total_broadcasts,
-                sum(case when b.status='PUBLISHED' then 1 else 0 end) as published_count,
+                sum(case when b.status in ('PUBLISHED', 'DELIVERED') then 1 else 0 end) as published_count,
                 sum(case when b.status='FAILED' then 1 else 0 end) as failed_count
             FROM broadcast_logs b
             LEFT JOIN accounts a ON b.account_id = a.id
-            WHERE a.niche_id = ? OR a.niche = ? OR a.niche = ? OR b.account_id LIKE ?
-        """, (nid, nname, nid, f"%{nid}%"))
+            WHERE a.niche_id = ? OR a.niche = ? OR LOWER(a.niche_id) = LOWER(?) OR LOWER(a.niche) = LOWER(?) OR b.account_id LIKE ?
+        """, (nid, nname, nid, nname, f"%{nid}%"))
         n_stats = dict(cursor.fetchone())
         pub = n_stats["published_count"] or 0
         tot = n_stats["total_broadcasts"] or 0
 
-        cursor.execute("SELECT count(*) FROM accounts WHERE niche_id = ? OR niche = ? OR niche = ?", (nid, nname, nid))
+        cursor.execute("""
+            SELECT count(*) FROM accounts 
+            WHERE niche_id = ? OR niche = ? OR LOWER(niche_id) = LOWER(?) OR LOWER(niche) = LOWER(?)
+        """, (nid, nname, nid, nname))
         acc_count = cursor.fetchone()[0] or 0
 
-        cursor.execute("SELECT count(*) FROM monitored_sources WHERE niche_id = ? OR category = ?", (nid, nid))
+        cursor.execute("""
+            SELECT count(*) FROM monitored_sources 
+            WHERE niche_id = ? OR category = ? OR LOWER(niche_id) = LOWER(?) OR LOWER(category) = LOWER(?)
+        """, (nid, nid, nid, nid))
         src_count = cursor.fetchone()[0] or 0
 
         result.append({
@@ -1211,16 +1220,21 @@ def get_filtered_broadcast_history(
         params.append(account_id.strip())
 
     if niche_id and niche_id.strip() and niche_id != "all":
-        conditions.append("(a.niche_id = ? OR a.niche = ? OR b.account_id LIKE ?)")
-        params.extend([niche_id.strip(), niche_id.strip(), f"%{niche_id.strip()}%"])
+        nid = niche_id.strip()
+        conditions.append("(a.niche_id = ? OR a.niche = ? OR LOWER(a.niche_id) = LOWER(?) OR LOWER(a.niche) = LOWER(?) OR n.id = ? OR LOWER(n.name) = LOWER(?) OR b.account_id LIKE ?)")
+        params.extend([nid, nid, nid, nid, nid, nid, f"%{nid}%"])
 
     if month and month.strip() and month != "all":
         conditions.append("b.created_at LIKE ?")
         params.append(f"{month.strip()}%")
 
     if status and status.strip() and status != "all":
-        conditions.append("b.status = ?")
-        params.append(status.strip().upper())
+        st = status.strip().upper()
+        if st in ("PUBLISHED", "DELIVERED"):
+            conditions.append("b.status in ('PUBLISHED', 'DELIVERED')")
+        else:
+            conditions.append("b.status = ?")
+            params.append(st)
 
     if search and search.strip():
         s = search.strip()
@@ -1237,12 +1251,13 @@ def get_filtered_broadcast_history(
         SELECT 
             count(*) as total_broadcasts,
             count(distinct b.account_id) as total_pages,
-            sum(case when b.status='PUBLISHED' then 1 else 0 end) as published_count,
+            sum(case when b.status in ('PUBLISHED', 'DELIVERED') then 1 else 0 end) as published_count,
             sum(case when b.status='FAILED' then 1 else 0 end) as failed_count,
             sum(case when b.status in ('READY', 'PENDING') then 1 else 0 end) as ready_count
         FROM broadcast_logs b
         LEFT JOIN reels_tracker r ON b.reel_id = r.id
         LEFT JOIN accounts a ON b.account_id = a.id
+        LEFT JOIN niches n ON (a.niche_id = n.id OR LOWER(a.niche) = LOWER(n.name) OR LOWER(a.niche_id) = LOWER(n.id))
         WHERE {where_clause}
     """
     cursor.execute(stats_sql, params)
@@ -1283,14 +1298,16 @@ def get_filtered_broadcast_history(
             r.source_url,
             COALESCE(a.handle, '@' || b.account_id) as account_handle, 
             COALESCE(a.display_name, b.account_id) as account_display_name, 
-            COALESCE(a.niche, 'General') as account_niche, 
-            COALESCE(a.niche_id, 'general') as account_niche_id,
-            COALESCE(a.brand_color, '#C86237') as account_brand_color, 
+            COALESCE(n.name, a.niche, 'General') as account_niche, 
+            COALESCE(n.id, a.niche_id, 'general') as account_niche_id,
+            COALESCE(n.brand_color, a.brand_color, '#C86237') as account_brand_color, 
+            COALESCE(n.avatar_icon, '📁') as account_avatar_icon,
             COALESCE(a.avatar_initials, 'OC') as account_avatar_initials, 
             a.profile_pic_url as account_profile_pic_url
         FROM broadcast_logs b
         LEFT JOIN reels_tracker r ON b.reel_id = r.id
         LEFT JOIN accounts a ON b.account_id = a.id
+        LEFT JOIN niches n ON (a.niche_id = n.id OR LOWER(a.niche) = LOWER(n.name) OR LOWER(a.niche_id) = LOWER(n.id))
         WHERE {where_clause}
         ORDER BY b.id DESC
         LIMIT ? OFFSET ?

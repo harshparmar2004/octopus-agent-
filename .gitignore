@@ -12,6 +12,7 @@ env/
 
 # SQLite databases & logs
 *.db
+*.sqlite
 *.sqlite3
 *.log
 

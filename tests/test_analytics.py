@@ -17,8 +17,13 @@ from storage.db import (
     get_filtered_broadcast_history,
     get_monthly_state_breakdown,
     get_all_accounts,
+    create_or_update_niche,
+    bulk_add_accounts_to_niche,
+    record_broadcast_log,
+    get_connection,
     DB_PATH
 )
+import datetime
 import sqlite3
 
 client = TestClient(app)
@@ -231,4 +236,87 @@ class TestAnalyticsModule:
         data_all = res_all.json()
         assert data_all["status"] == "success"
         assert data_all["data"]["total_broadcasts"] >= 2800
+
+    def test_11_dynamic_niche_and_account_interconnection(self):
+        """Verify that adding a real niche, bulk adding accounts, and logging a broadcast
+        immediately and dynamically propagates into get_niches_analytics, get_monthly_state_breakdown,
+        and /api/analytics/overview without static staleness."""
+        test_niche_id = "test_dynamo_robotics"
+        test_niche_name = "Robotics & Autonomous Tech"
+        test_color = "#0EA5E9"
+        test_icon = "🤖"
+
+        try:
+            # 1. Create a dynamic test niche
+            create_or_update_niche({
+                "id": test_niche_id,
+                "name": test_niche_name,
+                "description": "Dynamic robotics pod",
+                "brand_color": test_color,
+                "avatar_icon": test_icon
+            })
+
+            # 2. Bulk add 2 accounts to it
+            bulk_add_accounts_to_niche(test_niche_id, [
+                {"handle": "@test.robotics.one", "display_name": "Test Robotics Alpha"},
+                {"handle": "@test.robotics.two", "display_name": "Test Robotics Beta"}
+            ])
+
+            # 3. Log a broadcast for one of these accounts
+            conn = get_connection()
+            c = conn.cursor()
+            c.execute("SELECT id FROM reels_tracker LIMIT 1")
+            reel_row = c.fetchone()
+            reel_id = reel_row[0] if reel_row else "reel_test_dyn"
+            conn.close()
+
+            record_broadcast_log({
+                "reel_id": reel_id,
+                "account_id": "test_robotics_one",
+                "status": "DELIVERED",
+                "rendered_video_path": None,
+                "rendered_filename": None,
+                "instagram_media_id": "post_test_99999",
+                "instagram_post_url": "https://instagram.com/reel/test_dynamo",
+                "error_message": None,
+                "published_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            })
+
+            # 4. Assert get_niches_analytics dynamically contains the new niche
+            niches_data = get_niches_analytics()
+            dynamo_niche = next((n for n in niches_data if n["id"] == test_niche_id), None)
+            assert dynamo_niche is not None, f"Expected {test_niche_id} in get_niches_analytics"
+            assert dynamo_niche["name"] == test_niche_name
+            assert dynamo_niche["brand_color"] == test_color
+            assert dynamo_niche["avatar_icon"] == test_icon
+            assert dynamo_niche["accounts_count"] >= 2
+            assert dynamo_niche["published_count"] >= 1
+
+            # 5. Assert get_monthly_state_breakdown contains the new niche
+            current_month = datetime.date.today().strftime("%Y-%m")
+            monthly_state = get_monthly_state_breakdown(current_month)
+            month_niche = next((n for n in monthly_state["niches_breakdown"] if n["niche_id"] == test_niche_id), None)
+            assert month_niche is not None, f"Expected {test_niche_id} in monthly state breakdown"
+            assert month_niche["niche_name"] == test_niche_name
+            assert month_niche["published_count"] >= 1
+            assert month_niche["brand_color"] == test_color
+
+            # 6. Assert API /api/analytics/overview returns the dynamic niche
+            res = client.get("/api/analytics/overview")
+            assert res.status_code == 200
+            api_data = res.json()
+            api_niche = next((n for n in api_data["niches"] if n["id"] == test_niche_id), None)
+            assert api_niche is not None, f"Expected {test_niche_id} in API overview response"
+            assert api_niche["published_count"] >= 1
+
+        finally:
+            # Clean up test rows
+            conn = get_connection()
+            c = conn.cursor()
+            c.execute("DELETE FROM broadcast_logs WHERE account_id IN ('test_robotics_one', 'test_robotics_two')")
+            c.execute("DELETE FROM accounts WHERE id IN ('test_robotics_one', 'test_robotics_two')")
+            c.execute("DELETE FROM niches WHERE id = ?", (test_niche_id,))
+            conn.commit()
+            conn.close()
+
 
