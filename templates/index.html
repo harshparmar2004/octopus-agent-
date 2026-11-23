@@ -514,150 +514,150 @@
       <section id="view_analytics" class="space-y-6 hidden max-w-[1240px] mx-auto">
 
         <!-- 1. Header Toolbar -->
-        <div class="cloud-card rounded-xl px-5 py-3.5 border border-[#E8DCD1] bg-white flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-2xs">
+        <div class="cloud-card rounded-lg px-4 py-3 border border-[#D1C7BA] bg-white flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-[0_3px_12px_rgba(28,25,23,0.07),0_1px_3px_rgba(28,25,23,0.05)]">
           <div class="flex items-center gap-3">
-            <div class="w-8 h-8 rounded-lg bg-[#FAF3EC] border border-[#E8DCD1] flex items-center justify-center text-[#C86237] text-sm shrink-0">
+            <div class="w-8 h-8 rounded-lg bg-[#FAF3EC] border border-[#E5DACD] flex items-center justify-center text-[#C86237] text-sm shrink-0 shadow-2xs">
               📊
             </div>
             <div>
-              <h2 class="text-sm font-bold text-[#1C1917] flex items-center gap-2">
-                <span>Network Performance & Real-Time Intelligence</span>
-                <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 font-bold border border-emerald-200">● Live SQLite Telemetry</span>
+              <h2 class="text-sm font-extrabold text-[#1C1917] flex items-center gap-2">
+                <span>Network Performance &amp; Real-Time Analytics Intelligence</span>
+                <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-50 text-emerald-900 font-extrabold border border-emerald-300 shadow-2xs">● Live SQLite Telemetry</span>
               </h2>
-              <p class="text-xs text-[#78716C] mt-0.5">Real-time broadcast telemetry across destination accounts, niche clusters, and video assets.</p>
+              <p class="text-xs text-[#44403C] font-medium mt-0.5">Comprehensive real-time telemetry across all broadcasts, destination accounts, niche clusters, and video assets.</p>
             </div>
           </div>
 
           <div class="flex items-center gap-2 shrink-0">
-            <button onclick="loadAnalyticsView(true)" class="px-3 py-1.5 bg-[#FAF8F5] hover:bg-[#F3EDE4] border border-[#E8DCD1] text-[#1C1917] font-bold text-xs rounded-lg shadow-2xs transition flex items-center gap-1.5 cursor-pointer">
+            <button onclick="loadAnalyticsView(true)" class="px-3 py-1.5 bg-[#FAF8F5] hover:bg-[#F3EDE4] border border-[#D1C7BA] text-[#1C1917] hover:text-[#C86237] font-extrabold text-xs rounded-md shadow-2xs transition flex items-center gap-1.5 cursor-pointer">
               <span id="analyticsSyncSpin">🔄</span>
               <span>Refresh Metrics</span>
             </button>
-            <div class="text-[11px] text-[#78716C] px-2.5 py-1 bg-[#FAF8F5] border border-[#E8DCD1] rounded-lg font-mono" id="analyticsLastUpdated">
+            <div class="text-[11px] text-[#292524] px-2.5 py-1 bg-[#FAF8F5] border border-[#D1C7BA] rounded-md font-mono font-bold shadow-2xs" id="analyticsLastUpdated">
               Updated: Just now
             </div>
           </div>
         </div>
 
-        <!-- 2. KPI Cards with SVG Circular Progress Rings (Percentage of 100) -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- 2. KPI Cards with SVG Circular Progress Rings (Compact, Visible Lines & Elevated Shadows) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           
           <!-- Metric 1: Broadcast Success Rate -->
-          <div class="cloud-card rounded-xl p-4.5 space-y-2.5 border border-[#E8DCD1] bg-white hover:border-[#C86237]/40 transition shadow-2xs">
+          <div class="cloud-card rounded-lg px-3.5 py-3 space-y-2 border border-[#D1C7BA] bg-white hover:border-[#C86237] shadow-[0_3px_10px_rgba(28,25,23,0.07),0_1px_3px_rgba(28,25,23,0.05)] hover:shadow-[0_6px_18px_rgba(200,98,55,0.13)] hover:-translate-y-0.5 transition-all">
             <div class="flex items-center justify-between">
-              <span class="text-[10px] font-bold text-[#78716C] uppercase tracking-wider">Success Rate</span>
-              <span class="text-[10px] text-emerald-700 font-bold bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">Deliverability</span>
+              <span class="text-[10px] font-extrabold text-[#292524] uppercase tracking-wider">Success Rate</span>
+              <span class="text-[10px] text-emerald-800 font-extrabold bg-emerald-50 border border-emerald-300 px-2 py-0.5 rounded shadow-2xs">Deliverability</span>
             </div>
-            <div class="flex items-center justify-between pt-1">
+            <div class="flex items-center justify-between pt-0.5">
               <div>
-                <div id="analyticsSuccessRateVal" class="text-2xl font-black text-[#1C1917] font-mono tracking-tight">0%</div>
-                <div id="analyticsSuccessRateSub" class="text-[11px] text-[#78716C] mt-0.5">0 of 0 broadcasts</div>
+                <div id="analyticsSuccessRateVal" class="text-2xl font-black text-[#1C1917] font-mono tracking-tight leading-none">0%</div>
+                <div id="analyticsSuccessRateSub" class="text-[11px] text-[#44403C] font-semibold mt-1">0 of 0 broadcasts</div>
               </div>
               <!-- Circular Progress Ring (Emerald) -->
-              <div class="relative w-14 h-14 flex items-center justify-center shrink-0">
-                <svg class="w-14 h-14 -rotate-90" viewBox="0 0 48 48">
-                  <circle cx="24" cy="24" r="19" stroke="#E8DCD1" stroke-width="4.5" fill="none"/>
+              <div class="relative w-12 h-12 flex items-center justify-center shrink-0">
+                <svg class="w-12 h-12 -rotate-90" viewBox="0 0 48 48">
+                  <circle cx="24" cy="24" r="19" stroke="#E2D7CB" stroke-width="4.5" fill="none"/>
                   <circle id="ringSuccessRate" cx="24" cy="24" r="19" stroke="#10B981" stroke-width="4.5" stroke-linecap="round" fill="none" stroke-dasharray="119.38" stroke-dashoffset="119.38" class="transition-all duration-700"/>
                 </svg>
-                <span id="ringSuccessRateText" class="absolute text-[10px] font-bold text-[#1C1917] font-mono">0%</span>
+                <span id="ringSuccessRateText" class="absolute text-[10px] font-black text-[#1C1917] font-mono">0%</span>
               </div>
             </div>
-            <div class="text-[10px] text-[#78716C] pt-2 border-t border-[#F2ECE4] flex items-center justify-between">
+            <div class="text-[10px] text-[#44403C] pt-2 border-t border-[#D1C7BA] flex items-center justify-between font-medium">
               <span>Delivery from attempts</span>
-              <span class="text-emerald-700 font-bold font-mono" id="analyticsDeliveryRatio">100%</span>
+              <span class="text-emerald-800 font-black font-mono" id="analyticsDeliveryRatio">100%</span>
             </div>
           </div>
 
           <!-- Metric 2: Active Accounts Ratio -->
-          <div class="cloud-card rounded-xl p-4.5 space-y-2.5 border border-[#E8DCD1] bg-white hover:border-[#C86237]/40 transition shadow-2xs">
+          <div class="cloud-card rounded-lg px-3.5 py-3 space-y-2 border border-[#D1C7BA] bg-white hover:border-[#C86237] shadow-[0_3px_10px_rgba(28,25,23,0.07),0_1px_3px_rgba(28,25,23,0.05)] hover:shadow-[0_6px_18px_rgba(200,98,55,0.13)] hover:-translate-y-0.5 transition-all">
             <div class="flex items-center justify-between">
-              <span class="text-[10px] font-bold text-[#78716C] uppercase tracking-wider">Active Pages Online</span>
-              <span class="text-[10px] text-blue-700 font-bold bg-blue-50 border border-blue-200 px-2 py-0.5 rounded">Network Health</span>
+              <span class="text-[10px] font-extrabold text-[#292524] uppercase tracking-wider">Active Pages Online</span>
+              <span class="text-[10px] text-blue-800 font-extrabold bg-blue-50 border border-blue-300 px-2 py-0.5 rounded shadow-2xs">Network Health</span>
             </div>
-            <div class="flex items-center justify-between pt-1">
+            <div class="flex items-center justify-between pt-0.5">
               <div>
-                <div id="analyticsActiveRateVal" class="text-2xl font-black text-[#1C1917] font-mono tracking-tight">0%</div>
-                <div id="analyticsActiveRateSub" class="text-[11px] text-[#78716C] mt-0.5">0 of 0 accounts active</div>
+                <div id="analyticsActiveRateVal" class="text-2xl font-black text-[#1C1917] font-mono tracking-tight leading-none">0%</div>
+                <div id="analyticsActiveRateSub" class="text-[11px] text-[#44403C] font-semibold mt-1">0 of 0 accounts active</div>
               </div>
               <!-- Circular Progress Ring (Blue) -->
-              <div class="relative w-14 h-14 flex items-center justify-center shrink-0">
-                <svg class="w-14 h-14 -rotate-90" viewBox="0 0 48 48">
-                  <circle cx="24" cy="24" r="19" stroke="#E8DCD1" stroke-width="4.5" fill="none"/>
+              <div class="relative w-12 h-12 flex items-center justify-center shrink-0">
+                <svg class="w-12 h-12 -rotate-90" viewBox="0 0 48 48">
+                  <circle cx="24" cy="24" r="19" stroke="#E2D7CB" stroke-width="4.5" fill="none"/>
                   <circle id="ringActiveRate" cx="24" cy="24" r="19" stroke="#3B82F6" stroke-width="4.5" stroke-linecap="round" fill="none" stroke-dasharray="119.38" stroke-dashoffset="119.38" class="transition-all duration-700"/>
                 </svg>
-                <span id="ringActiveRateText" class="absolute text-[10px] font-bold text-[#1C1917] font-mono">0%</span>
+                <span id="ringActiveRateText" class="absolute text-[10px] font-black text-[#1C1917] font-mono">0%</span>
               </div>
             </div>
-            <div class="text-[10px] text-[#78716C] pt-2 border-t border-[#F2ECE4] flex items-center justify-between">
+            <div class="text-[10px] text-[#44403C] pt-2 border-t border-[#D1C7BA] flex items-center justify-between font-medium">
               <span>Pages ready to publish</span>
-              <span class="text-blue-700 font-bold font-mono" id="analyticsActiveCount">0 Active</span>
+              <span class="text-blue-800 font-black font-mono" id="analyticsActiveCount">0 Active</span>
             </div>
           </div>
 
           <!-- Metric 3: Schedule Adherence Rate -->
-          <div class="cloud-card rounded-xl p-4.5 space-y-2.5 border border-[#E8DCD1] bg-white hover:border-[#C86237]/40 transition shadow-2xs">
+          <div class="cloud-card rounded-lg px-3.5 py-3 space-y-2 border border-[#D1C7BA] bg-white hover:border-[#C86237] shadow-[0_3px_10px_rgba(28,25,23,0.07),0_1px_3px_rgba(28,25,23,0.05)] hover:shadow-[0_6px_18px_rgba(200,98,55,0.13)] hover:-translate-y-0.5 transition-all">
             <div class="flex items-center justify-between">
-              <span class="text-[10px] font-bold text-[#78716C] uppercase tracking-wider">Schedule Clearance</span>
-              <span class="text-[10px] text-purple-700 font-bold bg-purple-50 border border-purple-200 px-2 py-0.5 rounded">Automation</span>
+              <span class="text-[10px] font-extrabold text-[#292524] uppercase tracking-wider">Schedule Clearance</span>
+              <span class="text-[10px] text-purple-800 font-extrabold bg-purple-50 border border-purple-300 px-2 py-0.5 rounded shadow-2xs">Automation</span>
             </div>
-            <div class="flex items-center justify-between pt-1">
+            <div class="flex items-center justify-between pt-0.5">
               <div>
-                <div id="analyticsAdherenceVal" class="text-2xl font-black text-[#1C1917] font-mono tracking-tight">0%</div>
-                <div id="analyticsAdherenceSub" class="text-[11px] text-[#78716C] mt-0.5">0 published / 0 pending</div>
+                <div id="analyticsAdherenceVal" class="text-2xl font-black text-[#1C1917] font-mono tracking-tight leading-none">0%</div>
+                <div id="analyticsAdherenceSub" class="text-[11px] text-[#44403C] font-semibold mt-1">0 published / 0 pending</div>
               </div>
               <!-- Circular Progress Ring (Brand Orange) -->
-              <div class="relative w-14 h-14 flex items-center justify-center shrink-0">
-                <svg class="w-14 h-14 -rotate-90" viewBox="0 0 48 48">
-                  <circle cx="24" cy="24" r="19" stroke="#E8DCD1" stroke-width="4.5" fill="none"/>
+              <div class="relative w-12 h-12 flex items-center justify-center shrink-0">
+                <svg class="w-12 h-12 -rotate-90" viewBox="0 0 48 48">
+                  <circle cx="24" cy="24" r="19" stroke="#E2D7CB" stroke-width="4.5" fill="none"/>
                   <circle id="ringAdherence" cx="24" cy="24" r="19" stroke="#C86237" stroke-width="4.5" stroke-linecap="round" fill="none" stroke-dasharray="119.38" stroke-dashoffset="119.38" class="transition-all duration-700"/>
                 </svg>
-                <span id="ringAdherenceText" class="absolute text-[10px] font-bold text-[#1C1917] font-mono">0%</span>
+                <span id="ringAdherenceText" class="absolute text-[10px] font-black text-[#1C1917] font-mono">0%</span>
               </div>
             </div>
-            <div class="text-[10px] text-[#78716C] pt-2 border-t border-[#F2ECE4] flex items-center justify-between">
+            <div class="text-[10px] text-[#44403C] pt-2 border-t border-[#D1C7BA] flex items-center justify-between font-medium">
               <span>Queue clearance velocity</span>
-              <span class="text-[#C86237] font-bold font-mono" id="analyticsQueuePending">0 Ready</span>
+              <span class="text-[#C86237] font-black font-mono" id="analyticsQueuePending">0 Ready</span>
             </div>
           </div>
 
           <!-- Metric 4: Library & Coverage -->
-          <div class="cloud-card rounded-xl p-4.5 space-y-2.5 border border-[#E8DCD1] bg-white hover:border-[#C86237]/40 transition shadow-2xs">
+          <div class="cloud-card rounded-lg px-3.5 py-3 space-y-2 border border-[#D1C7BA] bg-white hover:border-[#C86237] shadow-[0_3px_10px_rgba(28,25,23,0.07),0_1px_3px_rgba(28,25,23,0.05)] hover:shadow-[0_6px_18px_rgba(200,98,55,0.13)] hover:-translate-y-0.5 transition-all">
             <div class="flex items-center justify-between">
-              <span class="text-[10px] font-bold text-[#78716C] uppercase tracking-wider">Reels &amp; Sources</span>
-              <span class="text-[10px] text-amber-700 font-bold bg-amber-50 border border-amber-200 px-2 py-0.5 rounded">Asset Scale</span>
+              <span class="text-[10px] font-extrabold text-[#292524] uppercase tracking-wider">Reels &amp; Sources</span>
+              <span class="text-[10px] text-amber-800 font-extrabold bg-amber-50 border border-amber-300 px-2 py-0.5 rounded shadow-2xs">Asset Scale</span>
             </div>
-            <div class="flex items-center justify-between pt-1">
+            <div class="flex items-center justify-between pt-0.5">
               <div>
-                <div id="analyticsTotalReelsVal" class="text-2xl font-black text-[#1C1917] font-mono tracking-tight">0</div>
-                <div id="analyticsTotalReelsSub" class="text-[11px] text-[#78716C] mt-0.5">0 competitor sources</div>
+                <div id="analyticsTotalReelsVal" class="text-2xl font-black text-[#1C1917] font-mono tracking-tight leading-none">0</div>
+                <div id="analyticsTotalReelsSub" class="text-[11px] text-[#44403C] font-semibold mt-1">0 competitor sources</div>
               </div>
-              <div class="w-14 h-14 rounded-full bg-[#FAF3EC] border border-[#E8DCD1] flex flex-col items-center justify-center text-[#C86237] shadow-2xs shrink-0">
-                <span class="text-base">🎬</span>
-                <span id="analyticsNichesCountVal" class="text-[9px] font-bold font-mono">9 Niches</span>
+              <div class="w-12 h-12 rounded-full bg-[#FAF3EC] border border-[#E5DACD] flex flex-col items-center justify-center text-[#C86237] shadow-2xs shrink-0">
+                <span class="text-sm">🎬</span>
+                <span id="analyticsNichesCountVal" class="text-[9px] font-black font-mono">9 Niches</span>
               </div>
             </div>
-            <div class="text-[10px] text-[#78716C] pt-2 border-t border-[#F2ECE4] flex items-center justify-between">
+            <div class="text-[10px] text-[#44403C] pt-2 border-t border-[#D1C7BA] flex items-center justify-between font-medium">
               <span>Monitored content stream</span>
-              <span class="text-[#1C1917] font-bold font-mono" id="analyticsSourcesBadge">3,256 Sources</span>
+              <span class="text-[#1C1917] font-black font-mono" id="analyticsSourcesBadge">3,256 Sources</span>
             </div>
           </div>
 
         </div>
 
         <!-- 3. Section 1: Publication Velocity & Growth Trajectory (Full Width End-to-End) -->
-        <div class="cloud-card rounded-xl p-5 space-y-4 bg-white border border-[#E8DCD1] w-full shadow-2xs">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#F2ECE4] pb-3">
+        <div class="cloud-card rounded-lg p-4 sm:p-5 space-y-3.5 bg-white border border-[#D1C7BA] w-full shadow-[0_3px_12px_rgba(28,25,23,0.07),0_1px_3px_rgba(28,25,23,0.05)]">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#D1C7BA] pb-3">
             <div>
-              <h3 class="text-sm font-bold text-[#1C1917] flex items-center gap-2">
+              <h3 class="text-sm font-extrabold text-[#1C1917] flex items-center gap-2">
                 <span>📈 Publication Velocity &amp; Growth Trajectory</span>
-                <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 font-bold border border-emerald-200">Timeline</span>
+                <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-50 text-emerald-900 font-extrabold border border-emerald-300 shadow-2xs">Timeline</span>
               </h3>
-              <p class="text-xs text-[#78716C] mt-0.5">Broadcast volume over time tracking successful posts vs failures across the network.</p>
+              <p class="text-xs text-[#44403C] font-medium mt-0.5">Broadcast volume over time tracking successful posts vs failures across the network.</p>
             </div>
             <!-- Velocity toggle -->
-            <div class="inline-flex rounded-lg border border-[#E8DCD1] bg-[#FAF8F5] p-0.5 text-xs self-start sm:self-auto shadow-2xs">
-              <button id="btnLineModeDaily" onclick="setAnalyticsLineMode('daily')" class="px-3 py-1 font-bold text-[11px] rounded-md bg-white text-[#1C1917] shadow-2xs cursor-pointer transition">Daily (30D)</button>
-              <button id="btnLineModeMonthly" onclick="setAnalyticsLineMode('monthly')" class="px-3 py-1 font-semibold text-[11px] rounded-md text-[#78716C] hover:text-[#1C1917] cursor-pointer transition">Monthly</button>
+            <div class="inline-flex rounded-md border border-[#D1C7BA] bg-[#FAF8F5] p-0.5 text-xs self-start sm:self-auto shadow-2xs">
+              <button id="btnLineModeDaily" onclick="setAnalyticsLineMode('daily')" class="px-3 py-1 font-extrabold text-[11px] rounded bg-white text-[#1C1917] shadow-2xs cursor-pointer transition">Daily (30D)</button>
+              <button id="btnLineModeMonthly" onclick="setAnalyticsLineMode('monthly')" class="px-3 py-1 font-bold text-[11px] rounded text-[#44403C] hover:text-[#1C1917] cursor-pointer transition">Monthly</button>
             </div>
           </div>
 
@@ -667,16 +667,16 @@
         </div>
 
         <!-- 4. Section 2: Niche Cluster Share (% of 100) (Full Width End-to-End) -->
-        <div class="cloud-card rounded-xl p-5 space-y-4 bg-white border border-[#E8DCD1] w-full shadow-2xs">
-          <div class="flex items-center justify-between border-b border-[#F2ECE4] pb-3">
+        <div class="cloud-card rounded-lg p-4 sm:p-5 space-y-3.5 bg-white border border-[#D1C7BA] w-full shadow-[0_3px_12px_rgba(28,25,23,0.07),0_1px_3px_rgba(28,25,23,0.05)]">
+          <div class="flex items-center justify-between border-b border-[#D1C7BA] pb-3">
             <div>
-              <h3 class="text-sm font-bold text-[#1C1917] flex items-center gap-2">
+              <h3 class="text-sm font-extrabold text-[#1C1917] flex items-center gap-2">
                 <span>🍩 Niche Cluster Share (% of 100)</span>
-                <span class="text-[10px] px-2 py-0.5 rounded bg-[#FAF3EC] text-[#C86237] font-bold border border-[#E8DCD1]">Volume Distribution</span>
+                <span class="text-[10px] px-2 py-0.5 rounded bg-[#FAF3EC] text-[#9E441B] font-extrabold border border-[#E0D3C4] shadow-2xs">Volume Distribution</span>
               </h3>
-              <p class="text-xs text-[#78716C] mt-0.5">Proportional share of total published reels across all niche culture clusters.</p>
+              <p class="text-xs text-[#44403C] font-medium mt-0.5">Proportional share of total published reels across all niche culture clusters.</p>
             </div>
-            <span id="analyticsDonutTotalPill" class="text-[10px] font-bold px-2.5 py-1 bg-[#FAF8F5] border border-[#E8DCD1] rounded-lg text-[#78716C] font-mono">9 Niches</span>
+            <span id="analyticsDonutTotalPill" class="text-[10px] font-black px-2.5 py-1 bg-[#FAF8F5] border border-[#D1C7BA] rounded-md text-[#1C1917] font-mono shadow-2xs">9 Niches</span>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
@@ -687,7 +687,7 @@
 
             <!-- Dynamic Interactive Niche Legend Right (8 cols) -->
             <div class="md:col-span-8">
-              <div id="analyticsNichesLegend" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+              <div id="analyticsNichesLegend" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
                 <!-- Injected dynamically with click-to-filter -->
               </div>
             </div>
@@ -695,27 +695,27 @@
         </div>
 
         <!-- 5. Section 3: Published Reels Distribution across Particular Niches (Horizontally Scrollable) -->
-        <div class="cloud-card rounded-xl p-5 space-y-4 bg-white border border-[#E8DCD1] w-full shadow-2xs">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#F2ECE4] pb-3">
+        <div class="cloud-card rounded-lg p-4 sm:p-5 space-y-3.5 bg-white border border-[#D1C7BA] w-full shadow-[0_3px_12px_rgba(28,25,23,0.07),0_1px_3px_rgba(28,25,23,0.05)]">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#D1C7BA] pb-3">
             <div>
-              <h3 class="text-sm font-bold text-[#1C1917] flex items-center gap-2">
+              <h3 class="text-sm font-extrabold text-[#1C1917] flex items-center gap-2">
                 <span>📊 Published Reels Distribution across Particular Niches</span>
-                <span class="text-[10px] px-2 py-0.5 rounded bg-blue-50 text-blue-800 font-bold border border-blue-200">Per Niche Cluster</span>
+                <span class="text-[10px] px-2 py-0.5 rounded bg-blue-50 text-blue-900 font-extrabold border border-blue-300 shadow-2xs">Per Niche Cluster</span>
               </h3>
-              <p class="text-xs text-[#78716C] mt-0.5">Reel volume comparison across particular niches. Scroll horizontally or click any bar/chip to filter.</p>
+              <p class="text-xs text-[#44403C] font-medium mt-0.5">Reel volume comparison across particular niches. Scroll horizontally or click any bar/chip to filter.</p>
             </div>
             <div class="flex items-center gap-2 self-start sm:self-auto">
-              <span class="text-[11px] text-[#78716C] bg-[#FAF8F5] border border-[#E8DCD1] px-2.5 py-1 rounded-lg flex items-center gap-1 font-medium shadow-2xs">
+              <span class="text-[11px] text-[#292524] bg-[#FAF8F5] border border-[#D1C7BA] px-2.5 py-1 rounded-md flex items-center gap-1 font-bold shadow-2xs">
                 <span>↔</span> Horizontal Scroll
               </span>
-              <span class="text-[11px] text-[#C86237] font-bold bg-[#FAF3EC] border border-[#E8DCD1] px-2.5 py-1 rounded-lg shadow-2xs">
+              <span class="text-[11px] text-[#9E441B] font-extrabold bg-[#FAF3EC] border border-[#E0D3C4] px-2.5 py-1 rounded-md shadow-2xs">
                 Click to Filter
               </span>
             </div>
           </div>
 
           <!-- Horizontally Scrollable Container for the Niche Bar Chart -->
-          <div class="rounded-lg border border-[#F2ECE4] bg-[#FAF8F5]/50 p-3 overflow-x-auto scrollbar-thin">
+          <div class="rounded-lg border border-[#D1C7BA] bg-[#FAF8F5]/60 p-3 overflow-x-auto scrollbar-thin shadow-2xs">
             <div class="min-w-[780px] w-full" style="height: 260px;">
               <canvas id="analyticsBarChart"></canvas>
             </div>
@@ -723,9 +723,9 @@
 
           <!-- Interactive Niche Quick-Pills Row for Fast Access & Instant Lining -->
           <div class="space-y-1.5 pt-1">
-            <div class="flex items-center justify-between text-[11px] text-[#78716C]">
-              <span class="font-bold text-[#1C1917] uppercase text-[10px] tracking-wider">Quick Niche Focus</span>
-              <span class="font-mono text-[10px]">Left-to-right volume ranking</span>
+            <div class="flex items-center justify-between text-[11px] text-[#44403C]">
+              <span class="font-extrabold text-[#1C1917] uppercase text-[10px] tracking-wider">Quick Niche Focus</span>
+              <span class="font-mono text-[10px] font-bold">Left-to-right volume ranking</span>
             </div>
             <div id="analyticsBarNichesPills" class="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
               <!-- Injected dynamically with click-to-filter -->
@@ -734,41 +734,41 @@
         </div>
 
         <!-- 6. Section 4: Monthly Records Archive (Full Width Grid) -->
-        <div class="cloud-card rounded-xl p-5 space-y-4 bg-white border border-[#E8DCD1] w-full shadow-2xs">
-          <div class="flex items-center justify-between border-b border-[#F2ECE4] pb-3">
+        <div class="cloud-card rounded-lg p-4 sm:p-5 space-y-3.5 bg-white border border-[#D1C7BA] w-full shadow-[0_3px_12px_rgba(28,25,23,0.07),0_1px_3px_rgba(28,25,23,0.05)]">
+          <div class="flex items-center justify-between border-b border-[#D1C7BA] pb-3">
             <div>
-              <h3 class="text-sm font-bold text-[#1C1917] flex items-center gap-2">
+              <h3 class="text-sm font-extrabold text-[#1C1917] flex items-center gap-2">
                 <span>📅 Monthly Records Archive</span>
-                <span class="text-[10px] px-2 py-0.5 rounded bg-purple-50 text-purple-800 font-bold border border-purple-200">Historical Archives</span>
+                <span class="text-[10px] px-2 py-0.5 rounded bg-purple-50 text-purple-900 font-extrabold border border-purple-300 shadow-2xs">Historical Archives</span>
               </h3>
-              <p class="text-xs text-[#78716C] mt-0.5">Historical publication logs broken down by monthly period. Click any month card to filter logs.</p>
+              <p class="text-xs text-[#44403C] font-medium mt-0.5">Historical publication logs broken down by monthly period. Click any month card to filter logs.</p>
             </div>
-            <span class="text-[10px] text-[#78716C] font-mono px-2.5 py-1 bg-[#FAF8F5] border border-[#E8DCD1] rounded-lg">SQLite WAL</span>
+            <span class="text-[10px] text-[#292524] font-mono font-bold px-2.5 py-1 bg-[#FAF8F5] border border-[#D1C7BA] rounded-md shadow-2xs">SQLite WAL</span>
           </div>
 
           <!-- Responsive Monthly Cards Grid -->
-          <div id="analyticsMonthlyCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 pt-1">
+          <div id="analyticsMonthlyCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
             <!-- Injected dynamically with click-to-filter -->
           </div>
         </div>
 
         <!-- 5. Dedicated Monthly Performance & State Section (Single Box with Filters & Niche Ledger) -->
-        <div id="analyticsMonthlyStateSection" class="cloud-card rounded-xl p-5 space-y-4.5 bg-white border border-[#E8DCD1] shadow-2xs">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#F2ECE4] pb-3.5">
+        <div id="analyticsMonthlyStateSection" class="cloud-card rounded-lg p-4 sm:p-5 space-y-4 bg-white border border-[#D1C7BA] shadow-[0_3px_12px_rgba(28,25,23,0.07),0_1px_3px_rgba(28,25,23,0.05)]">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#D1C7BA] pb-3">
             <div>
               <div class="flex items-center gap-2">
-                <span class="text-base font-bold text-[#1C1917] flex items-center gap-1.5">
+                <span class="text-sm font-extrabold text-[#1C1917] flex items-center gap-1.5">
                   <span>📅</span> Monthly Performance &amp; Niche State Snapshot
                 </span>
-                <span id="monthlyStateActiveBadge" class="text-xs font-semibold px-2.5 py-0.5 bg-[#FAF3EC] text-[#C86237] border border-[#E8DCD1] rounded-full">November 2026</span>
+                <span id="monthlyStateActiveBadge" class="text-xs font-black px-2.5 py-0.5 bg-[#FAF3EC] text-[#9E441B] border border-[#E0D3C4] rounded-md shadow-2xs">November 2026</span>
               </div>
-              <p class="text-xs text-[#78716C] mt-0.5">Historical state: Breakdown of niches, active accounts, and published reels across monthly periods.</p>
+              <p class="text-xs text-[#44403C] font-medium mt-0.5">Historical state: Breakdown of niches, active accounts, and published reels across monthly periods.</p>
             </div>
 
             <!-- Month Period Selector for the State Box -->
             <div class="flex items-center gap-2">
-              <label class="text-xs font-bold text-[#78716C] uppercase text-[10px] tracking-wider whitespace-nowrap">Period:</label>
-              <select id="monthlyStateSelector" onchange="onMonthlyStatePeriodChange()" class="h-8.5 bg-[#FAF8F5] border border-[#E8DCD1] rounded-lg px-3 text-xs font-semibold text-[#1C1917] focus:outline-hidden focus:border-[#C86237] focus:ring-1 focus:ring-[#C86237]/30 transition cursor-pointer">
+              <label class="text-[10px] font-extrabold text-[#292524] uppercase tracking-wider whitespace-nowrap">Period:</label>
+              <select id="monthlyStateSelector" onchange="onMonthlyStatePeriodChange()" class="h-8.5 bg-[#FAF8F5] border border-[#D1C7BA] rounded-md px-3 text-xs font-bold text-[#1C1917] focus:outline-hidden focus:border-[#C86237] focus:ring-1 focus:ring-[#C86237]/30 transition cursor-pointer shadow-2xs">
                 <option value="2026-11">November 2026 (Current)</option>
                 <option value="2026-10">October 2026 (Last Month)</option>
                 <option value="2026-09">September 2026</option>
@@ -778,38 +778,38 @@
           </div>
 
           <!-- Monthly KPI Mini-Cards -->
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-            <div class="p-3.5 rounded-lg border border-[#E8DCD1] bg-[#FAF8F5]/80 hover:bg-white hover:border-[#C86237]/40 transition space-y-1">
-              <div class="text-[10px] font-bold text-[#78716C] uppercase tracking-wider">Reels Published</div>
-              <div id="monthlyStatePubCount" class="text-xl font-black text-[#1C1917] font-mono">1,304</div>
-              <div id="monthlyStatePubSub" class="text-[10px] text-emerald-700 font-semibold">91.2% Success Rate</div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="p-3 rounded-lg border border-[#D1C7BA] bg-white hover:border-[#C86237] shadow-[0_2px_8px_rgba(28,25,23,0.06),0_1px_3px_rgba(28,25,23,0.05)] hover:shadow-xs hover:-translate-y-0.5 transition-all space-y-1">
+              <div class="text-[10px] font-extrabold text-[#292524] uppercase tracking-wider">Reels Published</div>
+              <div id="monthlyStatePubCount" class="text-xl font-black text-[#1C1917] font-mono leading-none">1,304</div>
+              <div id="monthlyStatePubSub" class="text-[10px] text-emerald-800 font-extrabold mt-1">91.2% Success Rate</div>
             </div>
-            <div class="p-3.5 rounded-lg border border-[#E8DCD1] bg-[#FAF8F5]/80 hover:bg-white hover:border-[#C86237]/40 transition space-y-1">
-              <div class="text-[10px] font-bold text-[#78716C] uppercase tracking-wider">Active Accounts</div>
-              <div id="monthlyStateAccountsCount" class="text-xl font-black text-[#1C1917] font-mono">368 Pages</div>
-              <div class="text-[10px] text-[#78716C] font-medium">Published this month</div>
+            <div class="p-3 rounded-lg border border-[#D1C7BA] bg-white hover:border-[#C86237] shadow-[0_2px_8px_rgba(28,25,23,0.06),0_1px_3px_rgba(28,25,23,0.05)] hover:shadow-xs hover:-translate-y-0.5 transition-all space-y-1">
+              <div class="text-[10px] font-extrabold text-[#292524] uppercase tracking-wider">Active Accounts</div>
+              <div id="monthlyStateAccountsCount" class="text-xl font-black text-[#1C1917] font-mono leading-none">368 Pages</div>
+              <div class="text-[10px] text-[#44403C] font-semibold mt-1">Published this month</div>
             </div>
-            <div class="p-3.5 rounded-lg border border-[#E8DCD1] bg-[#FAF8F5]/80 hover:bg-white hover:border-[#C86237]/40 transition space-y-1">
-              <div class="text-[10px] font-bold text-[#78716C] uppercase tracking-wider">Active Niches</div>
-              <div id="monthlyStateNichesCount" class="text-xl font-black text-[#1C1917] font-mono">10 Niches</div>
-              <div class="text-[10px] text-[#78716C] font-medium">Covered in schedule</div>
+            <div class="p-3 rounded-lg border border-[#D1C7BA] bg-white hover:border-[#C86237] shadow-[0_2px_8px_rgba(28,25,23,0.06),0_1px_3px_rgba(28,25,23,0.05)] hover:shadow-xs hover:-translate-y-0.5 transition-all space-y-1">
+              <div class="text-[10px] font-extrabold text-[#292524] uppercase tracking-wider">Active Niches</div>
+              <div id="monthlyStateNichesCount" class="text-xl font-black text-[#1C1917] font-mono leading-none">10 Niches</div>
+              <div class="text-[10px] text-[#44403C] font-semibold mt-1">Covered in schedule</div>
             </div>
-            <div class="p-3.5 rounded-lg border border-[#E8DCD1] bg-[#FAF8F5]/80 hover:bg-white hover:border-[#C86237]/40 transition space-y-1">
-              <div class="text-[10px] font-bold text-[#78716C] uppercase tracking-wider">Broadcast Attempts</div>
-              <div id="monthlyStateTotalCount" class="text-xl font-black text-[#1C1917] font-mono">1,430</div>
-              <div id="monthlyStateFailSub" class="text-[10px] text-rose-700 font-semibold">109 Errors (7.6%)</div>
+            <div class="p-3 rounded-lg border border-[#D1C7BA] bg-white hover:border-[#C86237] shadow-[0_2px_8px_rgba(28,25,23,0.06),0_1px_3px_rgba(28,25,23,0.05)] hover:shadow-xs hover:-translate-y-0.5 transition-all space-y-1">
+              <div class="text-[10px] font-extrabold text-[#292524] uppercase tracking-wider">Broadcast Attempts</div>
+              <div id="monthlyStateTotalCount" class="text-xl font-black text-[#1C1917] font-mono leading-none">1,430</div>
+              <div id="monthlyStateFailSub" class="text-[10px] text-rose-800 font-extrabold mt-1">109 Errors (7.6%)</div>
             </div>
           </div>
 
           <!-- Stored Niche Breakdown Table for this Month -->
           <div class="space-y-2">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-[#1C1917] uppercase tracking-wider text-[11px]">Monthly Niche Breakdown Ledger</span>
-              <span class="text-[11px] text-[#78716C]">Click any niche to drill down into logs</span>
+              <span class="text-xs font-black text-[#1C1917] uppercase tracking-wider text-[11px]">Monthly Niche Breakdown Ledger</span>
+              <span class="text-[11px] text-[#44403C] font-semibold">Click any niche to drill down into logs</span>
             </div>
-            <div class="overflow-x-auto rounded-lg border border-[#E8DCD1] shadow-2xs">
+            <div class="overflow-x-auto rounded-lg border border-[#D1C7BA] shadow-xs">
               <table class="w-full text-left text-xs">
-                <thead class="bg-[#FAF8F5] text-[#78716C] uppercase font-bold text-[10px] tracking-wider border-b border-[#E8DCD1]">
+                <thead class="bg-[#F5EFE6] text-[#292524] uppercase font-extrabold text-[10px] tracking-wider border-b border-[#D1C7BA]">
                   <tr>
                     <th class="py-2.5 px-3.5">Niche Category</th>
                     <th class="py-2.5 px-3.5 text-center">Accounts Published</th>
@@ -819,7 +819,7 @@
                     <th class="py-2.5 px-3.5 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody id="monthlyStateNicheTableBody" class="divide-y divide-[#F2ECE4] bg-white">
+                <tbody id="monthlyStateNicheTableBody" class="divide-y divide-[#D1C7BA] bg-white">
                   <!-- Injected dynamically -->
                 </tbody>
               </table>
@@ -828,17 +828,17 @@
         </div>
 
         <!-- 6. Interactive Drill-Down Publication History Section -->
-        <div id="analyticsHistorySection" class="cloud-card rounded-xl p-5 space-y-4.5 bg-white border border-[#E8DCD1] shadow-2xs">
-          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[#F2ECE4] pb-3.5">
+        <div id="analyticsHistorySection" class="cloud-card rounded-lg p-4 sm:p-5 space-y-4 bg-white border border-[#D1C7BA] shadow-[0_3px_12px_rgba(28,25,23,0.07),0_1px_3px_rgba(28,25,23,0.05)]">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[#D1C7BA] pb-3">
             <div>
-              <h3 class="text-base font-bold text-[#1C1917] flex items-center gap-2">
+              <h3 class="text-sm font-extrabold text-[#1C1917] flex items-center gap-2">
                 <span>📑 Interactive Publication History Log</span>
-                <span id="analyticsHistoryTotalBadge" class="text-xs font-semibold px-2.5 py-0.5 bg-[#FAF8F5] text-[#C86237] border border-[#E8DCD1] rounded-full">0 Records</span>
+                <span id="analyticsHistoryTotalBadge" class="text-xs font-black px-2.5 py-0.5 bg-[#FAF8F5] text-[#C86237] border border-[#D1C7BA] rounded-md shadow-2xs">0 Records</span>
               </h3>
-              <p class="text-xs text-[#78716C] mt-0.5">Historical records with video playback preview, Instagram verification, and audit details.</p>
+              <p class="text-xs text-[#44403C] font-medium mt-0.5">Historical records with video playback preview, Instagram verification, and audit details.</p>
             </div>
             
-            <button onclick="resetAnalyticsFilters()" class="text-xs text-[#78716C] hover:text-[#C86237] font-semibold flex items-center gap-1 transition cursor-pointer">
+            <button onclick="resetAnalyticsFilters()" class="text-xs text-[#292524] hover:text-[#C86237] font-extrabold flex items-center gap-1 transition cursor-pointer">
               <span>✕</span> Reset All Filters
             </button>
           </div>
@@ -852,32 +852,32 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 text-xs">
             <!-- Account Filter -->
             <div>
-              <label class="block text-[10px] font-bold text-[#78716C] uppercase tracking-wider mb-1.5">Destination Account</label>
-              <select id="analyticsFilterAccount" onchange="onAnalyticsAccountChange()" class="h-9 w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-lg px-3 text-xs font-semibold text-[#1C1917] focus:outline-hidden focus:border-[#C86237] focus:ring-1 focus:ring-[#C86237]/30 transition cursor-pointer">
+              <label class="block text-[10px] font-extrabold text-[#292524] uppercase tracking-wider mb-1">Destination Account</label>
+              <select id="analyticsFilterAccount" onchange="onAnalyticsAccountChange()" class="h-9 w-full bg-[#FAF8F5] border border-[#D1C7BA] rounded-md px-3 text-xs font-bold text-[#1C1917] focus:outline-hidden focus:border-[#C86237] focus:ring-1 focus:ring-[#C86237]/30 transition cursor-pointer shadow-2xs">
                 <option value="all">All Accounts</option>
               </select>
             </div>
 
             <!-- Niche Filter -->
             <div>
-              <label class="block text-[10px] font-bold text-[#78716C] uppercase tracking-wider mb-1.5">Niche Cluster</label>
-              <select id="analyticsFilterNiche" onchange="onAnalyticsNicheChange()" class="h-9 w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-lg px-3 text-xs font-semibold text-[#1C1917] focus:outline-hidden focus:border-[#C86237] focus:ring-1 focus:ring-[#C86237]/30 transition cursor-pointer">
+              <label class="block text-[10px] font-extrabold text-[#292524] uppercase tracking-wider mb-1">Niche Cluster</label>
+              <select id="analyticsFilterNiche" onchange="onAnalyticsNicheChange()" class="h-9 w-full bg-[#FAF8F5] border border-[#D1C7BA] rounded-md px-3 text-xs font-bold text-[#1C1917] focus:outline-hidden focus:border-[#C86237] focus:ring-1 focus:ring-[#C86237]/30 transition cursor-pointer shadow-2xs">
                 <option value="all">All Niches</option>
               </select>
             </div>
 
             <!-- Month Filter -->
             <div>
-              <label class="block text-[10px] font-bold text-[#78716C] uppercase tracking-wider mb-1.5">Monthly Period</label>
-              <select id="analyticsFilterMonth" onchange="onAnalyticsFilterChange()" class="h-9 w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-lg px-3 text-xs font-semibold text-[#1C1917] focus:outline-hidden focus:border-[#C86237] focus:ring-1 focus:ring-[#C86237]/30 transition cursor-pointer">
+              <label class="block text-[10px] font-extrabold text-[#292524] uppercase tracking-wider mb-1">Monthly Period</label>
+              <select id="analyticsFilterMonth" onchange="onAnalyticsFilterChange()" class="h-9 w-full bg-[#FAF8F5] border border-[#D1C7BA] rounded-md px-3 text-xs font-bold text-[#1C1917] focus:outline-hidden focus:border-[#C86237] focus:ring-1 focus:ring-[#C86237]/30 transition cursor-pointer shadow-2xs">
                 <option value="all">All Months</option>
               </select>
             </div>
 
             <!-- Status Filter -->
             <div>
-              <label class="block text-[10px] font-bold text-[#78716C] uppercase tracking-wider mb-1.5">Delivery Status</label>
-              <select id="analyticsFilterStatus" onchange="onAnalyticsFilterChange()" class="h-9 w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-lg px-3 text-xs font-semibold text-[#1C1917] focus:outline-hidden focus:border-[#C86237] focus:ring-1 focus:ring-[#C86237]/30 transition cursor-pointer">
+              <label class="block text-[10px] font-extrabold text-[#292524] uppercase tracking-wider mb-1">Delivery Status</label>
+              <select id="analyticsFilterStatus" onchange="onAnalyticsFilterChange()" class="h-9 w-full bg-[#FAF8F5] border border-[#D1C7BA] rounded-md px-3 text-xs font-bold text-[#1C1917] focus:outline-hidden focus:border-[#C86237] focus:ring-1 focus:ring-[#C86237]/30 transition cursor-pointer shadow-2xs">
                 <option value="all">All Statuses</option>
                 <option value="PUBLISHED">Published Only</option>
                 <option value="FAILED">Failed Only</option>
@@ -887,89 +887,89 @@
 
             <!-- Search Keyword -->
             <div>
-              <label class="block text-[10px] font-bold text-[#78716C] uppercase tracking-wider mb-1.5">Search Name / Niche</label>
-              <input id="analyticsFilterSearch" type="text" placeholder="Search name, handle, niche..." oninput="debounceAnalyticsSearch()" class="h-9 w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-lg px-3 text-xs font-medium text-[#1C1917] focus:outline-hidden focus:border-[#C86237] focus:ring-1 focus:ring-[#C86237]/30 transition">
+              <label class="block text-[10px] font-extrabold text-[#292524] uppercase tracking-wider mb-1">Search Name / Niche</label>
+              <input id="analyticsFilterSearch" type="text" placeholder="Search name, handle, niche..." oninput="debounceAnalyticsSearch()" class="h-9 w-full bg-[#FAF8F5] border border-[#D1C7BA] rounded-md px-3 text-xs font-bold text-[#1C1917] focus:outline-hidden focus:border-[#C86237] focus:ring-1 focus:ring-[#C86237]/30 transition shadow-2xs">
             </div>
           </div>
 
-          <!-- Dynamic Filter Breakdown Summary (Small Boxes in Numerical Terms) -->
-          <div id="analyticsFilterMiniBoxes" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-1">
+          <!-- Dynamic Filter Breakdown Summary (Small Proper Boxes with Elevated Shadows) -->
+          <div id="analyticsFilterMiniBoxes" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-1">
             
             <!-- Box 1: Total Matching Reels -->
-            <div onclick="setAnalyticsFilterStatus('all')" class="p-3 rounded-lg border border-[#E8DCD1] bg-[#FAF8F5] hover:bg-white hover:border-[#C86237]/60 hover:shadow-2xs transition cursor-pointer group">
-              <div class="flex items-center justify-between text-[10px] font-bold text-[#78716C] uppercase tracking-wider">
+            <div onclick="setAnalyticsFilterStatus('all')" class="p-2.5 rounded-lg border border-[#D1C7BA] bg-white hover:border-[#C86237] shadow-[0_2px_8px_rgba(28,25,23,0.06),0_1px_3px_rgba(28,25,23,0.05)] hover:shadow-[0_6px_16px_rgba(200,98,55,0.12)] hover:-translate-y-0.5 transition-all cursor-pointer group">
+              <div class="flex items-center justify-between text-[10px] font-extrabold text-[#292524] uppercase tracking-wider">
                 <span>Total Reels</span>
                 <span class="text-xs">🎬</span>
               </div>
-              <div id="filterBoxTotalReels" class="text-xl font-black text-[#1C1917] tracking-tight mt-1 font-mono">0</div>
-              <div class="text-[10px] text-[#78716C] mt-0.5 truncate font-medium" id="filterBoxTotalSub">Matching reels</div>
+              <div id="filterBoxTotalReels" class="text-xl font-black text-[#1C1917] tracking-tight mt-1 font-mono leading-none">0</div>
+              <div class="text-[10px] text-[#44403C] mt-1 truncate font-semibold" id="filterBoxTotalSub">Matching reels</div>
             </div>
 
             <!-- Box 2: Total Involved Pages -->
-            <div class="p-3 rounded-lg border border-[#E8DCD1] bg-[#FAF8F5] transition">
-              <div class="flex items-center justify-between text-[10px] font-bold text-[#78716C] uppercase tracking-wider">
+            <div class="p-2.5 rounded-lg border border-[#D1C7BA] bg-white shadow-[0_2px_8px_rgba(28,25,23,0.06),0_1px_3px_rgba(28,25,23,0.05)] transition">
+              <div class="flex items-center justify-between text-[10px] font-extrabold text-[#292524] uppercase tracking-wider">
                 <span>Pages</span>
                 <span class="text-xs">👥</span>
               </div>
-              <div id="filterBoxTotalPages" class="text-xl font-black text-[#1C1917] tracking-tight mt-1 font-mono">0 Pages</div>
-              <div class="text-[10px] text-[#78716C] mt-0.5 truncate font-medium" id="filterBoxPagesSub">Involved pages</div>
+              <div id="filterBoxTotalPages" class="text-xl font-black text-[#1C1917] tracking-tight mt-1 font-mono leading-none">0 Pages</div>
+              <div class="text-[10px] text-[#44403C] mt-1 truncate font-semibold" id="filterBoxPagesSub">Involved pages</div>
             </div>
 
             <!-- Box 3: Published Reels (Green Box) -->
-            <div onclick="setAnalyticsFilterStatus('PUBLISHED')" class="p-3 rounded-lg border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-50 hover:shadow-2xs transition cursor-pointer group">
-              <div class="flex items-center justify-between text-[10px] font-bold text-emerald-800 uppercase tracking-wider">
+            <div onclick="setAnalyticsFilterStatus('PUBLISHED')" class="p-2.5 rounded-lg border border-emerald-300 bg-emerald-50/80 hover:bg-emerald-50 shadow-[0_2px_8px_rgba(16,185,129,0.08),0_1px_3px_rgba(28,25,23,0.05)] hover:shadow-xs hover:-translate-y-0.5 transition-all cursor-pointer group">
+              <div class="flex items-center justify-between text-[10px] font-extrabold text-emerald-900 uppercase tracking-wider">
                 <span>Published</span>
                 <span class="text-xs">✓</span>
               </div>
-              <div id="filterBoxPublished" class="text-xl font-black text-emerald-900 tracking-tight mt-1 font-mono">0</div>
-              <div class="text-[10px] text-emerald-700 font-semibold mt-0.5 truncate flex items-center justify-between">
+              <div id="filterBoxPublished" class="text-xl font-black text-emerald-950 tracking-tight mt-1 font-mono leading-none">0</div>
+              <div class="text-[10px] text-emerald-800 font-bold mt-1 truncate flex items-center justify-between">
                 <span>Delivered</span>
-                <span class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-200/60 font-mono" id="filterBoxPubPct">0%</span>
+                <span class="text-[9px] font-black px-1.5 py-0.2 rounded bg-emerald-200/80 font-mono shadow-2xs" id="filterBoxPubPct">0%</span>
               </div>
             </div>
 
             <!-- Box 4: Failed Broadcasts (Red Box) -->
-            <div onclick="setAnalyticsFilterStatus('FAILED')" class="p-3 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-50 hover:shadow-2xs transition cursor-pointer group">
-              <div class="flex items-center justify-between text-[10px] font-bold text-rose-800 uppercase tracking-wider">
+            <div onclick="setAnalyticsFilterStatus('FAILED')" class="p-2.5 rounded-lg border border-rose-300 bg-rose-50/80 hover:bg-rose-50 shadow-[0_2px_8px_rgba(244,63,94,0.08),0_1px_3px_rgba(28,25,23,0.05)] hover:shadow-xs hover:-translate-y-0.5 transition-all cursor-pointer group">
+              <div class="flex items-center justify-between text-[10px] font-extrabold text-rose-900 uppercase tracking-wider">
                 <span>Failed</span>
                 <span class="text-xs">✕</span>
               </div>
-              <div id="filterBoxFailed" class="text-xl font-black text-rose-900 tracking-tight mt-1 font-mono">0</div>
-              <div class="text-[10px] text-rose-700 font-semibold mt-0.5 truncate flex items-center justify-between">
+              <div id="filterBoxFailed" class="text-xl font-black text-rose-950 tracking-tight mt-1 font-mono leading-none">0</div>
+              <div class="text-[10px] text-rose-800 font-bold mt-1 truncate flex items-center justify-between">
                 <span>Errors</span>
-                <span class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-rose-200/60 font-mono" id="filterBoxFailPct">0%</span>
+                <span class="text-[9px] font-black px-1.5 py-0.2 rounded bg-rose-200/80 font-mono shadow-2xs" id="filterBoxFailPct">0%</span>
               </div>
             </div>
 
             <!-- Box 5: Ready / In Queue (Amber Box) -->
-            <div onclick="setAnalyticsFilterStatus('READY')" class="p-3 rounded-lg border border-amber-200 bg-amber-50/70 hover:bg-amber-50 hover:shadow-2xs transition cursor-pointer group">
-              <div class="flex items-center justify-between text-[10px] font-bold text-amber-800 uppercase tracking-wider">
+            <div onclick="setAnalyticsFilterStatus('READY')" class="p-2.5 rounded-lg border border-amber-300 bg-amber-50/80 hover:bg-amber-50 shadow-[0_2px_8px_rgba(245,158,11,0.08),0_1px_3px_rgba(28,25,23,0.05)] hover:shadow-xs hover:-translate-y-0.5 transition-all cursor-pointer group">
+              <div class="flex items-center justify-between text-[10px] font-extrabold text-amber-900 uppercase tracking-wider">
                 <span>In Queue</span>
                 <span class="text-xs">⏳</span>
               </div>
-              <div id="filterBoxReady" class="text-xl font-black text-amber-900 tracking-tight mt-1 font-mono">0</div>
-              <div class="text-[10px] text-amber-700 font-semibold mt-0.5 truncate flex items-center justify-between">
+              <div id="filterBoxReady" class="text-xl font-black text-amber-950 tracking-tight mt-1 font-mono leading-none">0</div>
+              <div class="text-[10px] text-amber-800 font-bold mt-1 truncate flex items-center justify-between">
                 <span>Pending</span>
-                <span class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-200/60 font-mono" id="filterBoxReadyPct">0%</span>
+                <span class="text-[9px] font-black px-1.5 py-0.2 rounded bg-amber-200/80 font-mono shadow-2xs" id="filterBoxReadyPct">0%</span>
               </div>
             </div>
 
             <!-- Box 6: Success Rate % Out of 100 -->
-            <div class="p-3 rounded-lg border border-[#E8DCD1] bg-[#FAF3EC] transition">
-              <div class="flex items-center justify-between text-[10px] font-bold text-[#C86237] uppercase tracking-wider">
+            <div class="p-2.5 rounded-lg border border-[#D1C7BA] bg-[#FAF3EC] shadow-[0_2px_8px_rgba(28,25,23,0.06),0_1px_3px_rgba(28,25,23,0.05)] transition">
+              <div class="flex items-center justify-between text-[10px] font-extrabold text-[#C86237] uppercase tracking-wider">
                 <span>Success Rate</span>
                 <span class="text-xs">🎯</span>
               </div>
-              <div id="filterBoxSuccessRate" class="text-xl font-black text-[#1C1917] tracking-tight mt-1 font-mono">0%</div>
-              <div class="text-[10px] text-[#C86237] font-semibold mt-0.5 truncate" id="filterBoxSuccessSub">Delivery ratio</div>
+              <div id="filterBoxSuccessRate" class="text-xl font-black text-[#1C1917] tracking-tight mt-1 font-mono leading-none">0%</div>
+              <div class="text-[10px] text-[#9E441B] font-extrabold mt-1 truncate" id="filterBoxSuccessSub">Delivery ratio</div>
             </div>
 
           </div>
 
           <!-- History Table -->
-          <div class="overflow-x-auto rounded-lg border border-[#E8DCD1] shadow-2xs">
+          <div class="overflow-x-auto rounded-lg border border-[#D1C7BA] shadow-xs">
             <table class="w-full text-left text-xs">
-              <thead class="bg-[#FAF8F5] text-[#78716C] uppercase text-[10px] font-bold tracking-wider border-b border-[#E8DCD1]">
+              <thead class="bg-[#F5EFE6] text-[#292524] uppercase text-[10px] font-extrabold tracking-wider border-b border-[#D1C7BA]">
                 <tr>
                   <th class="p-3 w-16 text-center">ID</th>
                   <th class="p-3">Destination Account</th>
@@ -980,15 +980,15 @@
                   <th class="p-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody id="analyticsHistoryTbody" class="divide-y divide-[#F2ECE4] bg-white">
+              <tbody id="analyticsHistoryTbody" class="divide-y divide-[#D1C7BA] bg-white">
                 <!-- Injected dynamically -->
               </tbody>
             </table>
           </div>
 
           <!-- History Pagination Controls -->
-          <div id="analyticsPaginationBar" class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 text-xs text-[#78716C] border-t border-[#F2ECE4]">
-            <div id="analyticsPaginationInfo" class="font-medium">Showing records 1 - 25</div>
+          <div id="analyticsPaginationBar" class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 text-xs text-[#292524] font-semibold border-t border-[#D1C7BA]">
+            <div id="analyticsPaginationInfo" class="font-bold">Showing records 1 - 25</div>
             <div id="analyticsPaginationControls" class="flex items-center gap-1.5">
               <!-- Injected dynamically -->
             </div>
@@ -3985,15 +3985,15 @@
           const pub = n.published_count || 0;
           const pct = Math.round((pub / totalPublished) * 1000) / 10;
           return `
-            <div onclick="drillDownByNiche('${n.id}')" class="flex items-center justify-between p-2 rounded-md bg-[#FAF8F5] border border-[#E8DCD1]/70 hover:bg-white hover:border-[#C86237] hover:shadow-2xs cursor-pointer transition group">
+            <div onclick="drillDownByNiche('${n.id}')" class="flex items-center justify-between p-2 rounded-md bg-white border border-[#D1C7BA] hover:border-[#C86237] shadow-[0_2px_8px_rgba(28,25,23,0.05)] hover:shadow-xs hover:-translate-y-0.5 cursor-pointer transition-all group">
               <div class="flex items-center gap-2 truncate">
                 <span class="text-sm shrink-0">${n.avatar_icon || '📁'}</span>
                 <span class="w-2.5 h-2.5 rounded-full shrink-0 group-hover:scale-125 transition" style="background-color: ${n.brand_color || '#C86237'}"></span>
-                <span class="text-xs font-semibold text-[#1C1917] group-hover:text-[#C86237] transition truncate">${escapeHtml(n.name)}</span>
+                <span class="text-xs font-extrabold text-[#1C1917] group-hover:text-[#C86237] transition truncate">${escapeHtml(n.name)}</span>
               </div>
               <div class="flex items-center gap-1.5 shrink-0 ml-1">
-                <span class="text-xs font-mono text-[#78716C] font-semibold">${pub.toLocaleString()}</span>
-                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white border border-[#E8DCD1] text-[#1C1917] font-mono">${pct}%</span>
+                <span class="text-xs font-mono text-[#292524] font-bold">${pub.toLocaleString()}</span>
+                <span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-[#FAF8F5] border border-[#D1C7BA] text-[#1C1917] font-mono shadow-2xs">${pct}%</span>
               </div>
             </div>
           `;
@@ -4101,11 +4101,11 @@
       if (pillsContainer) {
         pillsContainer.innerHTML = displayNiches.map(n => `
           <button onclick="drillDownByNiche('${n.id}')" 
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#E8DCD1] hover:border-[#C86237] hover:bg-[#FAF3EC] text-xs transition cursor-pointer shrink-0 shadow-2xs group">
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#D1C7BA] hover:border-[#C86237] hover:bg-[#FAF3EC] text-xs transition cursor-pointer shrink-0 shadow-2xs group">
             <span class="text-sm shrink-0">${n.avatar_icon || '📁'}</span>
             <span class="w-2 h-2 rounded-full shrink-0" style="background-color: ${n.brand_color || '#C86237'}"></span>
-            <span class="font-bold text-[#1C1917] group-hover:text-[#C86237] transition truncate max-w-[150px]">${escapeHtml(n.name)}</span>
-            <span class="font-mono text-[#78716C] font-semibold text-[11px] ml-1 bg-[#FAF8F5] px-1.5 py-0.2 rounded border border-[#E8DCD1]">${Number(n.published_count || 0).toLocaleString()}</span>
+            <span class="font-extrabold text-[#1C1917] group-hover:text-[#C86237] transition truncate max-w-[150px]">${escapeHtml(n.name)}</span>
+            <span class="font-mono text-[#292524] font-bold text-[11px] ml-1 bg-[#FAF8F5] px-1.5 py-0.2 rounded border border-[#D1C7BA]">${Number(n.published_count || 0).toLocaleString()}</span>
           </button>
         `).join('');
       }
@@ -4123,31 +4123,31 @@
       container.innerHTML = monthly.map(m => {
         const successRate = m.success_rate || 0;
         return `
-          <div onclick="drillDownByMonth('${m.month_key}')" class="p-3.5 rounded-lg border border-[#E8DCD1] bg-[#FAF8F5]/80 hover:bg-white hover:border-[#C86237]/60 hover:shadow-2xs transition cursor-pointer group space-y-2">
+          <div onclick="drillDownByMonth('${m.month_key}')" class="p-3 rounded-lg border border-[#D1C7BA] bg-white hover:border-[#C86237] shadow-[0_2px_8px_rgba(28,25,23,0.06),0_1px_3px_rgba(28,25,23,0.05)] hover:shadow-[0_6px_16px_rgba(200,98,55,0.12)] hover:-translate-y-0.5 transition-all cursor-pointer group space-y-2">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-[#1C1917] group-hover:text-[#C86237] transition flex items-center gap-1.5">
+              <span class="text-xs font-extrabold text-[#1C1917] group-hover:text-[#C86237] transition flex items-center gap-1.5">
                 <span>🗓️</span> ${escapeHtml(m.month_label || m.month_key)}
               </span>
-              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${successRate >= 90 ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'} font-mono">
+              <span class="text-[10px] font-black px-2 py-0.5 rounded ${successRate >= 90 ? 'bg-emerald-50 text-emerald-900 border border-emerald-300' : 'bg-amber-50 text-amber-900 border border-amber-300'} font-mono shadow-2xs">
                 ${successRate}% Success
               </span>
             </div>
-            <div class="grid grid-cols-4 gap-2 pt-2 border-t border-[#F2ECE4] text-center text-xs">
+            <div class="grid grid-cols-4 gap-2 pt-2 border-t border-[#D1C7BA] text-center text-xs">
               <div>
-                <div class="text-[10px] text-[#78716C] font-semibold uppercase tracking-wider text-[9px]">Total</div>
-                <div class="font-bold font-mono text-[#1C1917]">${Number(m.total || 0).toLocaleString()}</div>
+                <div class="text-[9px] text-[#44403C] font-extrabold uppercase tracking-wider">Total</div>
+                <div class="font-black font-mono text-[#1C1917]">${Number(m.total || 0).toLocaleString()}</div>
               </div>
               <div>
-                <div class="text-[10px] text-emerald-700 font-semibold uppercase tracking-wider text-[9px]">Pub</div>
-                <div class="font-bold font-mono text-emerald-700">${Number(m.published || 0).toLocaleString()}</div>
+                <div class="text-[9px] text-emerald-800 font-extrabold uppercase tracking-wider">Pub</div>
+                <div class="font-black font-mono text-emerald-800">${Number(m.published || 0).toLocaleString()}</div>
               </div>
               <div>
-                <div class="text-[10px] text-rose-700 font-semibold uppercase tracking-wider text-[9px]">Fail</div>
-                <div class="font-bold font-mono text-rose-700">${Number(m.failed || 0).toLocaleString()}</div>
+                <div class="text-[9px] text-rose-800 font-extrabold uppercase tracking-wider">Fail</div>
+                <div class="font-black font-mono text-rose-800">${Number(m.failed || 0).toLocaleString()}</div>
               </div>
               <div>
-                <div class="text-[10px] text-amber-700 font-semibold uppercase tracking-wider text-[9px]">Queue</div>
-                <div class="font-bold font-mono text-amber-700">${Number(m.ready || 0).toLocaleString()}</div>
+                <div class="text-[9px] text-amber-800 font-extrabold uppercase tracking-wider">Queue</div>
+                <div class="font-black font-mono text-amber-800">${Number(m.ready || 0).toLocaleString()}</div>
               </div>
             </div>
           </div>
@@ -4203,36 +4203,36 @@
                   <div class="flex items-center gap-2.5">
                     <span class="text-base shrink-0">${n.avatar_icon || '📁'}</span>
                     <div class="truncate">
-                      <div class="font-bold text-[#1C1917] text-xs font-sans truncate">${escapeHtml(n.niche_name)}</div>
-                      <div class="text-[10px] text-[#78716C] font-mono truncate">${escapeHtml(n.niche_id)}</div>
+                      <div class="font-extrabold text-[#1C1917] text-xs font-sans truncate">${escapeHtml(n.niche_name)}</div>
+                      <div class="text-[10px] text-[#44403C] font-mono font-medium truncate">${escapeHtml(n.niche_id)}</div>
                     </div>
                   </div>
                 </td>
                 <td class="py-3 px-3.5 text-center">
-                  <span class="font-bold font-mono text-[#1C1917]">${n.accounts_count}</span>
-                  <span class="text-[10px] text-[#78716C] ml-1">pages</span>
+                  <span class="font-black font-mono text-[#1C1917]">${n.accounts_count}</span>
+                  <span class="text-[10px] text-[#44403C] font-medium ml-1">pages</span>
                 </td>
                 <td class="py-3 px-3.5 text-center">
-                  <span class="font-bold font-mono text-emerald-800">${Number(n.published_count).toLocaleString()}</span>
-                  <span class="text-[10px] text-[#78716C] font-mono">/ ${Number(n.total_broadcasts).toLocaleString()}</span>
+                  <span class="font-black font-mono text-emerald-900">${Number(n.published_count).toLocaleString()}</span>
+                  <span class="text-[10px] text-[#44403C] font-mono font-medium">/ ${Number(n.total_broadcasts).toLocaleString()}</span>
                 </td>
                 <td class="py-3 px-3.5 text-center">
-                  <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold ${n.success_rate >= 90 ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'} font-mono">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-black ${n.success_rate >= 90 ? 'bg-emerald-50 text-emerald-900 border border-emerald-300' : 'bg-amber-50 text-amber-900 border border-amber-300'} font-mono shadow-2xs">
                     ${n.success_rate}%
                   </span>
                 </td>
                 <td class="py-3 px-3.5">
                   <div class="w-full max-w-[130px]">
-                    <div class="flex justify-between text-[10px] font-bold text-[#1C1917] mb-0.5 font-mono">
+                    <div class="flex justify-between text-[10px] font-extrabold text-[#1C1917] mb-0.5 font-mono">
                       <span>${pct}%</span>
                     </div>
-                    <div class="w-full bg-[#FAF3EC] border border-[#E8DCD1] h-1.5 rounded-full overflow-hidden">
+                    <div class="w-full bg-[#FAF3EC] border border-[#D1C7BA] h-1.5 rounded-full overflow-hidden">
                       <div class="h-full rounded-full" style="width: ${Math.min(100, pct)}%; background-color: ${color};"></div>
                     </div>
                   </div>
                 </td>
                 <td class="py-3 px-3.5 text-right">
-                  <button onclick="drillDownNicheMonth('${n.niche_id}', '${stateData.month_key}')" class="px-2.5 py-1 bg-white hover:bg-[#C86237] hover:text-white text-[#C86237] hover:border-[#C86237] border border-[#E8DCD1] rounded-md text-[11px] font-bold transition shadow-2xs cursor-pointer">
+                  <button onclick="drillDownNicheMonth('${n.niche_id}', '${stateData.month_key}')" class="px-2.5 py-1 bg-white hover:bg-[#C86237] hover:text-white text-[#C86237] hover:border-[#C86237] border border-[#D1C7BA] rounded-md text-[11px] font-extrabold transition shadow-2xs cursor-pointer">
                     Filter
                   </button>
                 </td>
@@ -4613,12 +4613,12 @@
           const status = item.status || 'PENDING';
           let statusBadge = '';
           if (status === 'PUBLISHED') {
-            statusBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">✓ Published</span>`;
+            statusBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-extrabold bg-emerald-50 text-emerald-900 border border-emerald-300 shadow-2xs">✓ Published</span>`;
           } else if (status === 'FAILED') {
             const errTooltip = escapeHtml(item.error_message || 'Broadcast failed');
-            statusBadge = `<span title="${errTooltip}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-800 border border-rose-200 cursor-help">✕ Failed</span>`;
+            statusBadge = `<span title="${errTooltip}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-extrabold bg-rose-50 text-rose-900 border border-rose-300 shadow-2xs cursor-help">✕ Failed</span>`;
           } else {
-            statusBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">⏳ Ready</span>`;
+            statusBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-extrabold bg-amber-50 text-amber-900 border border-amber-300 shadow-2xs">⏳ Ready</span>`;
           }
 
           const videoUrl = item.rendered_video_path || item.source_url || '';
@@ -4627,40 +4627,40 @@
 
           return `
             <tr class="hover:bg-[#FAF8F5] transition text-xs">
-              <td class="p-3 text-center font-mono text-[11px] text-[#78716C]">#${item.id}</td>
+              <td class="p-3 text-center font-mono text-[11px] text-[#292524] font-bold">#${item.id}</td>
               <td class="p-3">
                 <div class="flex items-center gap-2.5">
-                  <div class="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0 shadow-2xs" style="background-color: ${item.account_brand_color || '#C86237'}">
+                  <div class="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-black text-white shrink-0 shadow-2xs" style="background-color: ${item.account_brand_color || '#C86237'}">
                     ${escapeHtml(item.account_avatar_initials || 'OC')}
                   </div>
                   <div class="truncate">
-                    <div class="font-bold text-[#1C1917] truncate font-sans">${escapeHtml(item.account_display_name || item.account_id)}</div>
-                    <div class="text-[10px] text-[#78716C] font-mono">${escapeHtml(item.account_handle || ('@' + item.account_id))}</div>
+                    <div class="font-extrabold text-[#1C1917] truncate font-sans">${escapeHtml(item.account_display_name || item.account_id)}</div>
+                    <div class="text-[10px] text-[#44403C] font-mono font-medium">${escapeHtml(item.account_handle || ('@' + item.account_id))}</div>
                   </div>
                 </div>
               </td>
               <td class="p-3 max-w-xs">
-                <div class="font-bold text-[#1C1917] truncate font-sans text-xs">"${escapeHtml(item.hook_text || item.original_title || 'Autonomous Reel')}"</div>
-                <div class="text-[10px] text-[#78716C] font-mono mt-0.5">Reel: ${escapeHtml(item.reel_id || 'N/A')}</div>
+                <div class="font-extrabold text-[#1C1917] truncate font-sans text-xs">"${escapeHtml(item.hook_text || item.original_title || 'Autonomous Reel')}"</div>
+                <div class="text-[10px] text-[#44403C] font-mono font-medium mt-0.5">Reel: ${escapeHtml(item.reel_id || 'N/A')}</div>
               </td>
               <td class="p-3">
-                <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded bg-[#FAF3EC] text-[#C86237] border border-[#E8DCD1]">
+                <span class="inline-block text-[10px] font-extrabold px-2 py-0.5 rounded bg-[#FAF3EC] text-[#9E441B] border border-[#E0D3C4] shadow-2xs">
                   ${escapeHtml(item.account_niche || 'General')}
                 </span>
               </td>
               <td class="p-3 text-center">${statusBadge}</td>
-              <td class="p-3 text-center text-[11px] text-[#78716C] whitespace-nowrap font-mono">
+              <td class="p-3 text-center text-[11px] text-[#292524] whitespace-nowrap font-mono font-semibold">
                 ${escapeHtml(item.published_at || item.created_at || 'Recent')}
               </td>
               <td class="p-3 text-right whitespace-nowrap">
                 <div class="flex items-center justify-end gap-1.5">
                   ${hasVideo ? `
-                    <button onclick="openVideoModal('${videoUrl}')" class="px-2.5 py-1 text-[11px] font-bold text-[#C86237] bg-[#FAF3EC] hover:bg-[#C86237] hover:text-white border border-[#E8DCD1] rounded-md transition flex items-center gap-1 shadow-2xs cursor-pointer">
+                    <button onclick="openVideoModal('${videoUrl}')" class="px-2.5 py-1 text-[11px] font-extrabold text-[#C86237] bg-[#FAF3EC] hover:bg-[#C86237] hover:text-white border border-[#D1C7BA] rounded-md transition flex items-center gap-1 shadow-2xs cursor-pointer">
                       <span>▶</span> Play
                     </button>
                   ` : ''}
                   ${postUrl ? `
-                    <a href="${postUrl}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 text-[11px] font-bold text-[#1C1917] bg-white hover:bg-[#FAF8F5] border border-[#E8DCD1] rounded-md transition flex items-center gap-1 shadow-2xs">
+                    <a href="${postUrl}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 text-[11px] font-extrabold text-[#1C1917] bg-white hover:bg-[#FAF8F5] border border-[#D1C7BA] rounded-md transition flex items-center gap-1 shadow-2xs">
                       <span>↗</span> Post
                     </a>
                   ` : ''}
@@ -4696,7 +4696,7 @@
 
       // Prev button
       btns.push(`
-        <button onclick="loadAnalyticsHistory(${page - 1})" ${page <= 1 ? 'disabled class="px-2 py-1 text-xs border border-[#E8DCD1] rounded text-[#A8A29E] bg-[#FAF8F5] cursor-not-allowed"' : 'class="px-2 py-1 text-xs border border-[#E8DCD1] rounded text-[#1C1917] bg-white hover:bg-[#FAF8F5]"'}>
+        <button onclick="loadAnalyticsHistory(${page - 1})" ${page <= 1 ? 'disabled class="px-2 py-1 text-xs border border-[#D1C7BA] rounded text-[#A8A29E] bg-[#FAF8F5] cursor-not-allowed shadow-2xs"' : 'class="px-2 py-1 text-xs border border-[#D1C7BA] rounded text-[#1C1917] bg-white hover:bg-[#FAF8F5] font-extrabold shadow-2xs cursor-pointer"'}>
           &larr; Prev
         </button>
       `);
@@ -4711,15 +4711,15 @@
 
       for (let p = startP; p <= endP; p++) {
         if (p === page) {
-          btns.push(`<span class="px-2.5 py-1 text-xs font-bold rounded bg-[#C86237] text-white shadow-2xs">${p}</span>`);
+          btns.push(`<span class="px-2.5 py-1 text-xs font-black rounded bg-[#C86237] text-white shadow-2xs">${p}</span>`);
         } else {
-          btns.push(`<button onclick="loadAnalyticsHistory(${p})" class="px-2.5 py-1 text-xs font-semibold rounded border border-[#E8DCD1] bg-white text-[#1C1917] hover:bg-[#FAF8F5]">${p}</button>`);
+          btns.push(`<button onclick="loadAnalyticsHistory(${p})" class="px-2.5 py-1 text-xs font-extrabold rounded border border-[#D1C7BA] bg-white text-[#1C1917] hover:bg-[#FAF8F5] shadow-2xs cursor-pointer">${p}</button>`);
         }
       }
 
       // Next button
       btns.push(`
-        <button onclick="loadAnalyticsHistory(${page + 1})" ${page >= totalPages ? 'disabled class="px-2 py-1 text-xs border border-[#E8DCD1] rounded text-[#A8A29E] bg-[#FAF8F5] cursor-not-allowed"' : 'class="px-2 py-1 text-xs border border-[#E8DCD1] rounded text-[#1C1917] bg-white hover:bg-[#FAF8F5]"'}>
+        <button onclick="loadAnalyticsHistory(${page + 1})" ${page >= totalPages ? 'disabled class="px-2 py-1 text-xs border border-[#D1C7BA] rounded text-[#A8A29E] bg-[#FAF8F5] cursor-not-allowed shadow-2xs"' : 'class="px-2 py-1 text-xs border border-[#D1C7BA] rounded text-[#1C1917] bg-white hover:bg-[#FAF8F5] font-extrabold shadow-2xs cursor-pointer"'}>
           Next &rarr;
         </button>
       `);
