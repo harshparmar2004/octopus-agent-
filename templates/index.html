@@ -301,101 +301,53 @@
       <!-- ==================== TAB 1: OVERVIEW ==================== -->
       <section id="view_overview" class="space-y-5">
 
-        <!-- Operational Status & Quick Actions Bar -->
-        <div class="cloud-card rounded-lg px-4 py-3 border border-[#E6E0D6] bg-white flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-2xs">
-          <div class="flex flex-wrap items-center gap-3 text-xs">
-            <!-- Engine Daemon Status -->
-            <div class="flex items-center gap-2 px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold">
-              <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span>Engine Daemon: <strong class="font-bold">Active &amp; Polling</strong></span>
-            </div>
-            <!-- Telegram Bot Status -->
-            <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#FAF8F5] border border-[#E8DCD1] text-[#57534E]">
-              <span class="text-blue-500">✈️</span>
-              <span>Telegram: <strong class="text-[#1C1917] font-semibold">@OctopusAgentBot</strong></span>
-            </div>
-            <!-- Meta Graph API Status -->
-            <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#FAF8F5] border border-[#E8DCD1] text-[#57534E]">
-              <span class="text-[#C86237]">⚡</span>
-              <span>Publishing: <strong class="text-[#1C1917] font-semibold">Direct Meta Graph API</strong></span>
-            </div>
-          </div>
-
-          <div class="flex items-center gap-2">
-            <button onclick="triggerDaemonCycle()" class="px-3 py-1.5 bg-[#FAF8F5] hover:bg-[#F3EDE4] border border-[#E8DCD1] text-[#1C1917] font-bold text-xs rounded-md shadow-2xs transition flex items-center gap-1.5">
-              <span>⚡</span>
-              <span>Run Scrape Check</span>
-            </button>
-            <button onclick="loadDashboard()" class="px-3 py-1.5 bg-white hover:bg-[#FAF8F5] border border-[#E8DCD1] text-[#78716C] hover:text-[#1C1917] font-semibold text-xs rounded-md transition flex items-center gap-1">
-              <span>🔄</span>
-              <span>Sync</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- 4 High-Clarity KPI Metric Cards with 1-Click Navigation -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <!-- Refined Executive KPI Metric Tiles (Compact, Focused & Non-Redundant) -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <!-- Card 1: Connected Pages -->
-          <div onclick="switchTab('accounts')" class="cloud-card rounded-lg p-4 space-y-2.5 border border-[#E6E0D6] hover:border-[#C86237]/60 hover:shadow-sm transition cursor-pointer group bg-white">
+          <div onclick="switchTab('accounts')" class="cloud-card rounded-lg px-4 py-3 border border-[#E6E0D6] hover:border-[#C86237]/60 hover:shadow-2xs transition cursor-pointer group bg-white">
             <div class="flex items-center justify-between">
               <span class="text-[10px] font-bold text-[#78716C] uppercase tracking-wider group-hover:text-[#C86237] transition">Connected Pages</span>
-              <span class="w-7 h-7 rounded-md flex items-center justify-center bg-[#F7EFE9] text-[#C86237] text-xs shadow-2xs group-hover:scale-105 transition">👥</span>
+              <span class="w-6 h-6 rounded-md flex items-center justify-center bg-[#F7EFE9] text-[#C86237] text-xs group-hover:scale-105 transition">👥</span>
             </div>
-            <div class="flex items-baseline justify-between">
-              <div id="stat_accounts" class="text-2xl font-black text-[#1C1917] tracking-tight">1</div>
-              <span class="inline-flex items-center gap-1 text-[10px] text-emerald-700 font-bold bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">● Online</span>
-            </div>
-            <div class="flex items-center justify-between text-[11px] pt-0.5 border-t border-[#F2ECE4]">
-              <span class="text-[#78716C]">Instagram network matrix</span>
-              <span class="text-[#C86237] font-semibold text-[10px] group-hover:translate-x-0.5 transition">Manage &rarr;</span>
+            <div class="flex items-baseline justify-between mt-1.5">
+              <div id="stat_accounts" class="text-xl sm:text-2xl font-black text-[#1C1917] tracking-tight">1</div>
+              <span class="inline-flex items-center gap-1 text-[10px] text-emerald-700 font-bold bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded">● Online</span>
             </div>
           </div>
 
           <!-- Card 2: Monitored Sources -->
-          <div onclick="switchTab('sources')" class="cloud-card rounded-lg p-4 space-y-2.5 border border-[#E6E0D6] hover:border-[#C86237]/60 hover:shadow-sm transition cursor-pointer group bg-white">
+          <div onclick="switchTab('sources')" class="cloud-card rounded-lg px-4 py-3 border border-[#E6E0D6] hover:border-[#C86237]/60 hover:shadow-2xs transition cursor-pointer group bg-white">
             <div class="flex items-center justify-between">
               <span class="text-[10px] font-bold text-[#78716C] uppercase tracking-wider group-hover:text-[#C86237] transition">Monitored Sources</span>
-              <span class="w-7 h-7 rounded-md flex items-center justify-center bg-[#F7EFE9] text-[#C86237] text-xs shadow-2xs group-hover:scale-105 transition">📸</span>
+              <span class="w-6 h-6 rounded-md flex items-center justify-center bg-[#F7EFE9] text-[#C86237] text-xs group-hover:scale-105 transition">📸</span>
             </div>
-            <div class="flex items-baseline justify-between">
-              <div id="stat_sources" class="text-2xl font-black text-[#1C1917] tracking-tight">3,201</div>
-              <span class="text-[10px] text-[#C86237] font-bold bg-[#F7EFE9] border border-[#E8DCD1] px-2 py-0.5 rounded">Auto-Scrape</span>
-            </div>
-            <div class="flex items-center justify-between text-[11px] pt-0.5 border-t border-[#F2ECE4]">
-              <span class="text-[#78716C]">Competitor &amp; viral feeds</span>
-              <span class="text-[#C86237] font-semibold text-[10px] group-hover:translate-x-0.5 transition">Sources &rarr;</span>
+            <div class="flex items-baseline justify-between mt-1.5">
+              <div id="stat_sources" class="text-xl sm:text-2xl font-black text-[#1C1917] tracking-tight">3,201</div>
+              <span class="text-[10px] text-[#C86237] font-bold bg-[#F7EFE9] border border-[#E8DCD1] px-1.5 py-0.2 rounded">Auto-Scrape</span>
             </div>
           </div>
 
           <!-- Card 3: Processed Reels -->
-          <div onclick="switchTab('reels')" class="cloud-card rounded-lg p-4 space-y-2.5 border border-[#E6E0D6] hover:border-[#C86237]/60 hover:shadow-sm transition cursor-pointer group bg-white">
+          <div onclick="switchTab('reels')" class="cloud-card rounded-lg px-4 py-3 border border-[#E6E0D6] hover:border-[#C86237]/60 hover:shadow-2xs transition cursor-pointer group bg-white">
             <div class="flex items-center justify-between">
               <span class="text-[10px] font-bold text-[#78716C] uppercase tracking-wider group-hover:text-[#C86237] transition">Processed Reels</span>
-              <span class="w-7 h-7 rounded-md flex items-center justify-center bg-[#F7EFE9] text-[#C86237] text-xs shadow-2xs group-hover:scale-105 transition">🎬</span>
+              <span class="w-6 h-6 rounded-md flex items-center justify-center bg-[#F7EFE9] text-[#C86237] text-xs group-hover:scale-105 transition">🎬</span>
             </div>
-            <div class="flex items-baseline justify-between">
-              <div id="stat_reels" class="text-2xl font-black text-[#1C1917] tracking-tight">1,070</div>
-              <span class="text-[10px] text-[#57534E] font-semibold bg-[#FAF8F5] border border-[#E8DCD1] px-2 py-0.5 rounded">9:16 Cult Canvas</span>
-            </div>
-            <div class="flex items-center justify-between text-[11px] pt-0.5 border-t border-[#F2ECE4]">
-              <span class="text-[#78716C]">Composited &amp; watermarked</span>
-              <span class="text-[#C86237] font-semibold text-[10px] group-hover:translate-x-0.5 transition">Vault &rarr;</span>
+            <div class="flex items-baseline justify-between mt-1.5">
+              <div id="stat_reels" class="text-xl sm:text-2xl font-black text-[#1C1917] tracking-tight">1,070</div>
+              <span class="text-[10px] text-[#57534E] font-medium bg-[#FAF8F5] border border-[#E8DCD1] px-1.5 py-0.2 rounded">9:16 Canvas</span>
             </div>
           </div>
 
-          <!-- Card 4: Broadcast Delivery -->
-          <div onclick="switchTab('broadcasts')" class="cloud-card rounded-lg p-4 space-y-2.5 border border-[#E6E0D6] hover:border-[#C86237]/60 hover:shadow-sm transition cursor-pointer group bg-white">
+          <!-- Card 4: Publishing Success -->
+          <div onclick="switchTab('broadcasts')" class="cloud-card rounded-lg px-4 py-3 border border-[#E6E0D6] hover:border-[#C86237]/60 hover:shadow-2xs transition cursor-pointer group bg-white">
             <div class="flex items-center justify-between">
               <span class="text-[10px] font-bold text-[#78716C] uppercase tracking-wider group-hover:text-[#C86237] transition">Publishing Success</span>
-              <span class="w-7 h-7 rounded-md flex items-center justify-center bg-[#F7EFE9] text-[#C86237] text-xs shadow-2xs group-hover:scale-105 transition">📡</span>
+              <span class="w-6 h-6 rounded-md flex items-center justify-center bg-[#F7EFE9] text-[#C86237] text-xs group-hover:scale-105 transition">📡</span>
             </div>
-            <div class="flex items-baseline justify-between">
-              <div id="stat_rate" class="text-2xl font-black text-[#C86237] tracking-tight">90.9%</div>
-              <span class="inline-flex items-center gap-1 text-[10px] text-emerald-700 font-bold bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">● Meta Verified</span>
-            </div>
-            <div class="flex items-center justify-between text-[11px] pt-0.5 border-t border-[#F2ECE4]">
-              <span class="text-emerald-700 font-medium">Verified Graph API posts</span>
-              <span class="text-[#C86237] font-semibold text-[10px] group-hover:translate-x-0.5 transition">Audits &rarr;</span>
+            <div class="flex items-baseline justify-between mt-1.5">
+              <div id="stat_rate" class="text-xl sm:text-2xl font-black text-[#C86237] tracking-tight">90.9%</div>
+              <span class="inline-flex items-center gap-1 text-[10px] text-emerald-700 font-bold bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded">● Verified</span>
             </div>
           </div>
         </div>
@@ -417,8 +369,8 @@
           <!-- Sleek Connected Steps -->
           <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
             <!-- Stage 1 -->
-            <div class="flex items-center gap-2.5 p-2 rounded-md bg-[#FAF8F5] border border-[#EAE3D9] hover:border-[#C86237]/40 transition">
-              <span class="w-7 h-7 rounded-md bg-white border border-[#E8DCD1] flex items-center justify-center text-xs shrink-0 shadow-2xs">📥</span>
+            <div onclick="switchTab('pipeline')" class="flex items-center gap-2.5 p-2 rounded-md bg-[#FAF8F5] border border-[#EAE3D9] hover:border-[#C86237]/50 hover:bg-white transition cursor-pointer group">
+              <span class="w-7 h-7 rounded-md bg-white border border-[#E8DCD1] flex items-center justify-center text-xs shrink-0 shadow-2xs group-hover:scale-105 transition">📥</span>
               <div class="min-w-0 flex-1">
                 <div class="flex items-center justify-between gap-1">
                   <span class="text-[10px] font-mono font-bold text-[#C86237]">01 INGEST</span>
@@ -429,8 +381,8 @@
             </div>
 
             <!-- Stage 2 -->
-            <div class="flex items-center gap-2.5 p-2 rounded-md bg-[#FAF8F5] border border-[#EAE3D9] hover:border-[#C86237]/40 transition">
-              <span class="w-7 h-7 rounded-md bg-white border border-[#E8DCD1] flex items-center justify-center text-xs shrink-0 shadow-2xs">👁️</span>
+            <div onclick="switchTab('pipeline')" class="flex items-center gap-2.5 p-2 rounded-md bg-[#FAF8F5] border border-[#EAE3D9] hover:border-[#C86237]/50 hover:bg-white transition cursor-pointer group">
+              <span class="w-7 h-7 rounded-md bg-white border border-[#E8DCD1] flex items-center justify-center text-xs shrink-0 shadow-2xs group-hover:scale-105 transition">👁️</span>
               <div class="min-w-0 flex-1">
                 <div class="flex items-center justify-between gap-1">
                   <span class="text-[10px] font-mono font-bold text-[#C86237]">02 VISION</span>
@@ -441,8 +393,8 @@
             </div>
 
             <!-- Stage 3 -->
-            <div class="flex items-center gap-2.5 p-2 rounded-md bg-[#FAF8F5] border border-[#EAE3D9] hover:border-[#C86237]/40 transition">
-              <span class="w-7 h-7 rounded-md bg-white border border-[#E8DCD1] flex items-center justify-center text-xs shrink-0 shadow-2xs">🎨</span>
+            <div onclick="switchTab('pipeline')" class="flex items-center gap-2.5 p-2 rounded-md bg-[#FAF8F5] border border-[#EAE3D9] hover:border-[#C86237]/50 hover:bg-white transition cursor-pointer group">
+              <span class="w-7 h-7 rounded-md bg-white border border-[#E8DCD1] flex items-center justify-center text-xs shrink-0 shadow-2xs group-hover:scale-105 transition">🎨</span>
               <div class="min-w-0 flex-1">
                 <div class="flex items-center justify-between gap-1">
                   <span class="text-[10px] font-mono font-bold text-[#C86237]">03 BRANDING</span>
@@ -453,8 +405,8 @@
             </div>
 
             <!-- Stage 4 -->
-            <div class="flex items-center gap-2.5 p-2 rounded-md bg-[#FAF8F5] border border-[#EAE3D9] hover:border-[#C86237]/40 transition">
-              <span class="w-7 h-7 rounded-md bg-white border border-[#E8DCD1] flex items-center justify-center text-xs shrink-0 shadow-2xs">🚀</span>
+            <div onclick="switchTab('pipeline')" class="flex items-center gap-2.5 p-2 rounded-md bg-[#FAF8F5] border border-[#EAE3D9] hover:border-[#C86237]/50 hover:bg-white transition cursor-pointer group">
+              <span class="w-7 h-7 rounded-md bg-white border border-[#E8DCD1] flex items-center justify-center text-xs shrink-0 shadow-2xs group-hover:scale-105 transition">🚀</span>
               <div class="min-w-0 flex-1">
                 <div class="flex items-center justify-between gap-1">
                   <span class="text-[10px] font-mono font-bold text-[#C86237]">04 FANOUT</span>
@@ -511,6 +463,49 @@
                 </tbody>
               </table>
             </div>
+          </div>
+        </div>
+
+        <!-- System Engine & Infrastructure Telemetry Dock (Cleanly executed at the bottom) -->
+        <div class="cloud-card rounded-lg px-4 py-2.5 border border-[#E6E0D6] bg-white flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-2xs text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-[10px] font-bold text-[#78716C] uppercase tracking-wider mr-1">System Telemetry</span>
+            <span class="text-[#D6CEC3] mr-1 hidden sm:inline">|</span>
+            
+            <!-- Engine Daemon Status -->
+            <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              <span>Daemon: Active</span>
+            </div>
+
+            <!-- Telegram Bot Status -->
+            <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#FAF8F5] border border-[#E8DCD1] text-[#57534E] text-[11px]">
+              <span class="text-blue-500 text-[10px]">✈️</span>
+              <span>Telegram: <strong class="text-[#1C1917] font-semibold">@OctopusAgentBot</strong></span>
+            </div>
+
+            <!-- Meta Graph API Status -->
+            <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#FAF8F5] border border-[#E8DCD1] text-[#57534E] text-[11px]">
+              <span class="text-[#C86237] text-[10px]">⚡</span>
+              <span>Publishing: <strong class="text-[#1C1917] font-semibold">Direct Meta Graph API</strong></span>
+            </div>
+
+            <!-- SQLite WAL Telemetry -->
+            <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FAF8F5] border border-[#E8DCD1] text-[#78716C] font-mono text-[10px]">
+              <span>💾</span>
+              <span>WAL Mode</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <button onclick="triggerDaemonCycle()" class="px-3 py-1 bg-[#FAF8F5] hover:bg-[#F3EDE4] border border-[#E8DCD1] text-[#1C1917] hover:text-[#C86237] font-bold text-[11px] rounded-md shadow-2xs transition flex items-center gap-1.5">
+              <span>⚡</span>
+              <span>Run Scrape Check</span>
+            </button>
+            <button onclick="loadDashboard()" class="px-2.5 py-1 bg-white hover:bg-[#FAF8F5] border border-[#E8DCD1] text-[#78716C] hover:text-[#1C1917] font-semibold text-[11px] rounded-md transition flex items-center gap-1">
+              <span>↻</span>
+              <span>Sync</span>
+            </button>
           </div>
         </div>
       </section>
