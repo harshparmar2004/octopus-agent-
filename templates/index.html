@@ -1156,113 +1156,62 @@
       </section>
 
       <!-- ==================== TAB: NICHE AUTOMATION PODS ==================== -->
-      <section id="view_niche_pods" class="space-y-5 hidden max-w-[1380px] w-full mx-auto">
-        <!-- 1. Niche Automation Pods Hub & Divided Niche Cards Grid -->
-        <div class="cloud-card rounded-xl p-5 space-y-4 border border-[#D1C7BA] bg-white shadow-[0_3px_12px_rgba(28,25,23,0.07),0_1px_3px_rgba(28,25,23,0.05)]">
-          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-[#D1C7BA] pb-3.5">
+      <section id="view_niche_pods" class="space-y-4 hidden max-w-[1380px] w-full mx-auto">
+        <!-- 1. Slim Niche Automation Pods Hub -->
+        <div class="cloud-card rounded-xl px-4 py-3.5 space-y-3 border border-[#D1C7BA] bg-white shadow-[0_2px_10px_rgba(28,25,23,0.06)]">
+          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2.5">
             <div>
-              <h3 class="text-sm sm:text-base font-extrabold text-[#1C1917] flex items-center gap-2.5">
+              <h3 class="text-sm font-extrabold text-[#1C1917] flex items-center gap-2">
                 <span>🐙 Niche Automation Pods Hub</span>
-                <span class="text-[10px] px-2.5 py-0.5 rounded-md bg-[#FAF3EC] text-[#9E441B] font-extrabold border border-[#E0D3C4] shadow-2xs">1-Source ➔ All-Pages</span>
+                <span class="text-[10px] px-2 py-0.5 rounded bg-[#FAF3EC] text-[#9E441B] font-bold border border-[#E5DACD]">1-Source ➔ All-Pages</span>
               </h3>
-              <p class="text-xs text-[#44403C] font-medium mt-0.5">Select any niche pod below to inspect its connected destination pages, monitored competitor sources, and execute multi-page fanout.</p>
+              <p class="text-[11px] text-[#78716C] mt-0.5">Select a niche below to manage its connected pages and monitored sources.</p>
             </div>
-            <div class="flex items-center gap-2.5 flex-wrap sm:flex-nowrap shrink-0">
+            <div class="flex items-center gap-2 shrink-0">
               <button onclick="openAllNichesModal()" 
-                class="bg-[#FAF8F5] hover:bg-[#F3EDE4] text-[#1C1917] border border-[#D1C7BA] hover:border-[#C86237] px-3.5 py-2 font-extrabold text-xs rounded-lg shadow-2xs flex items-center gap-2 transition cursor-pointer whitespace-nowrap">
+                class="bg-[#FAF8F5] hover:bg-[#F3EDE4] text-[#1C1917] border border-[#D1C7BA] hover:border-[#C86237] px-3 py-1.5 font-bold text-xs rounded-lg shadow-2xs flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap">
                 <span>🏛️</span>
-                <span>Browse All Niches</span>
-                <span id="nicheTotalBadgeCount" class="text-[10px] px-2 py-0.5 rounded-full bg-white text-[#C86237] font-black border border-[#D1C7BA]">9</span>
+                <span>Browse All</span>
+                <span id="nicheTotalBadgeCount" class="text-[10px] px-1.5 py-0.2 rounded-full bg-white text-[#C86237] font-extrabold border border-[#D1C7BA]">9</span>
               </button>
-              <button onclick="openCreateNicheModal()" class="orange-gradient-btn px-4 py-2 text-white font-extrabold text-xs rounded-lg shadow-xs whitespace-nowrap cursor-pointer">
-                + Create Custom Niche
+              <button onclick="openCreateNicheModal()" class="orange-gradient-btn px-3.5 py-1.5 text-white font-bold text-xs rounded-lg shadow-2xs whitespace-nowrap cursor-pointer">
+                + New Niche
               </button>
             </div>
           </div>
 
-          <!-- Organized Multi-Card Grid of Niche Pods (Shows both Pages & Sources clearly on every card) -->
-          <div id="nichePillsContainer" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 pt-0.5">
-            <!-- Dynamically populated divided niche cards -->
+          <!-- Slim, Clean Niche Name Pills -->
+          <div id="nichePillsContainer" class="flex flex-wrap items-center gap-2 border-t border-[#E6E0D6] pt-3">
+            <!-- Dynamically populated slim niche pills -->
           </div>
         </div>
 
-        <!-- 2. Selected Niche Pod Hero Banner — Properly Divided into Identity + Dedicated Pages & Sources Boxes -->
-        <div class="cloud-card rounded-xl p-5 border-2 border-[#C86237] bg-white shadow-[0_4px_16px_rgba(200,98,55,0.10),0_1px_3px_rgba(28,25,23,0.06)]" id="podBanner">
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
-            
-            <!-- Left (5 Cols): Selected Niche Identity & Description -->
-            <div class="lg:col-span-5 flex items-start sm:items-center gap-4 pr-2">
-              <div id="podIcon" class="w-14 h-14 rounded-xl bg-[#FAF3EC] border-2 border-[#E0D3C4] flex items-center justify-center text-2xl shadow-xs shrink-0">
-                💡
-              </div>
-              <div class="space-y-1 min-w-0">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <h2 id="podTitle" class="text-lg font-black text-[#1C1917] tracking-tight">Information &amp; Infotainment</h2>
-                  <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-900 border border-emerald-300 shadow-2xs">● Active Pod</span>
-                </div>
-                <div class="flex items-center gap-2">
-                  <span id="podIdBadge" class="text-[11px] font-mono font-bold px-2 py-0.5 bg-[#FAF8F5] border border-[#D1C7BA] text-[#292524] rounded-md">ID: information</span>
-                  <span class="text-[11px] text-[#C86237] font-extrabold">1-to-All Automated Cluster</span>
-                </div>
-                <p id="podDesc" class="text-xs text-[#44403C] font-medium pt-0.5 leading-relaxed">Viral educational facts, curious knowledge &amp; deep phenomena</p>
-              </div>
+        <!-- 2. Slim & Aesthetic Selected Niche Summary Bar (Name + Connected Pages + Sources only) -->
+        <div class="cloud-card rounded-xl px-5 py-3.5 border border-[#D1C7BA] border-l-4 border-l-[#C86237] bg-white shadow-[0_2px_10px_rgba(28,25,23,0.06)] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4" id="podBanner">
+          <!-- Left: Niche Icon, Name & Short Description -->
+          <div class="flex items-center gap-3.5 min-w-0">
+            <div id="podIcon" class="w-10 h-10 rounded-lg bg-[#FAF3EC] border border-[#E5DACD] flex items-center justify-center text-lg shrink-0">
+              💡
             </div>
-
-            <!-- Right (7 Cols): 3 Clean Divided Metric & Action Boxes (Pages Connected | Competitor Sources | Quick Actions) -->
-            <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-              
-              <!-- Divided Box 1: Connected Destination Pages -->
-              <div class="p-3.5 rounded-xl bg-[#FAF8F5] border border-[#D1C7BA] hover:border-[#C86237] shadow-2xs transition flex flex-col justify-between space-y-1.5">
-                <div class="flex items-center justify-between">
-                  <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#292524]">Connected Pages</span>
-                  <span class="w-6 h-6 rounded-md bg-white border border-[#D1C7BA] flex items-center justify-center text-xs shadow-2xs">👥</span>
-                </div>
-                <div class="flex items-baseline gap-1.5 pt-0.5">
-                  <span id="podDestCount" class="text-2xl font-black text-[#1C1917] font-mono leading-none">10</span>
-                  <span class="text-xs font-extrabold text-[#44403C]">Pages Online</span>
-                </div>
-                <div class="text-[10px] text-emerald-800 font-bold pt-1 border-t border-[#E2D9CC] flex items-center justify-between">
-                  <span>Receiving accounts</span>
-                  <button onclick="openBulkAddAccountsModal()" class="text-[#C86237] hover:underline font-extrabold cursor-pointer">+ Add Pages</button>
-                </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <h2 id="podTitle" class="text-base font-extrabold text-[#1C1917] tracking-tight truncate">Information &amp; Infotainment</h2>
+                <span id="podIdBadge" class="hidden">ID: information</span>
               </div>
-
-              <!-- Divided Box 2: Monitored Competitor Sources -->
-              <div class="p-3.5 rounded-xl bg-[#FAF8F5] border border-[#D1C7BA] hover:border-[#C86237] shadow-2xs transition flex flex-col justify-between space-y-1.5">
-                <div class="flex items-center justify-between">
-                  <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#292524]">Competitor Sources</span>
-                  <span class="w-6 h-6 rounded-md bg-white border border-[#D1C7BA] flex items-center justify-center text-xs shadow-2xs">📸</span>
-                </div>
-                <div class="flex items-baseline gap-1.5 pt-0.5">
-                  <span id="podSrcCount" class="text-2xl font-black text-[#C86237] font-mono leading-none">7</span>
-                  <span class="text-xs font-extrabold text-[#44403C]">Sources Tracked</span>
-                </div>
-                <div class="text-[10px] text-[#44403C] font-bold pt-1 border-t border-[#E2D9CC] flex items-center justify-between">
-                  <span>Auto-scrape feed</span>
-                  <button onclick="openBulkAddSourcesModal()" class="text-[#C86237] hover:underline font-extrabold cursor-pointer">+ Add Sources</button>
-                </div>
-              </div>
-
-              <!-- Divided Box 3: Pod Fanout Readiness & Quick Trigger -->
-              <div class="p-3.5 rounded-xl bg-[#FAF3EC]/80 border border-[#E0D3C4] shadow-2xs flex flex-col justify-between space-y-1.5">
-                <div class="flex items-center justify-between">
-                  <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#9E441B]">Pod Fanout Mode</span>
-                  <span class="w-6 h-6 rounded-md bg-white border border-[#E0D3C4] flex items-center justify-center text-xs shadow-2xs">⚡</span>
-                </div>
-                <div class="pt-0.5">
-                  <div class="text-sm font-black text-[#1C1917] leading-tight">1-Source ➔ All Pages</div>
-                  <div class="text-[10px] text-[#9E441B] font-bold mt-0.5">Auto-rebrand &amp; distribute</div>
-                </div>
-                <div class="pt-1 border-t border-[#E5D5C5]">
-                  <button onclick="runCurrentPodPipeline()" class="w-full py-1 px-2.5 rounded-md bg-[#C86237] hover:bg-[#B2542D] text-white font-extrabold text-[11px] shadow-2xs transition flex items-center justify-center gap-1 cursor-pointer">
-                    <span>🚀</span>
-                    <span>Execute Pod Fanout</span>
-                  </button>
-                </div>
-              </div>
-
+              <p id="podDesc" class="text-xs text-[#78716C] truncate mt-0.5">Viral educational facts, curious knowledge &amp; deep phenomena</p>
             </div>
+          </div>
 
+          <!-- Right: Two Slim, Clean Metric Tiles (Connected Pages & Sources Only) -->
+          <div class="flex items-center gap-2.5 shrink-0">
+            <div class="px-4 py-2 rounded-lg bg-[#FAF8F5] border border-[#D1C7BA] flex items-center gap-2.5">
+              <span id="podDestCount" class="text-lg font-black text-[#1C1917] font-mono leading-none">10</span>
+              <span class="text-[11px] font-bold text-[#44403C] whitespace-nowrap">Connected Pages</span>
+            </div>
+            <div class="px-4 py-2 rounded-lg bg-[#FAF8F5] border border-[#D1C7BA] flex items-center gap-2.5">
+              <span id="podSrcCount" class="text-lg font-black text-[#C86237] font-mono leading-none">7</span>
+              <span class="text-[11px] font-bold text-[#44403C] whitespace-nowrap">Sources</span>
+            </div>
           </div>
         </div>
 
@@ -5274,56 +5223,17 @@
 
       container.innerHTML = globalNiches.map(n => {
         const isActive = n.id === currentNicheId;
-        const pagesCount = n.total_accounts || 0;
-        const sourcesCount = n.total_sources || 0;
-
-        const cardClass = isActive 
-          ? "border-2 border-[#C86237] bg-[#FAF3EC] shadow-[0_4px_14px_rgba(200,98,55,0.14)] ring-1 ring-[#C86237]/20" 
-          : "border border-[#D1C7BA] bg-white hover:border-[#C86237] hover:bg-[#FAF8F5] shadow-[0_2px_8px_rgba(28,25,23,0.05)]";
-
+        const pillClass = isActive 
+          ? "bg-[#C86237] text-white border-[#C86237] shadow-xs font-bold" 
+          : "bg-[#FAF8F5] text-[#1C1917] hover:bg-[#F3EDE4] border-[#D1C7BA] hover:border-[#C86237]/60 font-semibold";
         return `
-          <div onclick="selectNiche('${n.id}')" 
-            class="p-3 rounded-xl ${cardClass} cursor-pointer transition-all hover:-translate-y-0.5 flex flex-col justify-between space-y-2.5 group select-none">
-            
-            <!-- Top Row: Icon, Niche Name & Active Indicator -->
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-8 h-8 rounded-lg ${isActive ? 'bg-[#C86237] text-white' : 'bg-[#FAF8F5] border border-[#D1C7BA] text-[#1C1917]'} flex items-center justify-center text-base shrink-0 shadow-2xs transition">
-                  ${n.avatar_icon || '💡'}
-                </div>
-                <div class="min-w-0">
-                  <div class="text-xs font-extrabold text-[#1C1917] group-hover:text-[#C86237] transition truncate">${escapeHtml(n.name)}</div>
-                  <div class="text-[10px] font-mono text-[#44403C] truncate">ID: ${escapeHtml(n.id)}</div>
-                </div>
-              </div>
-              ${isActive ? `
-                <span class="px-2 py-0.5 rounded-full text-[9px] font-black bg-[#C86237] text-white shrink-0 shadow-2xs">● Active</span>
-              ` : `
-                <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#FAF8F5] text-[#44403C] border border-[#D1C7BA] shrink-0 group-hover:border-[#C86237] group-hover:text-[#C86237]">Select</span>
-              `}
-            </div>
-
-            <!-- Bottom Divided Metrics Row: Pages Count | Sources Count -->
-            <div class="grid grid-cols-2 gap-2 pt-2 border-t ${isActive ? 'border-[#E0D3C4]' : 'border-[#E6DFD5]'} text-[11px]">
-              <div class="px-2 py-1 rounded-md bg-white border border-[#D1C7BA] flex items-center justify-between shadow-2xs">
-                <span class="text-[10px] font-bold text-[#44403C] flex items-center gap-1"><span>👥</span> Pages</span>
-                <span class="font-black font-mono text-[#1C1917]">${pagesCount}</span>
-              </div>
-              <div class="px-2 py-1 rounded-md bg-white border border-[#D1C7BA] flex items-center justify-between shadow-2xs">
-                <span class="text-[10px] font-bold text-[#44403C] flex items-center gap-1"><span>📸</span> Sources</span>
-                <span class="font-black font-mono text-[#C86237]">${sourcesCount}</span>
-              </div>
-            </div>
-
-          </div>
+          <button onclick="selectNiche('${n.id}')" 
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs whitespace-nowrap transition cursor-pointer ${pillClass}">
+            <span class="text-sm leading-none">${n.avatar_icon || '💡'}</span>
+            <span>${escapeHtml(n.name)}</span>
+          </button>
         `;
-      }).join("") + `
-        <div onclick="openCreateNicheModal()" class="p-3 rounded-xl border-2 border-dashed border-[#C86237]/50 bg-[#FAF8F5]/60 hover:bg-[#FAF3EC] hover:border-[#C86237] text-[#C86237] cursor-pointer transition-all flex flex-col items-center justify-center gap-1.5 min-h-[96px] group">
-          <div class="w-8 h-8 rounded-full bg-white border border-[#E0D3C4] flex items-center justify-center text-base font-black group-hover:scale-110 transition shadow-2xs">+</div>
-          <span class="text-xs font-extrabold">Create New Niche Pod</span>
-          <span class="text-[10px] text-[#44403C] font-medium">Add custom pages &amp; sources</span>
-        </div>
-      `;
+      }).join("");
     }
 
     // ==================== ALL NICHES DIRECTORY MODAL ====================
