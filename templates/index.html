@@ -1465,9 +1465,11 @@
                   <p class="text-[10px] text-[#78716C]">Receiving accounts</p>
                 </div>
                 <div class="flex items-center gap-1 text-[11px] font-bold whitespace-nowrap">
-                  <button onclick="openBulkAddAccountsModal()" class="text-[#C86237] hover:underline px-1 py-0.5">+ Bulk</button>
+                  <button onclick="openBulkAddAccountsModal()" class="text-[#C86237] hover:underline px-1 py-0.5 cursor-pointer">+ Bulk</button>
                   <span class="text-[#D6CEBF]">|</span>
-                  <button onclick="openAddAccountModal()" class="text-[#1C1917] hover:underline px-1 py-0.5">+ Single</button>
+                  <button onclick="openAddAccountModal()" class="text-[#1C1917] hover:underline px-1 py-0.5 cursor-pointer">+ Single</button>
+                  <span class="text-[#D6CEBF]">|</span>
+                  <button onclick="switchTab('settings')" class="text-[#9E441B] hover:underline px-1 py-0.5 cursor-pointer" title="Auto-Import from Meta API">🚀 Meta</button>
                 </div>
               </div>
 
@@ -2387,22 +2389,17 @@
       <!-- ==================== TAB 4: ACCOUNTS MATRIX ==================== -->
       <section id="view_accounts" class="space-y-6 hidden">
         <div class="cloud-card rounded-lg p-5 space-y-4 border border-[#D1C7BA] bg-white shadow-[0_3px_12px_rgba(28,25,23,0.07),0_1px_3px_rgba(28,25,23,0.05)]">
-          <!-- Card Header & Actions Bar (Matching Sources UI/UX) -->
-          <div class="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 pb-3 border-b border-[#D1C7BA]">
-            <div class="flex items-center gap-2.5 flex-wrap">
+          <!-- Card Header (Clean Read-Only Matrix — Account Creation Managed in Niche Groups) -->
+          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2.5 pb-3 border-b border-[#D1C7BA]">
+            <div class="flex items-center gap-2.5">
               <span class="text-base">👥</span>
               <h3 class="text-sm font-extrabold text-[#1C1917]">Connected Accounts Matrix</h3>
-              <span id="matrixTotalBadge" class="text-[10px] px-2.5 py-0.5 rounded-full bg-[#FAF3EC] text-[#9E441B] font-extrabold border border-[#E0D3C4] shadow-2xs">369 Pages</span>
+              <span id="matrixTotalBadge" class="hidden">369 Pages</span>
             </div>
-            <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-              <button onclick="openAddAccountModal()" class="orange-gradient-btn px-3.5 py-1.5 text-white font-extrabold text-xs rounded-md shadow-xs whitespace-nowrap flex items-center gap-1.5 hover:opacity-95 transition cursor-pointer">
-                <span class="text-sm leading-none font-bold">+</span>
-                <span>Add Single Account</span>
-              </button>
-              <button onclick="switchTab('settings')" class="px-3.5 py-1.5 bg-white hover:bg-[#FAF8F5] border border-[#D1C7BA] hover:border-[#C86237] text-[#1C1917] font-extrabold text-xs rounded-md shadow-2xs transition cursor-pointer whitespace-nowrap">
-                🚀 Auto-Import from Meta API
-              </button>
-            </div>
+            <button onclick="switchTab('niche_pods')" class="px-3 py-1.5 bg-[#FAF8F5] hover:bg-[#FAF3EC] border border-[#D1C7BA] hover:border-[#C86237] text-[#292524] hover:text-[#C86237] font-bold text-xs rounded-md shadow-2xs transition cursor-pointer whitespace-nowrap flex items-center gap-1.5">
+              <span>Manage &amp; Add Accounts in Niche Groups</span>
+              <span>➔</span>
+            </button>
           </div>
 
           <!-- Top KPI Stat Boxes (Exact Sources Card Style: White, Visible #D1C7BA Borders, Warm Shadows & Bold Typography) -->
