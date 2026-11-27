@@ -138,7 +138,7 @@ class TestPeakSchedulerSuite:
     def test_04_niche_schedule_validation_and_ist_slots(self):
         """Verifies default peak slots (IST) and flexible custom timestamp validation."""
         sched = get_niche_schedule("unconfigured_test_niche")
-        assert len(sched["slot_times"]) == 4
+        assert len(sched["slot_times"]) == 8
         assert sched["timezone"] == "Asia/Kolkata"
 
         # Update with valid 4 slots

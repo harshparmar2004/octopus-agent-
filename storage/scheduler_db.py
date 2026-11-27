@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional
 
 from storage.db import get_connection
 
-DEFAULT_SLOT_TIMES = ["08:00", "12:00", "16:00", "20:00"]
+DEFAULT_SLOT_TIMES = ["07:30", "09:45", "12:00", "14:15", "16:30", "18:45", "21:00", "23:15"]
 OPTIONAL_SLOT_TIMES = ["22:30"]
 DEFAULT_TIMEZONE = "Asia/Kolkata"
 
