@@ -2386,100 +2386,116 @@
       </section>
       <!-- ==================== TAB 4: ACCOUNTS MATRIX ==================== -->
       <section id="view_accounts" class="space-y-6 hidden">
-        <div class="cloud-card rounded-lg p-5 space-y-4">
-          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-            <div>
-              <h3 class="text-sm font-bold text-[#1C1917] flex items-center gap-2">
-                <span>Connected Accounts Matrix</span>
-                <span id="matrixTotalBadge" class="text-[10px] px-2 py-0.5 rounded bg-[#F7EFE9] text-[#9E441B] font-bold border border-[#E8DCD1]">5 Pages</span>
-              </h3>
-              <p class="text-xs text-[#78716C] mt-0.5">Control hundreds of Instagram accounts simultaneously. Every reel renders with that page's specific logo and branding.</p>
+        <div class="cloud-card rounded-lg p-5 space-y-4 border border-[#D1C7BA] bg-white shadow-[0_3px_12px_rgba(28,25,23,0.07),0_1px_3px_rgba(28,25,23,0.05)]">
+          <!-- Card Header & Actions Bar (Matching Sources UI/UX) -->
+          <div class="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 pb-3 border-b border-[#D1C7BA]">
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <span class="text-base">👥</span>
+              <h3 class="text-sm font-extrabold text-[#1C1917]">Connected Accounts Matrix</h3>
+              <span id="matrixTotalBadge" class="text-[10px] px-2.5 py-0.5 rounded-full bg-[#FAF3EC] text-[#9E441B] font-extrabold border border-[#E0D3C4] shadow-2xs">369 Pages</span>
             </div>
-            <div class="flex gap-2">
-              <button onclick="openAddAccountModal()" class="orange-gradient-btn px-3.5 py-1.5 text-white font-bold text-xs rounded-md shadow-sm">
-                + Add Single Account
+            <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+              <button onclick="openAddAccountModal()" class="orange-gradient-btn px-3.5 py-1.5 text-white font-extrabold text-xs rounded-md shadow-xs whitespace-nowrap flex items-center gap-1.5 hover:opacity-95 transition cursor-pointer">
+                <span class="text-sm leading-none font-bold">+</span>
+                <span>Add Single Account</span>
               </button>
-              <button onclick="switchTab('settings')" class="px-3.5 py-1.5 bg-[#FAF8F5] hover:bg-[#F3EDE4] border border-[#E6E0D6] text-[#1C1917] font-semibold text-xs rounded-md transition">
+              <button onclick="switchTab('settings')" class="px-3.5 py-1.5 bg-white hover:bg-[#FAF8F5] border border-[#D1C7BA] hover:border-[#C86237] text-[#1C1917] font-extrabold text-xs rounded-md shadow-2xs transition cursor-pointer whitespace-nowrap">
                 🚀 Auto-Import from Meta API
               </button>
             </div>
           </div>
 
-          <!-- Small KPI Stat Boxes (Total Pages, Total Niches, Active, Not Active, Connected) -->
+          <!-- Top KPI Stat Boxes (Exact Sources Card Style: White, Visible #D1C7BA Borders, Warm Shadows & Bold Typography) -->
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 pt-1">
             <!-- 1. Total Pages -->
-            <div class="bg-[#FAF8F5] border border-[#E8DCD1] rounded-lg p-3 space-y-1">
+            <div class="bg-white border border-[#D1C7BA] rounded-lg px-3.5 py-2.5 space-y-1 hover:border-[#C86237] shadow-[0_2px_8px_rgba(28,25,23,0.06),0_1px_3px_rgba(28,25,23,0.05)] hover:shadow-[0_6px_16px_rgba(200,98,55,0.12)] hover:-translate-y-0.5 transition-all">
               <div class="flex items-center justify-between">
-                <span class="text-[10px] font-bold text-[#78716C] uppercase tracking-wider">Total Pages</span>
-                <span class="text-xs">📱</span>
+                <span class="text-[10px] font-extrabold text-[#292524] uppercase tracking-wider">Total Pages</span>
+                <span class="w-5 h-5 rounded flex items-center justify-center bg-[#FAF3EC] border border-[#E0D3C4] text-xs">📱</span>
               </div>
-              <div id="matrixStatPages" class="text-xl font-black text-[#1C1917]">15</div>
-              <div class="text-[10px] text-[#78716C]">Total accounts</div>
+              <div id="matrixStatPages" class="text-xl sm:text-2xl font-black text-[#1C1917] leading-none">15</div>
+              <div class="text-[10px] text-[#44403C] font-semibold">Total accounts</div>
             </div>
 
             <!-- 2. Total Niches -->
-            <div class="bg-[#FAF8F5] border border-[#E8DCD1] rounded-lg p-3 space-y-1">
+            <div class="bg-white border border-[#D1C7BA] rounded-lg px-3.5 py-2.5 space-y-1 hover:border-[#C86237] shadow-[0_2px_8px_rgba(28,25,23,0.06),0_1px_3px_rgba(28,25,23,0.05)] hover:shadow-[0_6px_16px_rgba(200,98,55,0.12)] hover:-translate-y-0.5 transition-all">
               <div class="flex items-center justify-between">
-                <span class="text-[10px] font-bold text-[#78716C] uppercase tracking-wider">Total Niches</span>
-                <span class="text-xs">💡</span>
+                <span class="text-[10px] font-extrabold text-[#292524] uppercase tracking-wider">Total Niches</span>
+                <span class="w-5 h-5 rounded flex items-center justify-center bg-[#FAF3EC] border border-[#E0D3C4] text-xs">💡</span>
               </div>
-              <div id="matrixStatNiches" class="text-xl font-black text-[#C86237]">6</div>
-              <div class="text-[10px] text-[#78716C]">Niche clusters</div>
+              <div id="matrixStatNiches" class="text-xl sm:text-2xl font-black text-[#C86237] leading-none">6</div>
+              <div class="text-[10px] text-[#9E441B] font-extrabold">Niche clusters</div>
             </div>
 
             <!-- 3. Total Active Status -->
-            <div class="bg-[#FAF8F5] border border-[#E8DCD1] rounded-lg p-3 space-y-1">
+            <div class="bg-white border border-[#D1C7BA] rounded-lg px-3.5 py-2.5 space-y-1 hover:border-[#C86237] shadow-[0_2px_8px_rgba(28,25,23,0.06),0_1px_3px_rgba(28,25,23,0.05)] hover:shadow-[0_6px_16px_rgba(200,98,55,0.12)] hover:-translate-y-0.5 transition-all">
               <div class="flex items-center justify-between">
-                <span class="text-[10px] font-bold text-[#78716C] uppercase tracking-wider">Active Status</span>
-                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span class="text-[10px] font-extrabold text-[#292524] uppercase tracking-wider">Active Status</span>
+                <span class="w-5 h-5 rounded flex items-center justify-center bg-emerald-50 border border-emerald-200"><span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span></span>
               </div>
-              <div id="matrixStatActive" class="text-xl font-black text-emerald-700">15</div>
-              <div class="text-[10px] text-emerald-600 font-semibold">● 100% Operational</div>
+              <div id="matrixStatActive" class="text-xl sm:text-2xl font-black text-emerald-800 leading-none">15</div>
+              <div class="text-[10px] text-emerald-800 font-extrabold">● 100% Operational</div>
             </div>
 
             <!-- 4. Total Not Active Status -->
-            <div class="bg-[#FAF8F5] border border-[#E8DCD1] rounded-lg p-3 space-y-1">
+            <div class="bg-white border border-[#D1C7BA] rounded-lg px-3.5 py-2.5 space-y-1 hover:border-[#C86237] shadow-[0_2px_8px_rgba(28,25,23,0.06),0_1px_3px_rgba(28,25,23,0.05)] hover:shadow-[0_6px_16px_rgba(200,98,55,0.12)] hover:-translate-y-0.5 transition-all">
               <div class="flex items-center justify-between">
-                <span class="text-[10px] font-bold text-[#78716C] uppercase tracking-wider">Not Active</span>
-                <span class="text-xs text-[#A8A29E]">⏸️</span>
+                <span class="text-[10px] font-extrabold text-[#292524] uppercase tracking-wider">Not Active</span>
+                <span class="w-5 h-5 rounded flex items-center justify-center bg-[#FAF3EC] border border-[#E0D3C4] text-xs">⏸️</span>
               </div>
-              <div id="matrixStatInactive" class="text-xl font-black text-[#78716C]">0</div>
-              <div class="text-[10px] text-[#A8A29E]">Paused / Inactive</div>
+              <div id="matrixStatInactive" class="text-xl sm:text-2xl font-black text-[#1C1917] leading-none">0</div>
+              <div class="text-[10px] text-[#44403C] font-semibold">Paused / Inactive</div>
             </div>
 
             <!-- 5. Total Connected -->
-            <div class="bg-[#FAF8F5] border border-[#E8DCD1] rounded-lg p-3 space-y-1">
+            <div class="bg-white border border-[#D1C7BA] rounded-lg px-3.5 py-2.5 space-y-1 hover:border-[#C86237] shadow-[0_2px_8px_rgba(28,25,23,0.06),0_1px_3px_rgba(28,25,23,0.05)] hover:shadow-[0_6px_16px_rgba(200,98,55,0.12)] hover:-translate-y-0.5 transition-all">
               <div class="flex items-center justify-between">
-                <span class="text-[10px] font-bold text-[#78716C] uppercase tracking-wider">Total Connected</span>
-                <span class="text-xs text-[#9E441B]">🔗</span>
+                <span class="text-[10px] font-extrabold text-[#292524] uppercase tracking-wider">Total Connected</span>
+                <span class="w-5 h-5 rounded flex items-center justify-center bg-[#FAF3EC] border border-[#E0D3C4] text-xs">🔗</span>
               </div>
-              <div id="matrixStatConnected" class="text-xl font-black text-[#9E441B]">15</div>
-              <div class="text-[10px] text-[#9E441B] font-semibold">Meta API / Ready</div>
+              <div id="matrixStatConnected" class="text-xl sm:text-2xl font-black text-[#C86237] leading-none">15</div>
+              <div class="text-[10px] text-[#9E441B] font-extrabold">Meta API / Ready</div>
             </div>
           </div>
 
-          <!-- Filter & Search Bar -->
-          <div class="flex flex-col sm:flex-row gap-3 pt-1">
-            <input id="accSearchInput" onkeyup="filterAccounts()" type="text" placeholder="Search by handle or display name..." 
-              class="flex-1 bg-[#FAF8F5] border border-[#E6E0D6] rounded-md px-3.5 py-1.5 text-xs text-[#1C1917] focus:outline-none focus:border-[#C86237]">
-            <select id="accNicheFilter" onchange="filterAccounts()" class="bg-[#FAF8F5] border border-[#E6E0D6] rounded-md px-3 py-1.5 text-xs text-[#1C1917]">
-              <option value="all">All Niches</option>
-              <option value="information">Information & Infotainment</option>
-              <option value="quantum">Quantum Physics</option>
-              <option value="ai">Artificial Intelligence</option>
-              <option value="robotics">Robotics</option>
-              <option value="space">Space</option>
-              <option value="biotech">BioTech</option>
-            </select>
+          <!-- Interactive Search & Niche Filter Toolbar (Matching Sources Toolbar) -->
+          <div class="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between pt-1">
+            <div class="flex flex-1 flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
+              <!-- Search Input -->
+              <div class="relative flex-1">
+                <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#A8A29E] text-xs font-bold">🔍</span>
+                <input id="accSearchInput" onkeyup="filterAccounts()" type="text" placeholder="Search by handle, display name, or niche..." 
+                  class="w-full bg-white border border-[#D1C7BA] rounded-md pl-8 pr-3 py-1.5 text-xs text-[#1C1917] font-semibold focus:outline-none focus:border-[#C86237] shadow-2xs">
+              </div>
+
+              <!-- Niche Filter Dropdown -->
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] font-extrabold text-[#292524] uppercase tracking-wider whitespace-nowrap">Niche:</span>
+                <select id="accNicheFilter" onchange="filterAccounts()" class="bg-white border border-[#D1C7BA] rounded-md px-3 py-1.5 text-xs text-[#1C1917] font-bold focus:outline-none focus:border-[#C86237] shadow-2xs cursor-pointer">
+                  <option value="all">All Niches</option>
+                  <option value="information">Information & Infotainment</option>
+                  <option value="quantum">Quantum Physics</option>
+                  <option value="ai">Artificial Intelligence</option>
+                  <option value="robotics">Robotics</option>
+                  <option value="space">Space</option>
+                  <option value="biotech">BioTech</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2.5 text-xs text-[#292524] font-bold shrink-0">
+              <span id="accountsShowingLabel">Showing all accounts</span>
+              <button onclick="document.getElementById('accSearchInput').value=''; document.getElementById('accNicheFilter').value='all'; filterAccounts();" class="text-[#C86237] hover:underline font-extrabold cursor-pointer">Reset</button>
+            </div>
           </div>
 
-          <!-- Accounts Matrix Table -->
-          <div class="overflow-x-auto">
+          <!-- Accounts Matrix Table (Matching Sources Warm #F5EFE6 Header & Visible #D1C7BA Borders) -->
+          <div class="overflow-x-auto rounded-lg border border-[#D1C7BA] shadow-xs">
             <table class="w-full text-left text-xs">
-              <thead class="bg-[#FAF8F5] text-[#78716C] uppercase text-[10px] font-bold tracking-wider border-b border-[#E6E0D6]">
+              <thead class="bg-[#F5EFE6] text-[#292524] uppercase text-[10px] font-extrabold tracking-wider border-b border-[#D1C7BA]">
                 <tr>
                   <th class="p-3 w-8"><input type="checkbox" id="selectAllAccounts" onchange="toggleSelectAllAccounts(this)" class="rounded text-[#C86237]"></th>
-                  <th class="p-3">Page Handle & Logo</th>
+                  <th class="p-3">Page Handle &amp; Logo</th>
                   <th class="p-3">Display Name</th>
                   <th class="p-3">Niche Category</th>
                   <th class="p-3">Meta IG User ID</th>
@@ -2487,7 +2503,7 @@
                   <th class="p-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody id="accountsMatrixTbody" class="divide-y divide-[#E6E0D6]">
+              <tbody id="accountsMatrixTbody" class="divide-y divide-[#D1C7BA] bg-white">
                 <!-- Injected Rows -->
               </tbody>
             </table>
@@ -6027,53 +6043,56 @@
       const inactiveCount = sourceList.filter(a => a.is_active === 0).length;
       const connectedCount = sourceList.filter(a => (a.ig_user_id && a.ig_user_id.length > 3) || a.is_active).length;
 
-      if (totalPagesEl) totalPagesEl.innerText = totalPages;
-      if (totalNichesEl) totalNichesEl.innerText = uniqueNiches;
-      if (activeEl) activeEl.innerText = activeCount;
-      if (inactiveEl) inactiveEl.innerText = inactiveCount;
-      if (connectedEl) connectedEl.innerText = connectedCount;
-      if (totalBadge) totalBadge.innerText = `${totalPages} Pages`;
+      if (totalPagesEl) totalPagesEl.innerText = totalPages.toLocaleString();
+      if (totalNichesEl) totalNichesEl.innerText = uniqueNiches.toLocaleString();
+      if (activeEl) activeEl.innerText = activeCount.toLocaleString();
+      if (inactiveEl) inactiveEl.innerText = inactiveCount.toLocaleString();
+      if (connectedEl) connectedEl.innerText = connectedCount.toLocaleString();
+      if (totalBadge) totalBadge.innerText = `${totalPages.toLocaleString()} Pages`;
+      const showingLbl = document.getElementById("accountsShowingLabel");
+      if (showingLbl) showingLbl.innerText = `Showing ${accounts.length.toLocaleString()} of ${(globalAccounts || []).length.toLocaleString()}`;
 
-      // 2. Render Rows with Circular Profile Logo and Handle
+      // 2. Render Rows with Circular Profile Logo and Handle (Matching Sources Typography & Borders)
       const tbody = document.getElementById("accountsMatrixTbody");
       tbody.innerHTML = accounts.map(a => `
-        <tr class="hover:bg-[#FAF8F5]/80 transition">
+        <tr class="hover:bg-[#FAF8F5] transition">
           <td class="p-3"><input type="checkbox" value="${a.id}" class="acc-row-checkbox rounded text-[#C86237]"></td>
           <td class="p-3">
             <div class="flex items-center gap-3">
-              <div class="relative w-10 h-10 rounded-full border border-[#E8DCD1] shadow-xs flex-shrink-0 bg-[#F7EFE9] flex items-center justify-center overflow-hidden ring-1 ring-[#C86237]/20">
+              <div class="relative w-9 h-9 rounded-full border border-[#D1C7BA] shadow-2xs flex-shrink-0 bg-[#FAF3EC] flex items-center justify-center overflow-hidden">
                 ${a.profile_pic_url ? `
                   <img src="${a.profile_pic_url}" alt="${a.handle}" class="w-full h-full object-cover rounded-full" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-                  <div class="hidden w-full h-full rounded-full items-center justify-center font-bold text-xs text-white" style="background-color: ${a.brand_color || '#C86237'}">
+                  <div class="hidden w-full h-full rounded-full items-center justify-center font-black text-xs text-white" style="background-color: ${a.brand_color || '#C86237'}">
                     ${a.avatar_initials || 'OC'}
                   </div>
                 ` : `
-                  <div class="w-full h-full rounded-full flex items-center justify-center font-bold text-xs text-white" style="background-color: ${a.brand_color || '#C86237'}">
+                  <div class="w-full h-full rounded-full flex items-center justify-center font-black text-xs text-white" style="background-color: ${a.brand_color || '#C86237'}">
                     ${a.avatar_initials || 'OC'}
                   </div>
                 `}
               </div>
               <div>
-                <div class="font-bold text-[#1C1917] flex items-center gap-1.5">
+                <div class="font-extrabold text-[#1C1917] text-xs flex items-center gap-1.5">
                   <span>${a.handle}</span>
                   <span class="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-blue-500 text-white text-[9px] font-bold" title="Meta Connected Page">✓</span>
                 </div>
-                <div class="text-[10px] text-[#78716C] font-mono">ID: ${a.id}</div>
+                <div class="text-[10px] text-[#44403C] font-mono font-semibold">ID: ${a.id}</div>
               </div>
             </div>
-          <td class="p-3 font-semibold text-[#44403C]">${a.display_name}</td>
-          <td class="p-3"><span class="px-2.5 py-0.5 rounded text-[10px] font-semibold bg-[#FAF8F5] text-[#57534E] border border-[#E8DCD1]">${a.niche || a.niche_id || 'General'}</span></td>
-          <td class="p-3 font-mono text-[11px] text-[#78716C]">
-            ${a.ig_user_id ? `<span class="text-[#1C1917] font-semibold">${a.ig_user_id}</span>` : '<span class="text-amber-600 font-semibold italic">Unconfigured</span>'}
+          </td>
+          <td class="p-3 font-extrabold text-[#1C1917] text-xs">${a.display_name}</td>
+          <td class="p-3"><span class="px-2.5 py-1 rounded-md text-[10px] font-extrabold bg-[#FAF8F5] text-[#1C1917] border border-[#D1C7BA] shadow-2xs">${a.niche || a.niche_id || 'General'}</span></td>
+          <td class="p-3 font-mono text-[11px]">
+            ${a.ig_user_id ? `<span class="text-[#1C1917] font-bold">${a.ig_user_id}</span>` : '<span class="text-[#C86237] font-bold italic">Unconfigured</span>'}
           </td>
           <td class="p-3">
             ${(a.access_token && a.access_token.length > 20 && a.ig_user_id && a.ig_user_id.length > 3)
-              ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>🟢 Live Meta Graph</span>'
-              : '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">⚪ Placeholder / Draft</span>'
+              ? '<span class="px-2.5 py-1 rounded-md text-[10px] font-extrabold bg-emerald-50 text-emerald-900 border border-emerald-300 shadow-2xs inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Live Meta Graph</span>'
+              : '<span class="px-2.5 py-1 rounded-md text-[10px] font-extrabold bg-amber-50 text-amber-900 border border-amber-300 shadow-2xs">● Placeholder / Draft</span>'
             }
           </td>
           <td class="p-3 text-right space-x-1">
-            <button onclick="deleteAccount('${a.id}')" class="text-[11px] text-[#A8A29E] hover:text-rose-600 px-2 py-1">Remove</button>
+            <button onclick="deleteAccount('${a.id}')" class="text-[11px] font-bold text-[#78716C] hover:text-rose-700 px-2 py-1 transition cursor-pointer">Remove</button>
           </td>
         </tr>
       `).join("");
