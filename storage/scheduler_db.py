@@ -431,13 +431,20 @@ def delete_page_schedule(account_id: str) -> None:
 # ---------------------------------------------------------------------------
 def create_slot_run(niche_id: str, slot_time: str, slot_date: str, scheduled_for: datetime,
                     dry_run: bool = True, target_account_id: Optional[str] = None) -> Dict[str, Any]:
-    """Idempotent: one slot run per (niche, date, slot_time). For per-page slots, caller suffixes slot_time or passes unique key."""
+    """Idempotent: one slot run per (niche, date, slot_time). Reactivates slots previously skipped by a schedule change."""
     conn = get_connection()
     conn.execute("""
         INSERT OR IGNORE INTO slot_runs
             (niche_id, target_account_id, slot_time, slot_date, scheduled_for, status, dry_run, created_at)
         VALUES (?, ?, ?, ?, ?, 'PLANNED', ?, ?)
     """, (niche_id, target_account_id, slot_time, slot_date, to_iso(scheduled_for), int(dry_run), to_iso(utcnow())))
+    # If this slot was previously marked SKIPPED due to a cadence change, reactivate it cleanly
+    conn.execute("""
+        UPDATE slot_runs
+           SET status = 'PLANNED', error = NULL, scheduled_for = ?
+         WHERE niche_id = ? AND slot_date = ? AND slot_time = ?
+           AND status = 'SKIPPED' AND error = 'Removed: schedule changed'
+    """, (to_iso(scheduled_for), niche_id, slot_date, slot_time))
     conn.commit()
     row = conn.execute("SELECT * FROM slot_runs WHERE niche_id = ? AND slot_date = ? AND slot_time = ?",
                        (niche_id, slot_date, slot_time)).fetchone()
