@@ -733,27 +733,56 @@
           </div>
         </div>
 
-        <!-- SECTION 4: Monthly Records Archive (Dedicated Full-Width Section + Monthly History Pop-Up Trigger) -->
-        <div id="analyticsMonthlyArchiveSection" class="cloud-card rounded-lg p-4 sm:p-5 space-y-3.5 bg-white border border-[#D1C7BA] w-full shadow-[0_3px_12px_rgba(28,25,23,0.07),0_1px_3px_rgba(28,25,23,0.05)]">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-[#D1C7BA] pb-3">
-            <div>
-              <h3 class="text-xs sm:text-sm font-extrabold text-[#1C1917] flex items-center gap-2 flex-wrap">
-                <span>📅 Monthly Records Archive (Nov / Oct / Sep)</span>
-                <span class="text-[10px] px-2 py-0.5 rounded bg-purple-50 text-purple-900 font-extrabold border border-purple-300 shadow-2xs">Historical Archives</span>
-              </h3>
-              <p class="text-[11px] text-[#44403C] font-medium mt-0.5">Historical monthly performance cards. Click any month card to open the detailed Monthly History Pop-Up.</p>
+        <!-- SECTION 4: Interactive Slide-Down Monthly Activity Bar (Last 4 Months: Nov, Oct, Sep & Cumulative) -->
+        <div id="analyticsMonthlyArchiveSection" class="cloud-card rounded-lg border border-[#D1C7BA] bg-white w-full shadow-[0_3px_12px_rgba(28,25,23,0.07),0_1px_3px_rgba(28,25,23,0.05)] overflow-hidden transition-all">
+          
+          <!-- Tap-to-Slide-Down Header Bar -->
+          <div id="monthlyArchiveToggleBar" onclick="toggleMonthlyArchiveDrawer()" class="px-4 py-3.5 bg-white hover:bg-[#FAF8F5] flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer select-none transition-colors group">
+            <div class="flex items-center gap-3">
+              <div class="w-8 h-8 rounded-lg bg-[#FAF3EC] border border-[#E0D3C4] flex items-center justify-center text-[#C86237] text-sm shrink-0 shadow-2xs group-hover:bg-[#C86237] group-hover:text-white transition-colors">
+                📅
+              </div>
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 class="text-xs sm:text-sm font-extrabold text-[#1C1917] group-hover:text-[#C86237] transition-colors">
+                    Monthly Activity Archive Bar (Last 4 Periods)
+                  </h3>
+                  <span id="monthlyBarActiveSummary" class="text-[11px] font-black px-2.5 py-0.5 rounded-md bg-[#FAF3EC] text-[#9E441B] border border-[#E0D3C4] shadow-2xs font-mono">
+                    ● Active: November 2026 (1,310 Published • 91.2%)
+                  </span>
+                </div>
+                <p class="text-[11px] text-[#44403C] font-medium mt-0.5">
+                  Tap this bar to slide down the last 4 months activity — tap any month row to load &amp; process all analytics sections below.
+                </p>
+              </div>
             </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <button onclick="openMonthlyHistoryModal()" class="px-3 py-1.5 bg-[#C86237] hover:bg-[#B2542D] text-white font-extrabold text-xs rounded-md shadow-2xs transition flex items-center gap-1.5 cursor-pointer">
-                <span>🗂️</span>
-                <span>Open Monthly History Pop-Up</span>
-              </button>
+
+            <div class="flex items-center gap-2 self-start sm:self-auto shrink-0">
+              <div class="hidden md:flex items-center gap-1 text-[10px] font-extrabold text-[#44403C] bg-[#FAF8F5] border border-[#D1C7BA] px-2.5 py-1 rounded-md">
+                <span>Nov</span><span>•</span><span>Oct</span><span>•</span><span>Sep</span><span>•</span><span>All</span>
+              </div>
+              <span id="monthlyArchiveToggleLabel" class="px-3 py-1.5 rounded-md bg-[#FAF8F5] group-hover:bg-[#FAF3EC] border border-[#D1C7BA] group-hover:border-[#C86237] text-[#1C1917] group-hover:text-[#C86237] text-xs font-extrabold flex items-center gap-1.5 shadow-2xs transition-all">
+                <span id="monthlyArchiveToggleText">Slide Down Activity</span>
+                <span id="monthlyArchiveChevron" class="inline-block transition-transform duration-300 text-[11px]">▼</span>
+              </span>
             </div>
           </div>
 
-          <!-- Responsive Monthly Cards Grid (Full Width End-to-End 3-Col Layout) -->
-          <div id="analyticsMonthlyCardsGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-0.5">
-            <!-- Injected dynamically with click-to-open pop-up -->
+          <!-- Slide-Down Collapsible Monthly Activity Drawer -->
+          <div id="monthlyArchiveSlideDrawer" class="hidden border-t border-[#D1C7BA] bg-[#FAF8F5]/70 px-4 py-4 space-y-3 transition-all duration-300">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px]">
+              <span class="font-extrabold text-[#1C1917] uppercase tracking-wider text-[10px] flex items-center gap-1.5">
+                <span>⚡</span> Tap any monthly activity bar below to open &amp; process all KPIs, Niche Ledger, and History Logs:
+              </span>
+              <span id="monthlyDrawerStatusText" class="font-mono font-bold text-[#C86237] text-[11px]">
+                Synced with live SQLite database
+              </span>
+            </div>
+
+            <!-- Interactive Stacked Monthly Activity Bars (4 Periods: Nov, Oct, Sep, Cumulative/Aug) -->
+            <div id="analyticsMonthlyCardsGrid" class="space-y-2.5">
+              <!-- Injected dynamically as interactive slide-down activity bars -->
+            </div>
           </div>
         </div>
 
@@ -4239,6 +4268,74 @@
       }
     }
 
+    let selectedMonthlyBarKey = "2026-11";
+    let isMonthlyDrawerOpen = false;
+
+    function toggleMonthlyArchiveDrawer(forceState) {
+      const drawer = document.getElementById("monthlyArchiveSlideDrawer");
+      const chevron = document.getElementById("monthlyArchiveChevron");
+      const labelText = document.getElementById("monthlyArchiveToggleText");
+      if (!drawer) return;
+
+      isMonthlyDrawerOpen = typeof forceState === "boolean" ? forceState : drawer.classList.contains("hidden");
+      if (isMonthlyDrawerOpen) {
+        drawer.classList.remove("hidden");
+        if (chevron) chevron.style.transform = "rotate(180deg)";
+        if (labelText) labelText.innerText = "Hide Monthly Activity";
+      } else {
+        drawer.classList.add("hidden");
+        if (chevron) chevron.style.transform = "rotate(0deg)";
+        if (labelText) labelText.innerText = "Slide Down Activity";
+      }
+    }
+
+    async function selectAndProcessMonth(monthKey, openModal = false) {
+      selectedMonthlyBarKey = monthKey;
+
+      // 1. Update active state across all monthly activity bars in the slide-down drawer
+      renderAnalyticsMonthlyCards(allAnalyticsMonthly);
+
+      // 2. Sync and process Section 5 (Monthly KPI Summary) & Section 6 (Vertical Niche Breakdown Ledger)
+      const stateSel = document.getElementById("monthlyStateSelector");
+      if (stateSel) {
+        if (stateSel.querySelector(`option[value="${monthKey}"]`)) {
+          stateSel.value = monthKey;
+        }
+      }
+      await onMonthlyStatePeriodChange(monthKey);
+
+      // 3. Sync and process Section 7 (Interactive Publication History Log & 6 Status Mini-Boxes)
+      const histMonthSel = document.getElementById("analyticsFilterMonth");
+      if (histMonthSel) {
+        if (histMonthSel.querySelector(`option[value="${monthKey}"]`)) {
+          histMonthSel.value = monthKey;
+        } else {
+          histMonthSel.value = "all";
+        }
+      }
+      onAnalyticsFilterChange();
+
+      // 4. Update the top bar badge summary & status indicator
+      const found = (allAnalyticsMonthly || []).find(m => m.month_key === monthKey);
+      const badgeEl = document.getElementById("monthlyBarActiveSummary");
+      if (badgeEl) {
+        if (found) {
+          badgeEl.innerText = `● Active: ${found.full_label || found.month_label || monthKey} (${Number(found.published || 0).toLocaleString()} Published • ${found.success_rate || 100}%)`;
+        } else if (monthKey === "all") {
+          const totPub = (allAnalyticsMonthly || []).reduce((acc, m) => acc + (m.published || 0), 0);
+          badgeEl.innerText = `● Active: All 4 Periods Combined (${Number(totPub).toLocaleString()} Published)`;
+        }
+      }
+      const statusEl = document.getElementById("monthlyDrawerStatusText");
+      if (statusEl) {
+        statusEl.innerText = `✓ Processed & loaded ${found ? (found.full_label || found.month_label) : 'All Stored Records'} across all sections below`;
+      }
+
+      if (openModal) {
+        await openMonthlyHistoryModal(monthKey);
+      }
+    }
+
     function renderAnalyticsMonthlyCards(monthly) {
       const container = document.getElementById("analyticsMonthlyCardsGrid");
       if (!container) return;
@@ -4248,39 +4345,92 @@
         return;
       }
 
-      container.innerHTML = monthly.map(m => {
+      // Build the 4 periods list: the stored monthly periods (Nov, Oct, Sep) + 4th cumulative/archive period
+      const totAll = monthly.reduce((a, m) => a + (m.total || 0), 0);
+      const pubAll = monthly.reduce((a, m) => a + (m.published || 0), 0);
+      const failAll = monthly.reduce((a, m) => a + (m.failed || 0), 0);
+      const readyAll = monthly.reduce((a, m) => a + (m.ready || 0), 0);
+      const rateAll = totAll > 0 ? Math.round((pubAll / totAll) * 1000) / 10 : 100;
+
+      const displayPeriods = [
+        ...monthly.map((m, idx) => ({
+          ...m,
+          period_tag: idx === 0 ? "Current Month" : (idx === 1 ? "Last Month" : `${idx + 1} Months Ago`),
+          is_cumulative: false
+        })),
+        {
+          month_key: "all",
+          month_label: "All Periods (Cumulative)",
+          full_label: "All Stored Months (Cumulative Archive)",
+          period_tag: "Full 4-Period Window",
+          total: totAll,
+          published: pubAll,
+          failed: failAll,
+          ready: readyAll,
+          success_rate: rateAll,
+          is_cumulative: true
+        }
+      ].slice(0, 4);
+
+      if (!selectedMonthlyBarKey && displayPeriods[0]) {
+        selectedMonthlyBarKey = displayPeriods[0].month_key;
+      }
+
+      container.innerHTML = displayPeriods.map(m => {
         const successRate = m.success_rate || 0;
+        const isSelected = String(selectedMonthlyBarKey) === String(m.month_key);
+        const pubPct = m.total > 0 ? Math.min(100, Math.round((m.published / m.total) * 100)) : 100;
+
         return `
-          <div onclick="openMonthlyHistoryModal('${m.month_key}')" class="p-3.5 rounded-lg border border-[#D1C7BA] bg-white hover:border-[#C86237] shadow-[0_3px_10px_rgba(28,25,23,0.06),0_1px_3px_rgba(28,25,23,0.04)] hover:shadow-[0_6px_16px_rgba(200,98,55,0.13)] hover:-translate-y-0.5 transition-all cursor-pointer group space-y-2.5">
-            <div class="flex items-center justify-between">
-              <span class="text-xs sm:text-sm font-extrabold text-[#1C1917] group-hover:text-[#C86237] transition flex items-center gap-1.5">
-                <span>🗓️</span> ${escapeHtml(m.full_label || m.month_label || m.month_key)}
-              </span>
-              <span class="text-[10px] font-black px-2 py-0.5 rounded ${successRate >= 90 ? 'bg-emerald-50 text-emerald-900 border border-emerald-300' : 'bg-amber-50 text-amber-900 border border-amber-300'} font-mono shadow-2xs">
-                ${successRate}% Success
-              </span>
-            </div>
-            <div class="grid grid-cols-4 gap-2 pt-2 border-t border-[#D1C7BA] text-center text-xs">
-              <div>
-                <div class="text-[9px] text-[#44403C] font-extrabold uppercase tracking-wider">Total</div>
-                <div class="font-black font-mono text-[#1C1917] text-sm">${Number(m.total || 0).toLocaleString()}</div>
+          <div onclick="selectAndProcessMonth('${m.month_key}')" class="p-3.5 rounded-lg border ${isSelected ? 'border-2 border-[#C86237] bg-[#FAF3EC]/70 shadow-[0_4px_14px_rgba(200,98,55,0.14)]' : 'border-[#D1C7BA] bg-white hover:border-[#C86237] shadow-[0_2px_8px_rgba(28,25,23,0.06)]'} transition-all cursor-pointer group">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              
+              <!-- Left: Month Name, Period Tag & Progress Bar -->
+              <div class="space-y-1.5 min-w-[240px]">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-xs sm:text-sm font-extrabold text-[#1C1917] group-hover:text-[#C86237] transition flex items-center gap-1.5">
+                    <span>${m.is_cumulative ? '📚' : '🗓️'}</span>
+                    <span>${escapeHtml(m.full_label || m.month_label || m.month_key)}</span>
+                  </span>
+                  <span class="text-[10px] font-extrabold px-2 py-0.5 rounded ${isSelected ? 'bg-[#C86237] text-white' : 'bg-[#FAF8F5] text-[#44403C] border border-[#D1C7BA]'}">
+                    ${isSelected ? '● ACTIVE & PROCESSED' : escapeHtml(m.period_tag)}
+                  </span>
+                </div>
+                <div class="w-full max-w-xs bg-[#E8DFD3] h-1.5 rounded-full overflow-hidden">
+                  <div class="h-full bg-emerald-600 rounded-full transition-all duration-500" style="width: ${pubPct}%"></div>
+                </div>
               </div>
-              <div>
-                <div class="text-[9px] text-emerald-800 font-extrabold uppercase tracking-wider">Pub</div>
-                <div class="font-black font-mono text-emerald-800 text-sm">${Number(m.published || 0).toLocaleString()}</div>
+
+              <!-- Middle: 4 Activity Counters in a Horizontal Bar Layout -->
+              <div class="grid grid-cols-4 gap-3 sm:gap-6 px-3 py-1.5 rounded-md bg-[#FAF8F5] border border-[#D1C7BA] text-center text-xs shrink-0">
+                <div>
+                  <div class="text-[9px] text-[#44403C] font-extrabold uppercase tracking-wider">Total</div>
+                  <div class="font-black font-mono text-[#1C1917] text-sm">${Number(m.total || 0).toLocaleString()}</div>
+                </div>
+                <div>
+                  <div class="text-[9px] text-emerald-800 font-extrabold uppercase tracking-wider">Published</div>
+                  <div class="font-black font-mono text-emerald-800 text-sm">${Number(m.published || 0).toLocaleString()}</div>
+                </div>
+                <div>
+                  <div class="text-[9px] text-rose-800 font-extrabold uppercase tracking-wider">Failed</div>
+                  <div class="font-black font-mono text-rose-800 text-sm">${Number(m.failed || 0).toLocaleString()}</div>
+                </div>
+                <div>
+                  <div class="text-[9px] text-amber-800 font-extrabold uppercase tracking-wider">In Queue</div>
+                  <div class="font-black font-mono text-amber-800 text-sm">${Number(m.ready || 0).toLocaleString()}</div>
+                </div>
               </div>
-              <div>
-                <div class="text-[9px] text-rose-800 font-extrabold uppercase tracking-wider">Fail</div>
-                <div class="font-black font-mono text-rose-800 text-sm">${Number(m.failed || 0).toLocaleString()}</div>
+
+              <!-- Right: Success Rate Badge & Action Buttons -->
+              <div class="flex items-center justify-between lg:justify-end gap-2 shrink-0">
+                <span class="text-[11px] font-black px-2.5 py-1 rounded-md ${successRate >= 90 ? 'bg-emerald-50 text-emerald-900 border border-emerald-300' : 'bg-amber-50 text-amber-900 border border-amber-300'} font-mono shadow-2xs">
+                  ${successRate}% Success
+                </span>
+                <button onclick="event.stopPropagation(); selectAndProcessMonth('${m.month_key}', true)" class="px-2.5 py-1 rounded-md bg-white hover:bg-[#C86237] text-[#C86237] hover:text-white border border-[#D1C7BA] hover:border-[#C86237] text-[11px] font-extrabold transition shadow-2xs cursor-pointer">
+                  Inspect Report ↗
+                </button>
               </div>
-              <div>
-                <div class="text-[9px] text-amber-800 font-extrabold uppercase tracking-wider">Queue</div>
-                <div class="font-black font-mono text-amber-800 text-sm">${Number(m.ready || 0).toLocaleString()}</div>
-              </div>
-            </div>
-            <div class="pt-2 border-t border-[#E8DFD3] flex items-center justify-between text-[10px] font-extrabold">
-              <span class="text-[#C86237] group-hover:underline flex items-center gap-1">🗂️ View Monthly History Pop-Up</span>
-              <button onclick="event.stopPropagation(); drillDownByMonth('${m.month_key}')" class="px-2 py-0.5 rounded bg-[#FAF8F5] hover:bg-[#FAF3EC] border border-[#D1C7BA] text-[#292524] hover:text-[#C86237] transition cursor-pointer">Filter Logs ↘</button>
+
             </div>
           </div>
         `;
@@ -4454,10 +4604,12 @@
       }
     }
 
-    async function onMonthlyStatePeriodChange() {
+    async function onMonthlyStatePeriodChange(monthOverride) {
       const selector = document.getElementById("monthlyStateSelector");
-      if (!selector) return;
-      const monthVal = selector.value;
+      const monthVal = monthOverride || (selector ? selector.value : "2026-11");
+      if (selector && monthOverride && selector.querySelector(`option[value="${monthOverride}"]`)) {
+        selector.value = monthOverride;
+      }
       try {
         const res = await fetch(`/api/analytics/monthly-state?month=${encodeURIComponent(monthVal)}`);
         if (!res.ok) throw new Error("Failed to load monthly state");
