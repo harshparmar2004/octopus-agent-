@@ -9757,64 +9757,77 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
       }
     }
 
+    function toggleTimelineWave(waveId) {
+      const el = document.getElementById(waveId);
+      const chev = document.getElementById(waveId + "_chev");
+      if (!el) return;
+      const isHidden = el.classList.contains("hidden");
+      el.classList.toggle("hidden", !isHidden);
+      if (chev) chev.innerText = isHidden ? "▴" : "▾";
+    }
+
     async function loadSchedulerUpcoming() {
       const container = document.getElementById("schedulerTimelineContainer");
       if (!container || !currentSchedulerNiche) return;
 
       try {
+        const isAllMode = currentSchedulerNiche === "__ALL__" && !currentSchedulerPage;
         const nicheParam = (currentSchedulerNiche && currentSchedulerNiche !== "__ALL__")
           ? `niche_id=${encodeURIComponent(currentSchedulerNiche)}&`
           : "";
         const pageParam = currentSchedulerPage ? `account_id=${encodeURIComponent(currentSchedulerPage)}&` : "";
         const res = await fetch(`/api/schedule/upcoming?${nicheParam}${pageParam}hours=48`);
         const data = await res.json();
-        const runs = data.slot_runs || [];
+        const rawRuns = data.slot_runs || [];
+
+        // Build lookup for real niche names & connected page counts
+        const nicheMap = {};
+        schedulerNichesList.forEach(n => {
+          nicheMap[n.id] = {
+            name: n.name || n.id,
+            icon: n.avatar_icon || n.icon || "🎯",
+            pages: 0
+          };
+        });
+        schedulerNicheAccounts.forEach(a => {
+          const nid = a.niche_id || a.niche;
+          if (nid && nicheMap[nid]) nicheMap[nid].pages += 1;
+        });
+
+        // Filter out SKIPPED runs and orphaned test niches in All-Niches view
+        const validNicheIds = new Set(schedulerNichesList.map(n => n.id));
+        const runs = rawRuns.filter(r => {
+          if (r.status === "SKIPPED") return false;
+          if (isAllMode && validNicheIds.size > 0 && !validNicheIds.has(r.niche_id)) return false;
+          return true;
+        });
 
         if (runs.length === 0) {
           container.innerHTML = `
-            <div class="py-10 text-center text-xs text-[#78716C]">
-              No upcoming slot runs planned yet for this selection. Save your daily timestamps above or use <strong>Schedule Particular Timestamp</strong> to add one immediately.
+            <div class="py-8 text-center text-xs text-[#78716C]">
+              No upcoming posting slots scheduled yet. Save your daily timestamps above or use <strong>Exact Post</strong> to schedule one.
             </div>`;
           return;
         }
 
-        // Determine next upcoming slot to fire
-        let nextSlotId = null;
-        for (const r of runs) {
-          if (r.status !== 'DONE' && r.status !== 'SKIPPED') {
-            nextSlotId = r.id;
-            break;
-          }
-        }
-
         const getStatusDot = (r) => {
           if (r.status === 'DONE') {
-            return `<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#1C1917]"><span class="w-1.5 h-1.5 rounded-full bg-[#1E7E34] shrink-0"></span>Posted ${r.accounts_posted ? `(${r.accounts_posted})` : ''}</span>`;
+            return `<span class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700"><span class="w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0"></span>Posted ${r.accounts_posted ? `(${r.accounts_posted})` : ''}</span>`;
           }
           if (r.status === 'APPROVED') {
-            return `<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#1C1917]"><span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>Pre-rendered (Armed)</span>`;
+            return `<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#1C1917]"><span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>Armed</span>`;
           }
           if (r.status === 'AWAITING_APPROVAL') {
-            return `<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#1C1917]"><span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>Awaiting Approval</span>`;
+            return `<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#1C1917]"><span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>Approval</span>`;
           }
           if (r.status === 'PUBLISHING') {
-            return `<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#1C1917]"><span class="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse shrink-0"></span>Broadcasting</span>`;
-          }
-          if (r.status === 'SKIPPED') {
-            return `<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#A8A29E]"><span class="w-1.5 h-1.5 rounded-full bg-[#A8A29E] shrink-0"></span>Skipped</span>`;
+            return `<span class="inline-flex items-center gap-1.5 text-xs font-medium text-blue-700"><span class="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse shrink-0"></span>Posting</span>`;
           }
           if (r.candidate_id || r.source_handle) {
             return `<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#C86237]"><span class="w-1.5 h-1.5 rounded-full bg-[#C86237] shrink-0"></span>Reel bound</span>`;
           }
-          return `<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#78716C]"><span class="w-1.5 h-1.5 rounded-full bg-[#78716C] shrink-0"></span>Auto-evaluating</span>`;
+          return `<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#78716C]"><span class="w-1.5 h-1.5 rounded-full bg-[#78716C] shrink-0"></span>Scheduled</span>`;
         };
-
-        const runsByDate = {};
-        runs.forEach(r => {
-          const d = r.slot_date || "Upcoming";
-          if (!runsByDate[d]) runsByDate[d] = [];
-          runsByDate[d].push(r);
-        });
 
         const todayStr = new Date().toISOString().slice(0, 10);
         const tomorrowDate = new Date();
@@ -9833,17 +9846,173 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
           return `${dayNames[dt.getDay()]} · ${formatted}`;
         };
 
+        // Group runs by slot_date
+        const runsByDate = {};
+        runs.forEach(r => {
+          const d = r.slot_date || "Upcoming";
+          if (!runsByDate[d]) runsByDate[d] = [];
+          runsByDate[d].push(r);
+        });
+
+        // =====================================================================
+        // MODE A: ALL NICHES & ALL PAGES -> COMPACT TIME-WAVE VIEW (8 ROWS/DAY)
+        // =====================================================================
+        if (isAllMode) {
+          let html = `
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="border-b border-[#D1C7BA] bg-[#F5EFE6] text-[#78716C] font-bold text-[10px] uppercase tracking-wider">
+                    <th class="py-2.5 px-4 w-32">Time (IST)</th>
+                    <th class="py-2.5 px-4">Niches &amp; Connected Pages</th>
+                    <th class="py-2.5 px-4 w-48">Posting Status</th>
+                    <th class="py-2.5 px-4 text-right w-32">Breakdown</th>
+                  </tr>
+                </thead>
+                <tbody>
+          `;
+
+          let waveIdx = 0;
+          Object.keys(runsByDate).forEach(dateStr => {
+            const dayRuns = runsByDate[dateStr];
+            // Group dayRuns by clean time (and exact flag)
+            const waveMap = {};
+            const waveOrder = [];
+            dayRuns.forEach(r => {
+              const isExact = String(r.slot_time || "").startsWith("exact-");
+              const cleanTime = String(r.slot_time || "").replace(/^exact-/, "").split("@")[0];
+              const key = (isExact ? "EXACT|" : "STD|") + cleanTime;
+              if (!waveMap[key]) {
+                waveMap[key] = { cleanTime, isExact, runs: [] };
+                waveOrder.push(key);
+              }
+              waveMap[key].runs.push(r);
+            });
+
+            html += `
+              <tr class="bg-[#FAF8F5] border-y border-[#E8DCD1]">
+                <td colspan="4" class="py-1.5 px-4 text-xs font-bold text-[#1C1917]">
+                  <div class="flex items-center justify-between">
+                    <span>${formatDayHeader(dateStr)}</span>
+                    <span class="text-[11px] font-medium text-[#78716C]">${waveOrder.length} posting waves · ${schedulerNichesList.length} niches</span>
+                  </div>
+                </td>
+              </tr>
+            `;
+
+            waveOrder.forEach(key => {
+              const wave = waveMap[key];
+              const wId = `timelineWave_${waveIdx++}`;
+              const uniqueNiches = new Set(wave.runs.map(r => r.niche_id));
+              let totalPagesInWave = 0;
+              uniqueNiches.forEach(nid => {
+                totalPagesInWave += (nicheMap[nid] ? nicheMap[nid].pages : 0);
+              });
+              const postedNiches = wave.runs.filter(r => r.status === "DONE").length;
+              const armedNiches = wave.runs.filter(r => r.status === "APPROVED" || r.status === "AWAITING_APPROVAL" || r.candidate_id).length;
+              const postingNiches = wave.runs.filter(r => r.status === "PUBLISHING").length;
+
+              let statusBadge = `<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#78716C]"><span class="w-1.5 h-1.5 rounded-full bg-[#78716C]"></span>${wave.runs.length} Niches Scheduled</span>`;
+              if (postedNiches === wave.runs.length && wave.runs.length > 0) {
+                statusBadge = `<span class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700"><span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>All ${postedNiches} Posted</span>`;
+              } else if (postingNiches > 0) {
+                statusBadge = `<span class="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700"><span class="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse"></span>Posting (${postedNiches}/${wave.runs.length})</span>`;
+              } else if (postedNiches > 0) {
+                statusBadge = `<span class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700"><span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>${postedNiches} / ${wave.runs.length} Posted</span>`;
+              } else if (armedNiches > 0) {
+                statusBadge = `<span class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C86237]"><span class="w-1.5 h-1.5 rounded-full bg-[#C86237]"></span>${armedNiches} Ready · ${wave.runs.length - armedNiches} Queued</span>`;
+              }
+
+              // Compact niche pills preview (up to 4 names + "+X more")
+              const nicheList = Array.from(uniqueNiches).map(nid => nicheMap[nid] ? nicheMap[nid].name : nid);
+              const previewText = nicheList.slice(0, 3).join(", ") + (nicheList.length > 3 ? ` +${nicheList.length - 3} more` : "");
+
+              html += `
+                <tr onclick="toggleTimelineWave('${wId}')" class="border-b border-[#E8DCD1]/80 hover:bg-[#FAF5F0]/70 cursor-pointer transition">
+                  <td class="py-2.5 px-4 font-bold text-[#1C1917] tabular-nums font-mono">
+                    <div class="flex items-center gap-1.5">
+                      <span>${wave.cleanTime}</span>
+                      ${wave.isExact ? '<span class="px-1.5 py-0.2 rounded bg-[#C86237]/10 text-[#C86237] font-sans text-[10px] font-bold">EXACT</span>' : ''}
+                    </div>
+                  </td>
+                  <td class="py-2.5 px-4">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="px-2 py-0.5 rounded-md bg-[#FAF8F5] border border-[#D1C7BA] text-[11px] font-bold text-[#1C1917]">${uniqueNiches.size} Niches</span>
+                      <span class="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-700">${totalPagesInWave} Connected Pages</span>
+                      <span class="text-[11px] text-[#78716C] truncate max-w-[280px] hidden md:inline">${previewText}</span>
+                    </div>
+                  </td>
+                  <td class="py-2.5 px-4">${statusBadge}</td>
+                  <td class="py-2.5 px-4 text-right">
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#E8DCD1] bg-white text-[11px] font-semibold text-[#1C1917]">
+                      <span>Niches</span>
+                      <span id="${wId}_chev">▾</span>
+                    </span>
+                  </td>
+                </tr>
+                <tr id="${wId}" class="hidden bg-[#FAF8F5]/80 border-b border-[#D1C7BA]">
+                  <td colspan="4" class="px-4 py-2.5">
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+                      ${wave.runs.map(r => {
+                        const info = nicheMap[r.niche_id] || { name: r.niche_id, icon: "🎯", pages: 0 };
+                        const pageLabel = r.target_account_id ? `@${r.target_account_id}` : `${info.pages} pages`;
+                        return `
+                          <div class="bg-white border border-[#E8DCD1] rounded-lg px-3 py-2 flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                              <div class="flex items-center gap-1.5">
+                                <span class="text-xs font-bold text-[#1C1917] truncate">${info.icon} ${info.name}</span>
+                                <span class="text-[10px] font-semibold text-[#78716C] bg-[#FAF8F5] px-1.5 py-0.5 rounded border border-[#E8DCD1] shrink-0">${pageLabel}</span>
+                              </div>
+                              <div class="mt-0.5 flex items-center gap-2">
+                                ${getStatusDot(r)}
+                                ${r.source_handle ? `<span class="text-[10px] text-[#78716C] truncate">@${r.source_handle}</span>` : ''}
+                              </div>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                              ${r.status === 'PLANNED' ? `
+                                <button onclick="event.stopPropagation(); openAssignReelModal(${r.id}, '${wave.cleanTime}', '${r.slot_date}')" class="px-1.5 py-0.5 rounded text-[10px] font-semibold text-[#1C1917] hover:bg-[#F5EFE6] border border-[#E8DCD1]">Assign</button>
+                                <button onclick="event.stopPropagation(); prepareSlotRunNow(${r.id})" class="px-1.5 py-0.5 rounded text-[10px] font-semibold text-[#C86237] hover:bg-[#FAF5F0] border border-[#E8DCD1]">Run</button>
+                                <button onclick="event.stopPropagation(); skipSlotRun(${r.id})" class="px-1.5 py-0.5 rounded text-[10px] font-medium text-[#78716C] hover:text-red-600" title="Skip">×</button>
+                              ` : ''}
+                            </div>
+                          </div>
+                        `;
+                      }).join("")}
+                    </div>
+                  </td>
+                </tr>
+              `;
+            });
+          });
+
+          html += `</tbody></table></div>`;
+          container.innerHTML = html;
+          return;
+        }
+
+        // =====================================================================
+        // MODE B: SINGLE NICHE OR SINGLE PAGE -> CLEAN 8-ROW TIMELINE
+        // =====================================================================
+        let nextSlotId = null;
+        for (const r of runs) {
+          if (r.status !== 'DONE') {
+            nextSlotId = r.id;
+            break;
+          }
+        }
+
+        const nichePagesCount = schedulerNicheAccounts.length;
         let html = `
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs border-collapse">
               <thead>
-                <tr class="border-b border-[#D1C7BA] bg-[#F5EFE6] text-[#78716C] font-bold text-[11px] uppercase tracking-wider">
-                  <th class="py-3 px-4 w-32">Time (IST)</th>
-                  <th class="py-3 px-4 w-40">Scope</th>
-                  <th class="py-3 px-4 w-40">Status</th>
-                  <th class="py-3 px-4">Candidate</th>
-                  <th class="py-3 px-4 text-right w-16">Score</th>
-                  <th class="py-3 px-4 text-right w-48">Actions</th>
+                <tr class="border-b border-[#D1C7BA] bg-[#F5EFE6] text-[#78716C] font-bold text-[10px] uppercase tracking-wider">
+                  <th class="py-2.5 px-4 w-28">Time (IST)</th>
+                  <th class="py-2.5 px-4 w-40">Scope</th>
+                  <th class="py-2.5 px-4 w-36">Status</th>
+                  <th class="py-2.5 px-4">Candidate</th>
+                  <th class="py-2.5 px-4 text-right w-14">Score</th>
+                  <th class="py-2.5 px-4 text-right w-40">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -9856,7 +10025,7 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
               <td colspan="6" class="py-1.5 px-4 text-xs font-bold text-[#1C1917]">
                 <div class="flex items-center justify-between">
                   <span>${formatDayHeader(dateStr)}</span>
-                  <span class="text-[11px] font-medium text-[#78716C]">${dayRuns.length} scheduled</span>
+                  <span class="text-[11px] font-medium text-[#78716C]">${dayRuns.length} slots</span>
                 </div>
               </td>
             </tr>
@@ -9864,7 +10033,6 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
 
           dayRuns.forEach(r => {
             const isNext = r.id === nextSlotId;
-            const isSkipped = r.status === 'SKIPPED';
             const isExact = String(r.slot_time || "").startsWith("exact-");
             const cleanTime = String(r.slot_time || "").replace(/^exact-/, "").split("@")[0];
             const hasCandidate = !!(r.candidate_id || r.source_handle);
@@ -9872,60 +10040,43 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
             const scoreVal = (r.final_score != null) ? r.final_score.toFixed(1) : null;
 
             const scopePill = r.target_account_id
-              ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-800 truncate max-w-[155px]" title="${r.target_account_id}">@${r.target_account_id}</span>`
-              : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FAF8F5] border border-[#E8DCD1] text-[11px] font-semibold text-[#78716C] truncate max-w-[155px]">${currentSchedulerNiche === "__ALL__" ? `${r.niche_id} (All)` : "All Niche Pages"}</span>`;
+              ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-800 truncate max-w-[150px]">@${r.target_account_id}</span>`
+              : `<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-[#FAF8F5] border border-[#E8DCD1] text-[11px] font-semibold text-[#1C1917]">All ${nichePagesCount} Pages</span>`;
 
-            let candCell = '';
-            if (hasCandidate) {
-              candCell = `
-                <div class="flex items-center gap-2">
-                  <span class="font-semibold text-[#1C1917] truncate">${candHandle}</span>
-                  ${r.permalink ? `<a href="${r.permalink}" target="_blank" class="text-[11px] text-[#78716C] hover:text-[#C86237] hover:underline shrink-0">View ↗</a>` : ''}
-                  ${r.candidate_caption ? `<span class="text-xs text-[#78716C] truncate max-w-[220px] italic hidden sm:inline" title="${r.candidate_caption}">“${r.candidate_caption}”</span>` : ''}
-                </div>
-              `;
-            } else {
-              candCell = `<span class="text-xs text-[#78716C]">Auto AI selection (T-30m)</span>`;
-            }
+            const candCell = hasCandidate
+              ? `<div class="flex items-center gap-2"><span class="font-semibold text-[#1C1917] truncate">${candHandle}</span>${r.permalink ? `<a href="${r.permalink}" target="_blank" class="text-[11px] text-[#78716C] hover:text-[#C86237] hover:underline shrink-0">View ↗</a>` : ''}</div>`
+              : `<span class="text-xs text-[#78716C]">Auto AI selection (T-30m)</span>`;
 
-            const scoreCell = scoreVal ? `<span class="tabular-nums font-mono text-xs font-semibold text-[#1C1917]">${scoreVal}</span>` : `<span class="text-xs text-[#A8A29E] tabular-nums font-mono">—</span>`;
+            const scoreCell = scoreVal ? `<span class="tabular-nums font-mono text-xs font-semibold text-[#1C1917]">${scoreVal}</span>` : `<span class="text-xs text-[#A8A29E] font-mono">—</span>`;
 
             let actionsCell = '<div class="flex items-center justify-end gap-1 whitespace-nowrap">';
             if (r.status === 'PLANNED') {
               actionsCell += `
-                <button onclick="openAssignReelModal(${r.id}, '${cleanTime}', '${r.slot_date}')" class="px-2 py-1 rounded-md text-xs font-semibold text-[#1C1917] hover:bg-[#F5EFE6] transition">Assign</button>
-                <button onclick="prepareSlotRunNow(${r.id})" class="px-2 py-1 rounded-md text-xs font-semibold text-[#C86237] hover:bg-[#FAF5F0] transition">Run now</button>
-                <button onclick="skipSlotRun(${r.id})" class="px-2 py-1 rounded-md text-xs font-medium text-[#78716C] hover:text-red-600 hover:bg-red-50 transition">Skip</button>
+                <button onclick="openAssignReelModal(${r.id}, '${cleanTime}', '${r.slot_date}')" class="px-2 py-0.5 rounded text-[11px] font-semibold text-[#1C1917] hover:bg-[#F5EFE6]">Assign</button>
+                <button onclick="prepareSlotRunNow(${r.id})" class="px-2 py-0.5 rounded text-[11px] font-semibold text-[#C86237] hover:bg-[#FAF5F0]">Run</button>
+                <button onclick="skipSlotRun(${r.id})" class="px-1.5 py-0.5 rounded text-[11px] font-medium text-[#78716C] hover:text-red-600">Skip</button>
               `;
             } else if (r.status === 'AWAITING_APPROVAL') {
               actionsCell += `
-                <button onclick="approveSlotRun(${r.id})" class="px-2 py-1 rounded-md text-xs font-semibold text-[#1E7E34] hover:bg-[#EBF5EE] transition">Approve</button>
-                <button onclick="swapSlotRun(${r.id})" class="px-2 py-1 rounded-md text-xs font-semibold text-[#1C1917] hover:bg-[#F5EFE6] transition">Swap #2</button>
+                <button onclick="approveSlotRun(${r.id})" class="px-2 py-0.5 rounded text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50">Approve</button>
+                <button onclick="swapSlotRun(${r.id})" class="px-2 py-0.5 rounded text-[11px] font-semibold text-[#1C1917] hover:bg-[#F5EFE6]">Swap</button>
               `;
-            } else if (r.status === 'APPROVED') {
-              actionsCell += `<span class="text-xs text-[#78716C]">Armed</span>`;
             } else if (r.status === 'DONE') {
-              actionsCell += `<span class="text-xs text-emerald-700 font-semibold">Complete</span>`;
+              actionsCell += `<span class="text-[11px] text-emerald-700 font-semibold">Complete</span>`;
             } else {
-              actionsCell += `<span class="text-xs text-[#A8A29E]">—</span>`;
+              actionsCell += `<span class="text-[11px] text-[#78716C]">${r.status}</span>`;
             }
             actionsCell += '</div>';
 
-            const rowClass = `border-b border-[#E8DCD1]/70 transition ${isNext ? 'border-l-2 border-l-[#C86237] bg-[#FAF5F0]/60' : (isSkipped ? 'opacity-45 hover:opacity-75' : 'hover:bg-[#FAF8F5]')}`;
-
+            const rowClass = `border-b border-[#E8DCD1]/70 transition ${isNext ? 'border-l-2 border-l-[#C86237] bg-[#FAF5F0]/60' : 'hover:bg-[#FAF8F5]'}`;
             html += `
               <tr class="${rowClass}">
-                <td class="py-2.5 px-4 font-bold text-[#1C1917] tabular-nums font-mono">
-                  <div class="flex items-center gap-1.5">
-                    <span>${cleanTime}</span>
-                    ${isExact ? '<span class="px-1.5 py-0.2 rounded bg-[#C86237]/10 text-[#C86237] font-sans text-[10px] font-bold">EXACT</span>' : ''}
-                  </div>
-                </td>
-                <td class="py-2.5 px-4">${scopePill}</td>
-                <td class="py-2.5 px-4">${getStatusDot(r)}</td>
-                <td class="py-2.5 px-4">${candCell}</td>
-                <td class="py-2.5 px-4 text-right">${scoreCell}</td>
-                <td class="py-2.5 px-4 text-right">${actionsCell}</td>
+                <td class="py-2 px-4 font-bold text-[#1C1917] tabular-nums font-mono">${cleanTime}${isExact ? ' <span class="px-1 rounded bg-[#C86237]/10 text-[#C86237] font-sans text-[9px] font-bold">EXACT</span>' : ''}</td>
+                <td class="py-2 px-4">${scopePill}</td>
+                <td class="py-2 px-4">${getStatusDot(r)}</td>
+                <td class="py-2 px-4">${candCell}</td>
+                <td class="py-2 px-4 text-right">${scoreCell}</td>
+                <td class="py-2 px-4 text-right">${actionsCell}</td>
               </tr>
             `;
           });
