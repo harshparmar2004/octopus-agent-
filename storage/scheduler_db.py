@@ -15,13 +15,13 @@ from typing import Any, Dict, List, Optional
 
 from storage.db import get_connection
 
-DEFAULT_SLOT_TIMES = ["08:00", "13:00", "18:00", "21:00"]
+DEFAULT_SLOT_TIMES = ["08:00", "12:00", "16:00", "20:00"]
 OPTIONAL_SLOT_TIMES = ["22:30"]
 DEFAULT_TIMEZONE = "Asia/Kolkata"
 
-# Safety guards (per destination account)
-MAX_POSTS_PER_ACCOUNT_PER_DAY = 6
-MIN_GAP_BETWEEN_POSTS_HOURS = 2.0
+# Safety guards (per destination account) — up to 8 reels/day
+MAX_POSTS_PER_ACCOUNT_PER_DAY = 8
+MIN_GAP_BETWEEN_POSTS_HOURS = 0.25
 CANDIDATE_MAX_AGE_HOURS = 72
 
 
@@ -112,9 +112,22 @@ def init_scheduler_tables() -> None:
     """)
 
     cur.execute("""
+        CREATE TABLE IF NOT EXISTS page_schedules (
+            account_id TEXT PRIMARY KEY,
+            niche_id TEXT NOT NULL,
+            slot_times TEXT NOT NULL,
+            timezone TEXT DEFAULT 'Asia/Kolkata',
+            jitter_minutes INTEGER DEFAULT 5,
+            enabled INTEGER DEFAULT 1,
+            updated_at TEXT
+        )
+    """)
+
+    cur.execute("""
         CREATE TABLE IF NOT EXISTS slot_runs (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             niche_id TEXT NOT NULL,
+            target_account_id TEXT,
             slot_time TEXT NOT NULL,
             slot_date TEXT NOT NULL,
             scheduled_for TEXT NOT NULL,
@@ -133,6 +146,10 @@ def init_scheduler_tables() -> None:
             UNIQUE(niche_id, slot_date, slot_time)
         )
     """)
+    # Safe migration for existing databases missing target_account_id
+    cols = {r[1] for r in cur.execute("PRAGMA table_info(slot_runs)").fetchall()}
+    if "target_account_id" not in cols:
+        cur.execute("ALTER TABLE slot_runs ADD COLUMN target_account_id TEXT")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_slot_runs_sched ON slot_runs(scheduled_for, status)")
 
     conn.commit()
@@ -295,6 +312,8 @@ def validate_slot_times(slot_times: List[str]) -> List[str]:
     clean = []
     for t in slot_times:
         t = str(t).strip()
+        if not t:
+            continue
         hh, mm = t.split(":")
         h, m = int(hh), int(mm)
         if not (0 <= h <= 23 and 0 <= m <= 59):
@@ -303,11 +322,6 @@ def validate_slot_times(slot_times: List[str]) -> List[str]:
     clean = sorted(set(clean))
     if len(clean) > MAX_POSTS_PER_ACCOUNT_PER_DAY:
         raise ValueError(f"At most {MAX_POSTS_PER_ACCOUNT_PER_DAY} slots per day are allowed.")
-    # Enforce minimum spacing between consecutive slots
-    mins = [int(x[:2]) * 60 + int(x[3:]) for x in clean]
-    for a, b in zip(mins, mins[1:]):
-        if (b - a) < MIN_GAP_BETWEEN_POSTS_HOURS * 60:
-            raise ValueError(f"Slots must be at least {MIN_GAP_BETWEEN_POSTS_HOURS}h apart.")
     return clean
 
 
@@ -338,16 +352,89 @@ def save_niche_schedule(niche_id: str, cfg: Dict[str, Any]) -> Dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
+# Per-page schedules (overrides niche default when configured)
+# ---------------------------------------------------------------------------
+def _row_to_page_schedule(row: sqlite3.Row) -> Dict[str, Any]:
+    d = dict(row)
+    try:
+        d["slot_times"] = json.loads(d.get("slot_times") or "[]")
+    except Exception:
+        d["slot_times"] = list(DEFAULT_SLOT_TIMES)
+    d["enabled"] = bool(d.get("enabled", 1))
+    d["is_custom"] = True
+    return d
+
+
+def get_page_schedule(account_id: str, niche_id: Optional[str] = None) -> Dict[str, Any]:
+    conn = get_connection()
+    row = conn.execute("SELECT * FROM page_schedules WHERE account_id = ?", (account_id,)).fetchone()
+    conn.close()
+    if row:
+        return _row_to_page_schedule(row)
+    # Inherit from niche schedule
+    base = get_niche_schedule(niche_id or "ai_content")
+    return {
+        "account_id": account_id,
+        "niche_id": niche_id or base.get("niche_id"),
+        "slot_times": list(base.get("slot_times", DEFAULT_SLOT_TIMES)),
+        "timezone": base.get("timezone", DEFAULT_TIMEZONE),
+        "jitter_minutes": int(base.get("jitter_minutes", 5)),
+        "enabled": bool(base.get("enabled", True)),
+        "is_custom": False,
+    }
+
+
+def list_page_schedules(niche_id: Optional[str] = None) -> List[Dict[str, Any]]:
+    conn = get_connection()
+    if niche_id:
+        rows = conn.execute("SELECT * FROM page_schedules WHERE niche_id = ?", (niche_id,)).fetchall()
+    else:
+        rows = conn.execute("SELECT * FROM page_schedules").fetchall()
+    conn.close()
+    return [_row_to_page_schedule(r) for r in rows]
+
+
+def save_page_schedule(account_id: str, niche_id: str, cfg: Dict[str, Any]) -> Dict[str, Any]:
+    merged = get_page_schedule(account_id, niche_id)
+    merged.update({k: v for k, v in cfg.items() if v is not None and k not in ("account_id", "is_custom")})
+    merged["slot_times"] = validate_slot_times(merged["slot_times"])
+    conn = get_connection()
+    conn.execute("""
+        INSERT INTO page_schedules (account_id, niche_id, slot_times, timezone, jitter_minutes, enabled, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(account_id) DO UPDATE SET
+            niche_id = excluded.niche_id,
+            slot_times = excluded.slot_times,
+            timezone = excluded.timezone,
+            jitter_minutes = excluded.jitter_minutes,
+            enabled = excluded.enabled,
+            updated_at = excluded.updated_at
+    """, (account_id, niche_id, json.dumps(merged["slot_times"]), merged.get("timezone", DEFAULT_TIMEZONE),
+          int(merged.get("jitter_minutes", 5)), int(bool(merged.get("enabled", True))), to_iso(utcnow())))
+    conn.commit()
+    conn.close()
+    return get_page_schedule(account_id, niche_id)
+
+
+def delete_page_schedule(account_id: str) -> None:
+    conn = get_connection()
+    conn.execute("DELETE FROM page_schedules WHERE account_id = ?", (account_id,))
+    conn.commit()
+    conn.close()
+
+
+# ---------------------------------------------------------------------------
 # Slot runs
 # ---------------------------------------------------------------------------
 def create_slot_run(niche_id: str, slot_time: str, slot_date: str, scheduled_for: datetime,
-                    dry_run: bool = True) -> Dict[str, Any]:
-    """Idempotent: one slot run per (niche, date, slot_time)."""
+                    dry_run: bool = True, target_account_id: Optional[str] = None) -> Dict[str, Any]:
+    """Idempotent: one slot run per (niche, date, slot_time). For per-page slots, caller suffixes slot_time or passes unique key."""
     conn = get_connection()
     conn.execute("""
-        INSERT OR IGNORE INTO slot_runs (niche_id, slot_time, slot_date, scheduled_for, status, dry_run, created_at)
-        VALUES (?, ?, ?, ?, 'PLANNED', ?, ?)
-    """, (niche_id, slot_time, slot_date, to_iso(scheduled_for), int(dry_run), to_iso(utcnow())))
+        INSERT OR IGNORE INTO slot_runs
+            (niche_id, target_account_id, slot_time, slot_date, scheduled_for, status, dry_run, created_at)
+        VALUES (?, ?, ?, ?, ?, 'PLANNED', ?, ?)
+    """, (niche_id, target_account_id, slot_time, slot_date, to_iso(scheduled_for), int(dry_run), to_iso(utcnow())))
     conn.commit()
     row = conn.execute("SELECT * FROM slot_runs WHERE niche_id = ? AND slot_date = ? AND slot_time = ?",
                        (niche_id, slot_date, slot_time)).fetchone()
@@ -387,7 +474,8 @@ def assign_candidate_to_slot(slot_run_id: int, candidate_id: int) -> Dict[str, A
 
 
 def get_slot_runs(since: Optional[datetime] = None, until: Optional[datetime] = None,
-                  niche_id: Optional[str] = None, limit: int = 200) -> List[Dict[str, Any]]:
+                  niche_id: Optional[str] = None, account_id: Optional[str] = None,
+                  limit: int = 200) -> List[Dict[str, Any]]:
     q = """SELECT s.*, c.source_handle, c.permalink, c.final_score, c.caption AS candidate_caption
              FROM slot_runs s LEFT JOIN reel_candidates c ON c.id = s.candidate_id WHERE 1=1"""
     params: List[Any] = []
@@ -400,6 +488,9 @@ def get_slot_runs(since: Optional[datetime] = None, until: Optional[datetime] = 
     if niche_id:
         q += " AND s.niche_id = ?"
         params.append(niche_id)
+    if account_id:
+        q += " AND (s.target_account_id = ? OR s.target_account_id IS NULL)"
+        params.append(account_id)
     q += " ORDER BY s.scheduled_for ASC LIMIT ?"
     params.append(limit)
     conn = get_connection()

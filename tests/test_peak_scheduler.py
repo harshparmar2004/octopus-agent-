@@ -136,9 +136,9 @@ class TestPeakSchedulerSuite:
         assert "duration" in reason_d
 
     def test_04_niche_schedule_validation_and_ist_slots(self):
-        """Verifies default peak slots (08:00, 13:00, 18:00, 21:00 IST) and spacing constraints."""
+        """Verifies default peak slots (IST) and flexible custom timestamp validation."""
         sched = get_niche_schedule("unconfigured_test_niche")
-        assert "18:00" in sched["slot_times"]
+        assert len(sched["slot_times"]) == 4
         assert sched["timezone"] == "Asia/Kolkata"
 
         # Update with valid 4 slots
@@ -149,9 +149,13 @@ class TestPeakSchedulerSuite:
         assert updated["jitter_minutes"] == 6
         assert len(updated["slot_times"]) == 4
 
-        # Enforce >= 2.0 hours gap: attempt slots with 1 hour gap should raise ValueError
+        # Custom close timestamps (e.g. 18:00 and 19:00) are now allowed for flexible user scheduling
+        close_saved = save_niche_schedule("test_sched_niche", {"slot_times": ["18:00", "19:00"]})
+        assert close_saved["slot_times"] == ["18:00", "19:00"]
+
+        # Invalid HH:MM must raise ValueError
         with pytest.raises(ValueError):
-            save_niche_schedule("test_sched_niche", {"slot_times": ["18:00", "19:00"]})
+            save_niche_schedule("test_sched_niche", {"slot_times": ["25:99"]})
 
     def test_05_account_guard_daily_cap_and_spacing(self):
         """Verifies account guard prevents posting if daily cap reached or last post was too recent."""
@@ -208,21 +212,44 @@ class TestPeakSchedulerSuite:
         assert res.status_code == 200
         assert "slot_runs" in res.json()
 
-    def test_08_six_slots_maximum_and_assignment(self):
-        """Verifies exactly 6 slots/day can be saved (with >= 2.0h spacing) and >6 is rejected."""
-        # Valid 6 slots with 2.0h-2.5h spacing across 08:00 to 22:30
-        six_slots = ["08:00", "11:00", "14:00", "17:00", "20:00", "22:30"]
-        saved = save_niche_schedule("six_slot_niche", {"slot_times": six_slots})
-        assert len(saved["slot_times"]) == 6
-        assert saved["slot_times"] == six_slots
+    def test_08_eight_slots_maximum_page_override_and_exact_timestamp(self):
+        """Verifies up to 8 slots/day can be saved, >8 is rejected, per-page overrides work, and exact timestamps work."""
+        eight_slots = ["07:00", "09:30", "12:00", "14:30", "17:00", "19:30", "21:30", "23:00"]
+        saved = save_niche_schedule("eight_slot_niche", {"slot_times": eight_slots})
+        assert len(saved["slot_times"]) == 8
+        assert saved["slot_times"] == eight_slots
 
-        # Attempting 7 slots must raise ValueError
-        seven_slots = ["08:00", "10:30", "13:00", "15:30", "18:00", "20:30", "23:00"]
+        # Attempting 9 slots must raise ValueError
+        nine_slots = eight_slots + ["23:45"]
         with pytest.raises(ValueError):
-            save_niche_schedule("six_slot_niche", {"slot_times": seven_slots})
+            save_niche_schedule("eight_slot_niche", {"slot_times": nine_slots})
+
+        # Per-page schedule override via API
+        res_pg = client.put("/api/accounts/test_page_01/schedule", json={
+            "niche_id": "eight_slot_niche",
+            "slot_times": ["08:15", "13:45", "20:05"]
+        })
+        assert res_pg.status_code == 200
+        assert res_pg.json()["schedule"]["is_custom"] is True
+        assert res_pg.json()["schedule"]["slot_times"] == ["08:15", "13:45", "20:05"]
+
+        # Reset page schedule back to niche default
+        res_del = client.delete("/api/accounts/test_page_01/schedule?niche_id=eight_slot_niche")
+        assert res_del.status_code == 200
+        assert res_del.json()["schedule"]["is_custom"] is False
+
+        # Exact one-off timestamp scheduling via API (in IST)
+        from zoneinfo import ZoneInfo
+        future_dt = datetime.now(ZoneInfo("Asia/Kolkata")) + timedelta(hours=4)
+        res_exact = client.post("/api/schedule/custom-slot", json={
+            "niche_id": "information",
+            "slot_date": future_dt.date().isoformat(),
+            "slot_time": future_dt.strftime("%H:%M")
+        })
+        assert res_exact.status_code == 200
+        assert res_exact.json()["slot_run"]["slot_time"].startswith("exact-")
 
         # Test candidate assignment API endpoint
-        # First ensure a slot run exists
         upcoming = client.get("/api/schedule/upcoming?niche_id=information&hours=48").json()
         slot_runs = upcoming.get("slot_runs", [])
         if not slot_runs:
@@ -231,11 +258,9 @@ class TestPeakSchedulerSuite:
             slot_runs = client.get("/api/schedule/upcoming?niche_id=information&hours=48").json()["slot_runs"]
         
         target_slot_id = slot_runs[0]["id"]
-        # Ensure a candidate exists
         cands = client.get("/api/candidates?niche_id=information").json()["candidates"]
         cand_id = cands[0]["id"]
 
-        # Assign candidate to slot
         res = client.post(f"/api/schedule/slot/{target_slot_id}/assign", json={"candidate_id": cand_id})
         assert res.status_code == 200
         data = res.json()

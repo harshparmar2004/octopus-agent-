@@ -2853,209 +2853,195 @@
       </section>
 
       <!-- ==================== TAB: PEAK-TIME SCHEDULER & CANDIDATE POOL ==================== -->
-      <section id="view_scheduler" class="max-w-[1200px] mx-auto space-y-12 py-2 hidden">
-        
-        <!-- SECTION 1: HEADER & PRIMARY CONTROLS (Single row + subtle secondary bar) -->
-        <header class="space-y-3">
-          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-[#E8DCD1]">
-            <div class="min-w-0">
-              <h1 class="text-[24px] font-semibold tracking-tight text-[#1C1917] leading-tight">Peak-Time Scheduler</h1>
-              <p class="text-xs text-[#78716C] mt-0.5 truncate max-w-xl">
-                Automated peak-hour reel publication staggered across accounts with anti-burst safety guards.
-              </p>
+      <section id="view_scheduler" class="hidden">
+        <div class="bg-white border border-[#D1C7BA] rounded-2xl shadow-sm p-5 space-y-4">
+
+          <!-- ROW 1: SLIM SINGLE-LINE HEADER + NICHE & PAGE SELECTORS -->
+          <div class="flex flex-wrap xl:flex-nowrap items-center justify-between gap-3 pb-3.5 border-b border-[#E8DCD1]">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-base shrink-0">📅</span>
+              <h2 class="text-[15px] font-bold text-[#1C1917] tracking-tight whitespace-nowrap">Schedule &amp; Posting Timestamps</h2>
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#FAF5F0] text-[#C86237] border border-[#E8DCD1] whitespace-nowrap">Max 8/Day</span>
+              <span id="schedulerDryRunStatusBadge" class="hidden"></span>
             </div>
 
-            <!-- Header Controls: Pod Selector, Refresh, Primary Action -->
-            <div class="flex items-center gap-2.5 flex-wrap">
-              <div class="flex items-center gap-1.5 text-xs text-[#78716C]">
-                <label for="schedulerNicheSelect" class="font-medium text-[11px] uppercase tracking-wider">Pod:</label>
-                <select id="schedulerNicheSelect" onchange="onSchedulerNicheChanged()" class="h-8 pl-2.5 pr-7 rounded-[6px] border border-[#E8DCD1] bg-white text-xs font-semibold text-[#1C1917] focus:outline-hidden focus:ring-2 focus:ring-[#D97B3F] cursor-pointer">
-                  <option value="information">Information &amp; Infotainment</option>
-                  <option value="quantum">Quantum Physics</option>
-                  <option value="ai">Generative AI</option>
-                  <option value="robotics">Robotics</option>
-                  <option value="space">Space Exploration</option>
-                  <option value="biotech">BioTech</option>
-                  <option value="parties">Parties &amp; EDM</option>
-                  <option value="organizing">Home Organizing</option>
-                  <option value="fashion">Fashion &amp; Beauty</option>
+            <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+              <div class="flex items-center gap-1.5">
+                <label for="schedulerNicheSelect" class="text-[10px] font-bold uppercase tracking-wider text-[#78716C]">Niche</label>
+                <select id="schedulerNicheSelect" onchange="onSchedulerNicheChanged()" class="h-8 pl-2.5 pr-7 rounded-lg border border-[#D1C7BA] bg-[#FAF8F5] text-xs font-semibold text-[#1C1917] focus:outline-hidden focus:ring-1 focus:ring-[#C86237] cursor-pointer max-w-[200px]">
+                  <option value="">Loading...</option>
                 </select>
               </div>
 
-              <button type="button" onclick="loadSchedulerView()" class="h-8 px-2.5 rounded-[6px] border border-[#E8DCD1] bg-white hover:bg-[#F5F2EB] text-xs font-medium text-[#1C1917] transition flex items-center gap-1.5 focus:outline-hidden focus:ring-2 focus:ring-[#D97B3F]" title="Refresh Schedule and Pool">
-                <span>↻</span>
-                <span>Refresh</span>
-              </button>
-
-              <button type="button" onclick="switchTab('ingest')" class="h-8 px-3.5 rounded-[6px] bg-[#D97B3F] hover:bg-[#C86237] text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-2xs focus:outline-hidden focus:ring-2 focus:ring-[#D97B3F]">
-                <span>⚡</span>
-                <span>New Reel Fanout</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Secondary Toolbar: Secondary actions & operational status -->
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#78716C]">
-            <div class="flex items-center gap-2 text-[11px]">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-              <span class="font-medium text-[#1C1917]">Peak Scheduler Active</span>
-              <span class="text-[#E8DCD1]">·</span>
-              <span id="schedulerDryRunStatusBadge" class="text-amber-700">Dry-Run Simulation: pre-renders without live publishing</span>
-            </div>
-
-            <div class="flex items-center gap-2">
-              <button type="button" onclick="triggerHarvestNow()" class="h-7 px-2.5 rounded-[6px] text-xs font-medium text-[#1C1917] hover:bg-[#F5F2EB] border border-[#E8DCD1] bg-white transition flex items-center gap-1">
-                <span>🌾</span> Harvest Sources
-              </button>
-              <button type="button" onclick="triggerRunSlotNow()" class="h-7 px-2.5 rounded-[6px] text-xs font-medium text-[#1C1917] hover:bg-[#F5F2EB] border border-[#E8DCD1] bg-white transition flex items-center gap-1">
-                <span>⚡</span> Run Slot Now (Test)
-              </button>
-              <button type="button" onclick="openScheduleEditorModal()" class="h-7 px-2.5 rounded-[6px] text-xs font-medium text-[#78716C] hover:text-[#1C1917] hover:bg-[#F5F2EB] border border-[#E8DCD1] bg-white transition flex items-center gap-1">
-                <span>⚙️</span> Edit Timing
-              </button>
-            </div>
-          </div>
-        </header>
-
-        <!-- SECTION 2: SUMMARY STRIP (Single row, 4 columns, vertical hairlines, NO BOXES) -->
-        <div class="grid grid-cols-2 md:grid-cols-4 border-y border-[#E8DCD1] py-4">
-          <div class="px-4 border-r border-[#E8DCD1] first:pl-0">
-            <div class="text-[11px] font-medium tracking-wider text-[#78716C] uppercase">Daily Slots</div>
-            <div id="stat_slot_count" class="text-[24px] font-semibold text-[#1C1917] tabular-nums mt-1 leading-tight">4 / 6 Active</div>
-            <div id="stat_slot_times_list" class="text-xs text-[#78716C] mt-1 tabular-nums truncate">08:00 · 13:00 · 18:00 · 21:00 IST</div>
-          </div>
-
-          <div class="px-4 border-r border-[#E8DCD1]">
-            <div class="text-[11px] font-medium tracking-wider text-[#78716C] uppercase">Stagger &amp; Jitter</div>
-            <div class="text-[24px] font-semibold text-[#1C1917] tabular-nums mt-1 leading-tight">Balanced 30–45s</div>
-            <div class="text-xs text-[#78716C] mt-1">±8m niche variance (anti-burst)</div>
-          </div>
-
-          <div class="px-4 border-r border-[#E8DCD1]">
-            <div class="text-[11px] font-medium tracking-wider text-[#78716C] uppercase">Candidate Pool</div>
-            <div id="stat_candidate_pool_size" class="text-[24px] font-semibold text-[#1C1917] tabular-nums mt-1 leading-tight">-- Re-Ranked</div>
-            <div class="text-xs text-[#78716C] mt-1">Ranked by AI velocity &amp; niche-fit</div>
-          </div>
-
-          <div class="px-4 last:pr-0">
-            <div class="text-[11px] font-medium tracking-wider text-[#78716C] uppercase">Safety Cap</div>
-            <div class="text-[24px] font-semibold text-[#1C1917] tabular-nums mt-1 leading-tight">6 Posts / Day</div>
-            <div class="text-xs text-[#78716C] mt-1">≥ 2.0h spacing guard enforced</div>
-          </div>
-        </div>
-
-        <!-- SECTION 3: SCHEDULE SETTINGS (Inline slot times list, segmented presets, compact add) -->
-        <div class="space-y-4">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-[#E8DCD1]">
-            <div>
-              <h2 class="text-base font-semibold text-[#1C1917]">Daily Cadence &amp; Slot Times</h2>
-              <p class="text-xs text-[#78716C]">Daily publication schedule for this pod (minimum 2.0h gap between slots, up to 6 slots daily).</p>
-            </div>
-
-            <!-- Segmented Control for Presets -->
-            <div class="flex items-center gap-2">
-              <span class="text-[11px] font-medium text-[#78716C] uppercase tracking-wider">Presets:</span>
-              <div id="cadenceSegmentedControl" class="inline-flex rounded-[6px] border border-[#E8DCD1] bg-white p-0.5 text-xs">
-                <button type="button" onclick="applyCadencePreset(2)" class="px-2.5 py-1 rounded-[4px] font-medium text-[#78716C] hover:text-[#1C1917] transition cadence-seg-btn" data-preset="2">2x</button>
-                <button type="button" onclick="applyCadencePreset(3)" class="px-2.5 py-1 rounded-[4px] font-medium text-[#78716C] hover:text-[#1C1917] transition cadence-seg-btn" data-preset="3">3x</button>
-                <button type="button" onclick="applyCadencePreset(4)" class="px-2.5 py-1 rounded-[4px] font-medium text-[#78716C] hover:text-[#1C1917] transition cadence-seg-btn" data-preset="4">4x</button>
-                <button type="button" onclick="applyCadencePreset(6)" class="px-2.5 py-1 rounded-[4px] font-medium text-[#78716C] hover:text-[#1C1917] transition cadence-seg-btn" data-preset="6">6x (Max)</button>
+              <div class="flex items-center gap-1.5">
+                <label for="schedulerPageSelect" class="text-[10px] font-bold uppercase tracking-wider text-[#78716C]">Page</label>
+                <select id="schedulerPageSelect" onchange="onSchedulerPageChanged()" class="h-8 pl-2.5 pr-7 rounded-lg border border-[#D1C7BA] bg-[#FAF8F5] text-xs font-semibold text-[#1C1917] focus:outline-hidden focus:ring-1 focus:ring-[#C86237] cursor-pointer max-w-[200px]">
+                  <option value="">All Pages in Niche</option>
+                </select>
               </div>
+
+              <button type="button" onclick="openScheduleEditorModal()" class="h-8 w-8 rounded-lg border border-[#D1C7BA] bg-white hover:bg-[#FAF8F5] text-xs text-[#1C1917] transition flex items-center justify-center shrink-0" title="Advanced Jitter &amp; Score Settings">
+                ⚙️
+              </button>
             </div>
           </div>
 
-          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 py-1">
-            <!-- Inline Slot Times List (No chips! Just clean text with hover remove x) -->
-            <div class="flex items-center gap-2 flex-wrap" id="cadenceSlotPills">
-              <!-- Rendered dynamically as "08:00 · 11:00 · 14:00 · 17:00 · 20:00 · 22:30" -->
+          <!-- ROW 2: NARROW COMPACT KPI STRIP (Matching Sources & Accounts) -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="bg-white border border-[#D1C7BA] rounded-xl px-3.5 py-2.5 shadow-2xs">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-[#78716C]">Daily Slots</span>
+                <span class="text-xs">🕒</span>
+              </div>
+              <div id="stat_slot_count" class="text-xl font-extrabold text-[#1C1917] tabular-nums mt-0.5 leading-snug">4 / 8</div>
+              <div id="stat_slot_times_list" class="text-[11px] text-[#78716C] font-mono truncate">08:00 · 12:00 · 16:00 · 20:00</div>
             </div>
 
-            <!-- Compact Inline Time Input + Add + Save -->
-            <div class="flex items-center gap-2 shrink-0">
-              <div class="inline-flex items-center rounded-[6px] border border-[#E8DCD1] bg-white h-8 overflow-hidden">
-                <span class="px-2 text-[11px] font-medium text-[#78716C] bg-[#FAF8F5] border-r border-[#E8DCD1]">Time</span>
-                <input type="time" id="newSlotTimeInput" value="15:00" class="h-full px-2 text-xs font-mono font-medium text-[#1C1917] bg-transparent focus:outline-hidden">
-                <button type="button" onclick="addNewSlotTime()" class="h-full px-2.5 text-xs font-medium text-[#1C1917] hover:bg-[#F5F2EB] border-l border-[#E8DCD1] transition">
-                  + Add
+            <div class="bg-white border border-[#D1C7BA] rounded-xl px-3.5 py-2.5 shadow-2xs">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-[#78716C]">Target Scope</span>
+                <span class="text-xs">🎯</span>
+              </div>
+              <div id="stat_target_scope" class="text-lg font-extrabold text-[#C86237] truncate mt-0.5 leading-snug">All Pages</div>
+              <div id="stat_scope_sub" class="text-[11px] text-[#78716C] truncate">Niche-wide default</div>
+            </div>
+
+            <div class="bg-white border border-[#D1C7BA] rounded-xl px-3.5 py-2.5 shadow-2xs">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-[#78716C]">Candidate Pool</span>
+                <span class="text-xs">✨</span>
+              </div>
+              <div id="stat_candidate_pool_size" class="text-xl font-extrabold text-[#1C1917] tabular-nums mt-0.5 leading-snug">0 Re-Ranked</div>
+              <div class="text-[11px] text-[#78716C] truncate">AI velocity &amp; niche-fit</div>
+            </div>
+
+            <div class="bg-white border border-[#D1C7BA] rounded-xl px-3.5 py-2.5 shadow-2xs">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-[#78716C]">Daily Capacity</span>
+                <span class="text-xs">⚡</span>
+              </div>
+              <div class="text-xl font-extrabold text-emerald-700 tabular-nums mt-0.5 leading-snug">8 Reels / Day</div>
+              <div class="text-[11px] text-[#78716C] truncate">Per niche &amp; individual page</div>
+            </div>
+          </div>
+
+          <!-- ROW 3: SLIM DAILY RECURRING TIMESTAMPS STRIP (UP TO 8 / DAY) -->
+          <div class="bg-[#FAF8F5] border border-[#E8DCD1] rounded-xl px-4 py-3 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs font-bold text-[#1C1917]">Daily Timestamps (IST)</span>
+                <span id="cadenceScopeBadge" class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white border border-[#D1C7BA] text-[#C86237]">Niche-Wide</span>
+              </div>
+
+              <div class="flex items-center gap-2 flex-wrap">
+                <div id="cadenceSegmentedControl" class="inline-flex rounded-lg border border-[#D1C7BA] bg-white p-0.5 text-[11px]">
+                  <button type="button" onclick="applyCadencePreset(2)" class="px-2 py-0.5 rounded-md font-medium text-[#78716C] hover:text-[#1C1917] transition cadence-seg-btn" data-preset="2">2x</button>
+                  <button type="button" onclick="applyCadencePreset(4)" class="px-2 py-0.5 rounded-md font-medium text-[#78716C] hover:text-[#1C1917] transition cadence-seg-btn" data-preset="4">4x</button>
+                  <button type="button" onclick="applyCadencePreset(6)" class="px-2 py-0.5 rounded-md font-medium text-[#78716C] hover:text-[#1C1917] transition cadence-seg-btn" data-preset="6">6x</button>
+                  <button type="button" onclick="applyCadencePreset(8)" class="px-2 py-0.5 rounded-md font-medium text-[#78716C] hover:text-[#1C1917] transition cadence-seg-btn" data-preset="8">8x</button>
+                </div>
+
+                <div class="inline-flex items-center rounded-lg border border-[#D1C7BA] bg-white h-7 overflow-hidden">
+                  <input type="time" id="newSlotTimeInput" value="15:00" class="h-full px-2 text-xs font-mono font-semibold text-[#1C1917] bg-transparent focus:outline-hidden">
+                  <button type="button" onclick="addNewSlotTime()" class="h-full px-2.5 text-[11px] font-bold text-[#C86237] hover:bg-[#FAF5F0] border-l border-[#E8DCD1] transition">
+                    + Add
+                  </button>
+                </div>
+
+                <button type="button" onclick="resetPageScheduleToDefault()" id="btnResetPageSchedule" class="hidden h-7 px-2.5 rounded-lg border border-[#D1C7BA] bg-white hover:bg-red-50 hover:text-red-700 text-[11px] font-semibold text-[#78716C] transition">
+                  Reset Default
+                </button>
+                <button type="button" onclick="applyCadenceToAllNiches()" id="btnApplyAllNiches" class="h-7 px-2.5 rounded-lg border border-[#D1C7BA] bg-white hover:bg-[#F5EFE6] text-[11px] font-semibold text-[#1C1917] transition" title="Apply these timestamps to every niche">
+                  Apply All Niches
+                </button>
+                <button type="button" onclick="saveCadenceChanges()" id="btnSaveCadence" disabled class="h-7 px-3 rounded-lg bg-white border border-[#D1C7BA] text-[11px] font-semibold text-[#78716C] opacity-40 cursor-not-allowed transition">
+                  Save
                 </button>
               </div>
+            </div>
 
-              <button type="button" onclick="saveCadenceChanges()" id="btnSaveCadence" disabled class="h-8 px-3.5 rounded-[6px] bg-white border border-[#E8DCD1] text-xs font-medium text-[#78716C] opacity-40 cursor-not-allowed transition shadow-2xs">
-                Save Daily Times
-              </button>
+            <!-- Narrow Timestamp Chips (#1..#8) -->
+            <div class="flex items-center gap-1.5 flex-wrap" id="cadenceSlotPills">
+              <!-- Rendered dynamically -->
             </div>
           </div>
-        </div>
 
-        <!-- SECTION 4: 24-HOUR PEAK POSTING TIMELINE (List/Table, sticky day headers, NO CARD WALL) -->
-        <div class="space-y-3">
-          <div class="flex items-center justify-between pb-2 border-b border-[#E8DCD1]">
-            <div>
-              <h2 class="text-base font-semibold text-[#1C1917]">24-Hour Peak Posting Timeline (IST)</h2>
-              <p class="text-xs text-[#78716C]">Shows the next planned execution slots for this niche, assigned AI candidates, and approval state.</p>
-            </div>
-            <button type="button" onclick="loadSchedulerUpcoming()" class="text-xs font-medium text-[#D97B3F] hover:underline flex items-center gap-1">
-              ↻ Refresh Schedule
+          <!-- ROW 4: SLIM SINGLE-BAR EXACT TIMESTAMP SCHEDULER -->
+          <div class="bg-white border border-[#D1C7BA] rounded-xl px-4 py-2.5 flex flex-wrap lg:flex-nowrap items-center gap-2">
+            <span class="text-xs font-bold text-[#1C1917] whitespace-nowrap flex items-center gap-1.5 mr-1">
+              <span>⏰</span> Exact Post:
+            </span>
+            <input type="date" id="exactSlotDate" class="h-8 px-2 rounded-lg border border-[#D1C7BA] bg-[#FAF8F5] text-xs font-mono font-semibold text-[#1C1917] focus:outline-hidden focus:ring-1 focus:ring-[#C86237] w-36 shrink-0">
+            <input type="time" id="exactSlotTime" class="h-8 px-2 rounded-lg border border-[#D1C7BA] bg-[#FAF8F5] text-xs font-mono font-semibold text-[#1C1917] focus:outline-hidden focus:ring-1 focus:ring-[#C86237] w-28 shrink-0">
+            <input type="text" id="exactSlotReelUrl" placeholder="Optional Reel URL (blank = Auto Top AI Candidate)" class="h-8 px-3 rounded-lg border border-[#D1C7BA] bg-[#FAF8F5] text-xs text-[#1C1917] placeholder-[#A8A29E] focus:outline-hidden focus:ring-1 focus:ring-[#C86237] flex-1 min-w-[180px]">
+            <button type="button" onclick="scheduleExactTimestamp()" id="btnScheduleExact" class="h-8 px-3.5 rounded-lg bg-[#C86237] hover:bg-[#B2522B] text-white text-xs font-bold transition shadow-2xs whitespace-nowrap shrink-0">
+              Schedule Post
             </button>
           </div>
 
-          <!-- Timeline Container (Rendered as structured list with sticky day headers) -->
-          <div id="schedulerTimelineContainer" class="border border-[#E8DCD1] rounded-[6px] bg-white overflow-hidden">
-            <!-- Skeleton Rows Placeholder while loading -->
-            <div class="p-4 space-y-3">
-              <div class="h-8 bg-[#E8DCD1]/20 rounded-[4px] animate-pulse"></div>
-              <div class="h-8 bg-[#E8DCD1]/15 rounded-[4px] animate-pulse"></div>
-              <div class="h-8 bg-[#E8DCD1]/20 rounded-[4px] animate-pulse"></div>
-              <div class="h-8 bg-[#E8DCD1]/15 rounded-[4px] animate-pulse"></div>
-            </div>
-          </div>
-        </div>
-
-        <!-- SECTION 5: AI REEL CANDIDATE POOL (Calm flat table with 1px hairlines) -->
-        <div class="space-y-3">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-[#E8DCD1]">
-            <div>
-              <h2 class="text-base font-semibold text-[#1C1917]">AI Reel Candidate Pool</h2>
-              <p class="text-xs text-[#78716C]">Every harvested reel is ranked 0–100 using engagement velocity, freshness, and LLM niche-fit.</p>
+          <!-- ROW 5: UPCOMING POSTING TIMELINE TABLE -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-[#78716C]">Upcoming Posting Timeline (IST · 48h)</h3>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="triggerHarvestNow()" class="h-7 px-2.5 rounded-lg border border-[#D1C7BA] bg-white hover:bg-[#FAF8F5] text-[11px] font-semibold text-[#1C1917] transition">
+                  🌾 Harvest
+                </button>
+                <button type="button" onclick="triggerRunSlotNow()" class="h-7 px-2.5 rounded-lg border border-[#D1C7BA] bg-white hover:bg-[#FAF8F5] text-[11px] font-semibold text-[#C86237] transition">
+                  ⚡ Run Now
+                </button>
+                <button type="button" onclick="loadSchedulerUpcoming()" class="h-7 px-2 rounded-lg border border-[#D1C7BA] bg-white hover:bg-[#FAF8F5] text-[11px] font-semibold text-[#78716C] hover:text-[#1C1917] transition" title="Refresh Timeline">
+                  ↻
+                </button>
+              </div>
             </div>
 
-            <!-- Segmented Filter Control -->
-            <div class="inline-flex rounded-[6px] border border-[#E8DCD1] bg-white p-0.5 text-xs">
-              <button onclick="filterCandidates('ALL')" class="cand-filter-btn px-2.5 py-1 rounded-[4px] font-semibold bg-white border border-[#E8DCD1] text-[#1C1917] shadow-2xs transition" data-filter="ALL">All</button>
-              <button onclick="filterCandidates('SCORED')" class="cand-filter-btn px-2.5 py-1 rounded-[4px] font-medium text-[#78716C] hover:text-[#1C1917] transition" data-filter="SCORED">Scored</button>
-              <button onclick="filterCandidates('SELECTED')" class="cand-filter-btn px-2.5 py-1 rounded-[4px] font-medium text-[#78716C] hover:text-[#1C1917] transition" data-filter="SELECTED">Selected</button>
-              <button onclick="filterCandidates('PUBLISHED')" class="cand-filter-btn px-2.5 py-1 rounded-[4px] font-medium text-[#78716C] hover:text-[#1C1917] transition" data-filter="PUBLISHED">Published</button>
+            <div id="schedulerTimelineContainer" class="border border-[#D1C7BA] rounded-xl bg-white overflow-hidden">
+              <div class="p-3 text-center text-xs text-[#78716C]">Loading timeline...</div>
             </div>
           </div>
 
-          <!-- Flat Candidate Table -->
-          <div class="border border-[#E8DCD1] rounded-[6px] bg-white overflow-hidden">
-            <div class="overflow-x-auto">
-              <table class="w-full text-left text-xs">
-                <thead class="bg-[#FAF8F5] border-b border-[#E8DCD1] text-[11px] text-[#78716C] uppercase font-medium tracking-wider">
-                  <tr>
-                    <th class="px-4 py-2.5 w-24">Rank &amp; Score</th>
-                    <th class="px-4 py-2.5">Source &amp; Reel</th>
-                    <th class="px-4 py-2.5 w-28">Engagement</th>
-                    <th class="px-4 py-2.5">Score Breakdown (Velocity / Fresh / Niche)</th>
-                    <th class="px-4 py-2.5 w-28">Status</th>
-                    <th class="px-4 py-2.5 text-right w-24">Actions</th>
-                  </tr>
-                </thead>
-                <tbody id="candidatesTableBody" class="divide-y divide-[#E8DCD1]/60">
-                  <tr>
-                    <td colspan="6" class="px-4 py-8 text-center text-xs text-[#78716C]">Loading candidate pool...</td>
-                  </tr>
-                </tbody>
-              </table>
+          <!-- ROW 6: AI REEL CANDIDATE POOL TABLE -->
+          <div class="space-y-2 pt-1">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-[#78716C]">AI Reel Candidate Pool</h3>
+              <div class="inline-flex rounded-lg border border-[#D1C7BA] bg-[#FAF8F5] p-0.5 text-[11px]">
+                <button onclick="filterCandidates('ALL')" class="cand-filter-btn px-2.5 py-0.5 rounded-md font-semibold bg-white border border-[#D1C7BA] text-[#1C1917] shadow-2xs transition" data-filter="ALL">All</button>
+                <button onclick="filterCandidates('SCORED')" class="cand-filter-btn px-2.5 py-0.5 rounded-md font-medium text-[#78716C] hover:text-[#1C1917] transition" data-filter="SCORED">Scored</button>
+                <button onclick="filterCandidates('SELECTED')" class="cand-filter-btn px-2.5 py-0.5 rounded-md font-medium text-[#78716C] hover:text-[#1C1917] transition" data-filter="SELECTED">Selected</button>
+                <button onclick="filterCandidates('PUBLISHED')" class="cand-filter-btn px-2.5 py-0.5 rounded-md font-medium text-[#78716C] hover:text-[#1C1917] transition" data-filter="PUBLISHED">Published</button>
+              </div>
+            </div>
+
+            <div class="border border-[#D1C7BA] rounded-xl bg-white overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-[#F5EFE6] border-b border-[#D1C7BA] text-[10px] text-[#78716C] uppercase font-bold tracking-wider">
+                    <tr>
+                      <th class="px-3.5 py-2 w-24">Rank &amp; Score</th>
+                      <th class="px-3.5 py-2">Source &amp; Reel</th>
+                      <th class="px-3.5 py-2 w-28">Engagement</th>
+                      <th class="px-3.5 py-2">Score Breakdown</th>
+                      <th class="px-3.5 py-2 w-24">Status</th>
+                      <th class="px-3.5 py-2 text-right w-20">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="candidatesTableBody" class="divide-y divide-[#E8DCD1]/70">
+                    <tr>
+                      <td colspan="6" class="px-4 py-6 text-center text-xs text-[#78716C]">Loading candidate pool...</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
+
         </div>
       </section>
 
       <!-- ==================== MODAL: EDIT NICHE SCHEDULE ==================== -->
       <div id="scheduleEditorModal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-2xl border border-[#E8DCD1] shadow-2xl max-w-lg w-full p-6 space-y-4">
+        <div class="bg-white rounded-2xl border border-[#D1C7BA] shadow-2xl max-w-lg w-full p-6 space-y-4">
           <div class="flex justify-between items-center border-b border-[#E8DCD1] pb-3">
             <div class="flex items-center gap-2">
               <span class="text-base">⚙️</span>
@@ -3066,9 +3052,9 @@
 
           <div class="space-y-3.5 text-xs">
             <div>
-              <label class="font-bold text-[#1C1917] block mb-1">Peak Slot Times (IST, 24h format, comma-separated):</label>
-              <input type="text" id="schedInput_slotTimes" class="w-full px-3 py-2 rounded-lg border border-[#E8DCD1] bg-[#FAF8F5] font-mono text-xs focus:outline-hidden focus:border-[#C86237]" placeholder="08:00, 11:00, 14:00, 17:00, 20:00, 22:30">
-              <p class="text-[10px] text-[#78716C] mt-1">Configure up to 6 peak slots (e.g. 08:00, 11:00, 14:00, 17:00, 20:00, 22:30). Minimum 2.0h apart.</p>
+              <label class="font-bold text-[#1C1917] block mb-1">Daily Slot Timestamps (IST, 24h format, comma-separated):</label>
+              <input type="text" id="schedInput_slotTimes" class="w-full px-3 py-2 rounded-lg border border-[#D1C7BA] bg-[#FAF8F5] font-mono text-xs focus:outline-hidden focus:border-[#C86237]" placeholder="07:00, 09:30, 12:00, 14:30, 17:00, 19:30, 21:30, 23:00">
+              <p class="text-[10px] text-[#78716C] mt-1">Configure up to 8 daily timestamps per niche or page (any exact HH:MM in 24h format).</p>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
@@ -3822,7 +3808,10 @@
     let currentNicheId = "information";
     let currentCluster = null;
     let discoveredAccountsCache = [];
-    var currentSchedulerNiche = "information";
+    var currentSchedulerNiche = "";
+    var currentSchedulerPage = "";
+    var schedulerNicheAccounts = [];
+    var schedulerCustomPageIds = new Set();
     var currentCandidateFilter = "ALL";
     var cachedCandidates = [];
 
@@ -9349,19 +9338,116 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
     }, 30000);
 
     // =========================================================================
-    // PEAK-TIME SCHEDULER & CANDIDATE POOL LOGIC
+    // PEAK-TIME & TIMESTAMP SCHEDULER LOGIC (DYNAMIC NICHES + PAGES + 8/DAY)
     // =========================================================================
-    // variables declared at top of controller
+    const MAX_DAILY_REEL_SLOTS = 8;
 
-    function onSchedulerNicheChanged() {
+    async function populateSchedulerNiches() {
+      const sel = document.getElementById("schedulerNicheSelect");
+      if (!sel) return;
+      try {
+        const res = await fetch("/api/niches");
+        const data = await res.json();
+        const niches = Array.isArray(data) ? data : (data.niches || []);
+        if (niches.length === 0) {
+          sel.innerHTML = `<option value="">No niches found</option>`;
+          return;
+        }
+        const prev = currentSchedulerNiche;
+        sel.innerHTML = niches.map(n => {
+          const icon = n.icon || "🎯";
+          const label = n.name || n.id;
+          return `<option value="${n.id}">${icon} ${label}</option>`;
+        }).join("");
+        if (prev && niches.some(n => n.id === prev)) {
+          sel.value = prev;
+        } else {
+          currentSchedulerNiche = niches[0].id;
+          sel.value = currentSchedulerNiche;
+        }
+      } catch (e) {
+        console.error("Error loading scheduler niches:", e);
+      }
+    }
+
+    async function populateSchedulerPages() {
+      const sel = document.getElementById("schedulerPageSelect");
+      if (!sel || !currentSchedulerNiche) return;
+      try {
+        const [clusterRes, psRes] = await Promise.all([
+          fetch(`/api/niches/${encodeURIComponent(currentSchedulerNiche)}/cluster?include_all=true`),
+          fetch(`/api/niches/${encodeURIComponent(currentSchedulerNiche)}/page-schedules`)
+        ]);
+        const clusterData = await clusterRes.json();
+        const psData = await psRes.json();
+        const accounts = (clusterData.cluster && clusterData.cluster.accounts) || clusterData.accounts || [];
+        schedulerNicheAccounts = accounts;
+        schedulerCustomPageIds = new Set((psData.page_schedules || []).map(p => p.account_id));
+
+        const prev = currentSchedulerPage;
+        let opts = `<option value="">All Pages in Niche (${accounts.length})</option>`;
+        accounts.forEach(acc => {
+          const isCustom = schedulerCustomPageIds.has(acc.id);
+          const handle = acc.handle || acc.display_name || acc.id;
+          opts += `<option value="${acc.id}">${isCustom ? "★ " : ""}${handle}${isCustom ? " (Custom)" : ""}</option>`;
+        });
+        sel.innerHTML = opts;
+        if (prev && accounts.some(a => a.id === prev)) {
+          sel.value = prev;
+        } else {
+          currentSchedulerPage = "";
+          sel.value = "";
+        }
+      } catch (e) {
+        console.error("Error loading scheduler pages:", e);
+      }
+    }
+
+    function initExactTimestampDefaults() {
+      const dateEl = document.getElementById("exactSlotDate");
+      const timeEl = document.getElementById("exactSlotTime");
+      const now = new Date();
+      if (dateEl && !dateEl.value) {
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, "0");
+        const dd = String(now.getDate()).padStart(2, "0");
+        dateEl.value = `${yyyy}-${mm}-${dd}`;
+      }
+      if (timeEl && !timeEl.value) {
+        const next = new Date(now.getTime() + 30 * 60000);
+        const hh = String(next.getHours()).padStart(2, "0");
+        const min = String(next.getMinutes()).padStart(2, "0");
+        timeEl.value = `${hh}:${min}`;
+      }
+    }
+
+    async function onSchedulerNicheChanged() {
       const sel = document.getElementById("schedulerNicheSelect");
       if (sel) {
         currentSchedulerNiche = sel.value;
       }
-      loadSchedulerView();
+      currentSchedulerPage = "";
+      await populateSchedulerPages();
+      await loadSchedulerDataOnly();
+    }
+
+    async function onSchedulerPageChanged() {
+      const sel = document.getElementById("schedulerPageSelect");
+      if (sel) {
+        currentSchedulerPage = sel.value;
+      }
+      await loadSchedulerDataOnly();
     }
 
     async function loadSchedulerView() {
+      initExactTimestampDefaults();
+      await populateSchedulerNiches();
+      await populateSchedulerPages();
+      await loadSchedulerDataOnly();
+    }
+
+    async function loadSchedulerDataOnly() {
+      if (!currentSchedulerNiche) return;
       await Promise.all([
         loadScheduleConfig(),
         loadSchedulerUpcoming(),
@@ -9375,16 +9461,40 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
 
     async function loadScheduleConfig() {
       try {
-        const res = await fetch(`/api/niches/${encodeURIComponent(currentSchedulerNiche)}/schedule`);
+        const url = currentSchedulerPage
+          ? `/api/accounts/${encodeURIComponent(currentSchedulerPage)}/schedule?niche_id=${encodeURIComponent(currentSchedulerNiche)}`
+          : `/api/niches/${encodeURIComponent(currentSchedulerNiche)}/schedule`;
+        const res = await fetch(url);
         const data = await res.json();
         if (data && data.schedule) {
           currentScheduleConfig = data.schedule;
           activeSlotCadence = [...(currentScheduleConfig.slot_times || [])];
-          
-          const slotCountEl = document.getElementById("stat_slot_count");
-          const slotTimesEl = document.getElementById("stat_slot_times_list");
-          if (slotCountEl) slotCountEl.innerText = `${activeSlotCadence.length} / 6 Active Slots (IST)`;
-          if (slotTimesEl) slotTimesEl.innerText = activeSlotCadence.join(", ");
+
+          // Update scope KPI & badges
+          const scopeEl = document.getElementById("stat_target_scope");
+          const scopeSubEl = document.getElementById("stat_scope_sub");
+          const scopeBadge = document.getElementById("cadenceScopeBadge");
+          const btnReset = document.getElementById("btnResetPageSchedule");
+          const btnApplyAll = document.getElementById("btnApplyAllNiches");
+
+          if (currentSchedulerPage) {
+            const accObj = schedulerNicheAccounts.find(a => a.id === currentSchedulerPage);
+            const handle = accObj ? (accObj.handle || accObj.id) : currentSchedulerPage;
+            const isCustom = !!currentScheduleConfig.is_custom;
+            if (scopeEl) scopeEl.innerText = handle;
+            if (scopeSubEl) scopeSubEl.innerText = isCustom ? "Custom per-page schedule active" : "Inheriting niche default (edit to override)";
+            if (scopeBadge) scopeBadge.innerText = isCustom ? `★ Custom Page: ${handle}` : `Page: ${handle} (Inherits Niche)`;
+            if (btnReset) btnReset.classList.toggle("hidden", !isCustom);
+            if (btnApplyAll) btnApplyAll.classList.add("hidden");
+          } else {
+            const nicheSel = document.getElementById("schedulerNicheSelect");
+            const nicheLabel = nicheSel && nicheSel.selectedOptions[0] ? nicheSel.selectedOptions[0].text : currentSchedulerNiche;
+            if (scopeEl) scopeEl.innerText = `All Pages (${schedulerNicheAccounts.length})`;
+            if (scopeSubEl) scopeSubEl.innerText = `${nicheLabel} · ${schedulerCustomPageIds.size} custom page overrides`;
+            if (scopeBadge) scopeBadge.innerText = `Niche-Wide: ${nicheLabel}`;
+            if (btnReset) btnReset.classList.add("hidden");
+            if (btnApplyAll) btnApplyAll.classList.remove("hidden");
+          }
 
           renderCadenceSlotPills();
 
@@ -9402,21 +9512,21 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
 
       const slotCountEl = document.getElementById("stat_slot_count");
       const slotTimesEl = document.getElementById("stat_slot_times_list");
-      if (slotCountEl) slotCountEl.innerText = `${activeSlotCadence.length} / 6 Active Slots (IST)`;
-      if (slotTimesEl) slotTimesEl.innerText = activeSlotCadence.length > 0 ? activeSlotCadence.join(", ") : "None";
+      if (slotCountEl) slotCountEl.innerText = `${activeSlotCadence.length} / ${MAX_DAILY_REEL_SLOTS}`;
+      if (slotTimesEl) slotTimesEl.innerText = activeSlotCadence.length > 0 ? `${activeSlotCadence.join(" · ")} IST` : "No daily slots configured";
 
       // Sync segmented preset buttons
       const segBtns = document.querySelectorAll("#cadenceSegmentedControl .cadence-seg-btn");
       segBtns.forEach(btn => {
         const p = parseInt(btn.getAttribute("data-preset"), 10);
         if (p === activeSlotCadence.length) {
-          btn.className = "px-2.5 py-1 rounded-[4px] font-semibold text-[#1C1917] bg-[#F5F2EB] shadow-2xs transition cadence-seg-btn";
+          btn.className = "px-2.5 py-1 rounded-md font-bold text-[#C86237] bg-[#FAF5F0] border border-[#D97B3F]/40 shadow-2xs transition cadence-seg-btn";
         } else {
-          btn.className = "px-2.5 py-1 rounded-[4px] font-medium text-[#78716C] hover:text-[#1C1917] transition cadence-seg-btn";
+          btn.className = "px-2.5 py-1 rounded-md font-medium text-[#78716C] hover:text-[#1C1917] transition cadence-seg-btn";
         }
       });
 
-      // Update Save button dirty state
+      // Update Save button dirty state (also allow saving when viewing a page that hasn't overridden yet if user clicks Save)
       const savedTimes = (currentScheduleConfig && currentScheduleConfig.slot_times) ? currentScheduleConfig.slot_times.join(",") : "";
       const currentTimes = activeSlotCadence.join(",");
       const isDirty = savedTimes !== currentTimes;
@@ -9424,30 +9534,30 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
       if (btnSave) {
         btnSave.disabled = !isDirty;
         if (isDirty) {
-          btnSave.className = "h-8 px-3.5 rounded-[6px] bg-[#1C1917] text-white hover:bg-[#D97B3F] text-xs font-medium transition shadow-2xs cursor-pointer";
+          btnSave.className = "h-7 px-3 rounded-lg bg-[#1C1917] text-white hover:bg-[#C86237] text-[11px] font-bold transition shadow-2xs cursor-pointer";
         } else {
-          btnSave.className = "h-8 px-3.5 rounded-[6px] bg-white border border-[#E8DCD1] text-xs font-medium text-[#78716C] opacity-40 cursor-not-allowed transition shadow-2xs";
+          btnSave.className = "h-7 px-3 rounded-lg bg-white border border-[#D1C7BA] text-[11px] font-semibold text-[#78716C] opacity-40 cursor-not-allowed transition";
         }
       }
 
       if (activeSlotCadence.length === 0) {
-        container.innerHTML = `<span class="text-xs text-[#78716C] italic">No slots scheduled yet. Choose a preset or add a time.</span>`;
+        container.innerHTML = `<span class="text-xs text-[#78716C] italic">No daily timestamps set yet. Pick a preset or add any timestamp (up to ${MAX_DAILY_REEL_SLOTS}/day).</span>`;
         return;
       }
 
-      // Render as clean inline text list with middle dot separator and hover remove x
+      // Render narrow numbered timestamp pills (#1..#8)
       container.innerHTML = activeSlotCadence.map((t, idx) => `
-        <span class="inline-flex items-center gap-1 text-xs font-semibold text-[#1C1917] tabular-nums font-mono group">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white border border-[#D1C7BA] text-xs font-mono font-semibold text-[#1C1917] hover:border-[#C86237] transition">
+          <span class="text-[10px] font-sans font-bold text-[#A8A29E]">#${idx + 1}</span>
           <span>${t}</span>
-          <button type="button" onclick="removeSlotTime('${t}')" class="text-[#78716C] hover:text-[#D97B3F] text-xs leading-none opacity-40 group-hover:opacity-100 transition p-0.5" title="Remove ${t}">×</button>
+          <button type="button" onclick="removeSlotTime('${t}')" class="text-[#A8A29E] hover:text-red-600 text-xs leading-none transition" title="Remove ${t}">×</button>
         </span>
-        ${idx < activeSlotCadence.length - 1 ? '<span class="text-[#D6C7B7] text-xs select-none">·</span>' : ''}
       `).join("");
     }
 
     function removeSlotTime(timeStr) {
       if (activeSlotCadence.length <= 1) {
-        alert("At least 1 slot is required per day.");
+        alert("At least 1 daily slot is required.");
         return;
       }
       activeSlotCadence = activeSlotCadence.filter(t => t !== timeStr);
@@ -9458,33 +9568,25 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
       const input = document.getElementById("newSlotTimeInput");
       if (!input || !input.value) return;
       const t = input.value.trim();
-      if (activeSlotCadence.length >= 6) {
-        alert("Maximum limit of 6 posts per day reached! Please remove a slot to add a new one.");
+      if (activeSlotCadence.length >= MAX_DAILY_REEL_SLOTS) {
+        alert(`Maximum capacity of ${MAX_DAILY_REEL_SLOTS} reels per day reached! Remove a timestamp to add a new one.`);
         return;
       }
       if (activeSlotCadence.includes(t)) {
-        alert("Slot time " + t + " is already in the schedule.");
+        alert("Timestamp " + t + " is already in the schedule.");
         return;
       }
-      // Check minimum 2.0h spacing
       const toMins = s => parseInt(s.split(":")[0], 10) * 60 + parseInt(s.split(":")[1], 10);
-      const testList = [...activeSlotCadence, t].sort((a, b) => toMins(a) - toMins(b));
-      for (let i = 0; i < testList.length - 1; i++) {
-        if (toMins(testList[i+1]) - toMins(testList[i]) < 120) {
-          alert(`Spacing Violation: Consecutive slots must be at least 2.0 hours (120 mins) apart. (Detected conflict between ${testList[i]} and ${testList[i+1]})`);
-          return;
-        }
-      }
-      activeSlotCadence = testList;
+      activeSlotCadence = [...activeSlotCadence, t].sort((a, b) => toMins(a) - toMins(b));
       renderCadenceSlotPills();
     }
 
     function applyCadencePreset(count) {
       const presets = {
         2: ["10:00", "19:00"],
-        3: ["09:00", "14:00", "20:00"],
-        4: ["08:00", "13:00", "18:00", "21:00"],
-        6: ["08:00", "11:00", "14:00", "17:00", "20:00", "22:30"]
+        4: ["08:00", "12:00", "16:00", "20:00"],
+        6: ["08:00", "11:00", "14:00", "17:00", "20:00", "22:30"],
+        8: ["07:00", "09:30", "12:00", "14:30", "17:00", "19:30", "21:30", "23:00"]
       };
       if (presets[count]) {
         activeSlotCadence = [...presets[count]];
@@ -9494,11 +9596,11 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
 
     async function saveCadenceChanges() {
       if (activeSlotCadence.length === 0) {
-        alert("Please set at least one slot.");
+        alert("Please set at least one timestamp.");
         return;
       }
-      if (activeSlotCadence.length > 6) {
-        alert("Maximum 6 slots per day allowed.");
+      if (activeSlotCadence.length > MAX_DAILY_REEL_SLOTS) {
+        alert(`Maximum ${MAX_DAILY_REEL_SLOTS} reels per day allowed.`);
         return;
       }
       const btn = document.getElementById("btnSaveCadence");
@@ -9506,10 +9608,15 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
       if (btn) { btn.innerText = "Saving..."; btn.disabled = true; }
 
       try {
-        const payload = {
-          slot_times: activeSlotCadence
-        };
-        const res = await fetch(`/api/niches/${encodeURIComponent(currentSchedulerNiche)}/schedule`, {
+        let url, payload;
+        if (currentSchedulerPage) {
+          url = `/api/accounts/${encodeURIComponent(currentSchedulerPage)}/schedule`;
+          payload = { niche_id: currentSchedulerNiche, slot_times: activeSlotCadence };
+        } else {
+          url = `/api/niches/${encodeURIComponent(currentSchedulerNiche)}/schedule`;
+          payload = { slot_times: activeSlotCadence };
+        }
+        const res = await fetch(url, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
@@ -9519,37 +9626,125 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
           alert("Error: " + (err.detail || "Validation error"));
           return;
         }
-        if (currentScheduleConfig) {
-          currentScheduleConfig.slot_times = [...activeSlotCadence];
-        }
-        renderCadenceSlotPills();
-        alert(`Posting cadence updated! Active: ${activeSlotCadence.length} slots/day (${activeSlotCadence.join(", ")} IST). Re-planning slots in background.`);
-        await loadSchedulerView();
+        await populateSchedulerPages();
+        await loadSchedulerDataOnly();
       } catch (e) {
-        alert("Error saving cadence: " + e.message);
+        alert("Error saving schedule: " + e.message);
+      } finally {
+        if (btn) { btn.innerText = orig; }
+      }
+    }
+
+    async function resetPageScheduleToDefault() {
+      if (!currentSchedulerPage) return;
+      if (!confirm("Reset this page back to inheriting its niche's default timestamps?")) return;
+      try {
+        const res = await fetch(`/api/accounts/${encodeURIComponent(currentSchedulerPage)}/schedule?niche_id=${encodeURIComponent(currentSchedulerNiche)}`, {
+          method: "DELETE"
+        });
+        if (!res.ok) {
+          const err = await res.json();
+          alert("Error: " + (err.detail || "Failed to reset"));
+          return;
+        }
+        await populateSchedulerPages();
+        await loadSchedulerDataOnly();
+      } catch (e) {
+        alert("Error resetting page schedule: " + e.message);
+      }
+    }
+
+    async function applyCadenceToAllNiches() {
+      if (activeSlotCadence.length === 0) return;
+      if (!confirm(`Apply these ${activeSlotCadence.length} daily timestamps (${activeSlotCadence.join(", ")} IST) to EVERY niche in your network?`)) return;
+      const btn = document.getElementById("btnApplyAllNiches");
+      const orig = btn ? btn.innerText : "";
+      if (btn) { btn.innerText = "Applying..."; btn.disabled = true; }
+      try {
+        const res = await fetch("/api/schedule/apply-all-niches", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ slot_times: activeSlotCadence })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          alert("Error: " + (data.detail || "Failed to apply"));
+          return;
+        }
+        alert(`Applied ${activeSlotCadence.length} timestamps/day across ${data.updated_niches} niches!`);
+        await loadSchedulerDataOnly();
+      } catch (e) {
+        alert("Error applying to all niches: " + e.message);
       } finally {
         if (btn) { btn.innerText = orig; btn.disabled = false; }
       }
     }
 
+    async function scheduleExactTimestamp() {
+      const dateEl = document.getElementById("exactSlotDate");
+      const timeEl = document.getElementById("exactSlotTime");
+      const urlEl = document.getElementById("exactSlotReelUrl");
+      const slotDate = dateEl ? dateEl.value : "";
+      const slotTime = timeEl ? timeEl.value : "";
+      const reelUrl = urlEl ? urlEl.value.trim() : "";
+
+      if (!currentSchedulerNiche) {
+        alert("Please select a niche first.");
+        return;
+      }
+      if (!slotDate || !slotTime) {
+        alert("Please pick both a date and an exact timestamp.");
+        return;
+      }
+
+      const btn = document.getElementById("btnScheduleExact");
+      const orig = btn ? btn.innerHTML : "";
+      if (btn) { btn.innerHTML = "<span>⏳</span><span>Scheduling...</span>"; btn.disabled = true; }
+      try {
+        const res = await fetch("/api/schedule/custom-slot", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            niche_id: currentSchedulerNiche,
+            slot_date: slotDate,
+            slot_time: slotTime,
+            target_account_id: currentSchedulerPage || null,
+            reel_url: reelUrl || null
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          alert("Error: " + (data.detail || "Could not schedule exact timestamp"));
+          return;
+        }
+        if (urlEl) urlEl.value = "";
+        await loadSchedulerUpcoming();
+      } catch (e) {
+        alert("Error scheduling exact timestamp: " + e.message);
+      } finally {
+        if (btn) { btn.innerHTML = orig; btn.disabled = false; }
+      }
+    }
+
     async function loadSchedulerUpcoming() {
       const container = document.getElementById("schedulerTimelineContainer");
-      if (!container) return;
+      if (!container || !currentSchedulerNiche) return;
 
       try {
-        const res = await fetch(`/api/schedule/upcoming?niche_id=${encodeURIComponent(currentSchedulerNiche)}&hours=36`);
+        const pageParam = currentSchedulerPage ? `&account_id=${encodeURIComponent(currentSchedulerPage)}` : "";
+        const res = await fetch(`/api/schedule/upcoming?niche_id=${encodeURIComponent(currentSchedulerNiche)}${pageParam}&hours=48`);
         const data = await res.json();
         const runs = data.slot_runs || [];
 
         if (runs.length === 0) {
           container.innerHTML = `
-            <div class="py-12 text-center text-xs text-[#78716C]">
-              No upcoming slot runs planned for this niche yet. Click <button type="button" onclick="triggerRunSlotNow()" class="font-semibold text-[#D97B3F] hover:underline">Run Slot Now</button> to test or wait for next scheduled peak hour.
+            <div class="py-10 text-center text-xs text-[#78716C]">
+              No upcoming slot runs planned yet for this selection. Save your daily timestamps above or use <strong>Schedule Particular Timestamp</strong> to add one immediately.
             </div>`;
           return;
         }
 
-        // Determine next upcoming slot to fire (earliest planned/approving slot)
+        // Determine next upcoming slot to fire
         let nextSlotId = null;
         for (const r of runs) {
           if (r.status !== 'DONE' && r.status !== 'SKIPPED') {
@@ -9558,7 +9753,6 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
           }
         }
 
-        // Helper for status dot indicator
         const getStatusDot = (r) => {
           if (r.status === 'DONE') {
             return `<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#1C1917]"><span class="w-1.5 h-1.5 rounded-full bg-[#1E7E34] shrink-0"></span>Posted ${r.accounts_posted ? `(${r.accounts_posted})` : ''}</span>`;
@@ -9567,7 +9761,7 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
             return `<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#1C1917]"><span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>Pre-rendered (Armed)</span>`;
           }
           if (r.status === 'AWAITING_APPROVAL') {
-            return `<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#1C1917]"><span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>Pre-rendered</span>`;
+            return `<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#1C1917]"><span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>Awaiting Approval</span>`;
           }
           if (r.status === 'PUBLISHING') {
             return `<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#1C1917]"><span class="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse shrink-0"></span>Broadcasting</span>`;
@@ -9576,12 +9770,11 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
             return `<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#A8A29E]"><span class="w-1.5 h-1.5 rounded-full bg-[#A8A29E] shrink-0"></span>Skipped</span>`;
           }
           if (r.candidate_id || r.source_handle) {
-            return `<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#D97B3F]"><span class="w-1.5 h-1.5 rounded-full bg-[#D97B3F] shrink-0"></span>Reel bound</span>`;
+            return `<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#C86237]"><span class="w-1.5 h-1.5 rounded-full bg-[#C86237] shrink-0"></span>Reel bound</span>`;
           }
           return `<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#78716C]"><span class="w-1.5 h-1.5 rounded-full bg-[#78716C] shrink-0"></span>Auto-evaluating</span>`;
         };
 
-        // Group runs by slot_date
         const runsByDate = {};
         runs.forEach(r => {
           const d = r.slot_date || "Upcoming";
@@ -9589,7 +9782,6 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
           runsByDate[d].push(r);
         });
 
-        // Format day header
         const todayStr = new Date().toISOString().slice(0, 10);
         const tomorrowDate = new Date();
         tomorrowDate.setDate(tomorrowDate.getDate() + 1);
@@ -9611,12 +9803,13 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs border-collapse">
               <thead>
-                <tr class="border-b border-[#E8DCD1] bg-[#FAF8F5]/80 text-[#78716C] font-medium text-[11px] uppercase tracking-wider">
-                  <th class="py-2.5 px-4 font-medium w-28">Time (IST)</th>
-                  <th class="py-2.5 px-4 font-medium w-40">Status</th>
-                  <th class="py-2.5 px-4 font-medium">Candidate</th>
-                  <th class="py-2.5 px-4 font-medium text-right w-20">Score</th>
-                  <th class="py-2.5 px-4 font-medium text-right w-52">Actions</th>
+                <tr class="border-b border-[#D1C7BA] bg-[#F5EFE6] text-[#78716C] font-bold text-[11px] uppercase tracking-wider">
+                  <th class="py-3 px-4 w-32">Time (IST)</th>
+                  <th class="py-3 px-4 w-40">Scope</th>
+                  <th class="py-3 px-4 w-40">Status</th>
+                  <th class="py-3 px-4">Candidate</th>
+                  <th class="py-3 px-4 text-right w-16">Score</th>
+                  <th class="py-3 px-4 text-right w-48">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -9626,10 +9819,10 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
           const dayRuns = runsByDate[dateStr];
           html += `
             <tr class="bg-[#FAF8F5] border-y border-[#E8DCD1]">
-              <td colspan="5" class="py-1.5 px-4 text-xs font-semibold text-[#1C1917]">
+              <td colspan="6" class="py-1.5 px-4 text-xs font-bold text-[#1C1917]">
                 <div class="flex items-center justify-between">
                   <span>${formatDayHeader(dateStr)}</span>
-                  <span class="text-[11px] font-normal text-[#78716C]">${dayRuns.length} slots</span>
+                  <span class="text-[11px] font-medium text-[#78716C]">${dayRuns.length} scheduled</span>
                 </div>
               </td>
             </tr>
@@ -9638,91 +9831,74 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
           dayRuns.forEach(r => {
             const isNext = r.id === nextSlotId;
             const isSkipped = r.status === 'SKIPPED';
+            const isExact = String(r.slot_time || "").startsWith("exact-");
+            const cleanTime = String(r.slot_time || "").replace(/^exact-/, "").split("@")[0];
             const hasCandidate = !!(r.candidate_id || r.source_handle);
             const candHandle = r.source_handle ? `@${r.source_handle}` : (r.candidate_id ? `Candidate #${r.candidate_id}` : null);
             const scoreVal = (r.final_score != null) ? r.final_score.toFixed(1) : null;
 
-            // Candidate cell markup
+            const scopePill = r.target_account_id
+              ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-800 truncate max-w-[150px]" title="${r.target_account_id}">@${r.target_account_id}</span>`
+              : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FAF8F5] border border-[#E8DCD1] text-[11px] font-semibold text-[#78716C]">All Niche Pages</span>`;
+
             let candCell = '';
             if (hasCandidate) {
               candCell = `
                 <div class="flex items-center gap-2">
-                  <span class="font-medium text-[#1C1917] truncate">${candHandle}</span>
-                  ${r.permalink ? `<a href="${r.permalink}" target="_blank" class="text-[11px] text-[#78716C] hover:text-[#D97B3F] hover:underline shrink-0">View ↗</a>` : ''}
-                  ${r.candidate_caption ? `<span class="text-xs text-[#78716C] truncate max-w-[240px] italic hidden sm:inline" title="${r.candidate_caption}">“${r.candidate_caption}”</span>` : ''}
+                  <span class="font-semibold text-[#1C1917] truncate">${candHandle}</span>
+                  ${r.permalink ? `<a href="${r.permalink}" target="_blank" class="text-[11px] text-[#78716C] hover:text-[#C86237] hover:underline shrink-0">View ↗</a>` : ''}
+                  ${r.candidate_caption ? `<span class="text-xs text-[#78716C] truncate max-w-[220px] italic hidden sm:inline" title="${r.candidate_caption}">“${r.candidate_caption}”</span>` : ''}
                 </div>
               `;
             } else {
-              candCell = `<span class="text-xs text-[#78716C]">Awaiting AI selection (T-30m)</span>`;
+              candCell = `<span class="text-xs text-[#78716C]">Auto AI selection (T-30m)</span>`;
             }
 
-            // Score cell markup
-            const scoreCell = scoreVal ? `<span class="tabular-nums font-mono text-xs font-medium text-[#1C1917]">${scoreVal}</span>` : `<span class="text-xs text-[#A8A29E] tabular-nums font-mono">—</span>`;
+            const scoreCell = scoreVal ? `<span class="tabular-nums font-mono text-xs font-semibold text-[#1C1917]">${scoreVal}</span>` : `<span class="text-xs text-[#A8A29E] tabular-nums font-mono">—</span>`;
 
-            // Actions cell markup
             let actionsCell = '<div class="flex items-center justify-end gap-1 whitespace-nowrap">';
             if (r.status === 'PLANNED') {
               actionsCell += `
-                <button onclick="openAssignReelModal(${r.id}, '${r.slot_time}', '${r.slot_date}')" class="px-2 py-0.5 rounded-[4px] text-xs font-medium text-[#1C1917] hover:bg-[#F5F2EB] transition whitespace-nowrap" title="Assign specific reel">
-                  Assign
-                </button>
-                <button onclick="prepareSlotRunNow(${r.id})" class="px-2 py-0.5 rounded-[4px] text-xs font-medium text-[#D97B3F] hover:bg-[#FAF5F0] transition whitespace-nowrap" title="Pre-render now">
-                  Run now
-                </button>
-                <button onclick="skipSlotRun(${r.id})" class="px-1.5 py-0.5 rounded-[4px] text-xs font-medium text-[#78716C] hover:text-red-600 hover:bg-red-50 transition whitespace-nowrap" title="Skip this slot">
-                  Skip
-                </button>
+                <button onclick="openAssignReelModal(${r.id}, '${cleanTime}', '${r.slot_date}')" class="px-2 py-1 rounded-md text-xs font-semibold text-[#1C1917] hover:bg-[#F5EFE6] transition">Assign</button>
+                <button onclick="prepareSlotRunNow(${r.id})" class="px-2 py-1 rounded-md text-xs font-semibold text-[#C86237] hover:bg-[#FAF5F0] transition">Run now</button>
+                <button onclick="skipSlotRun(${r.id})" class="px-2 py-1 rounded-md text-xs font-medium text-[#78716C] hover:text-red-600 hover:bg-red-50 transition">Skip</button>
               `;
             } else if (r.status === 'AWAITING_APPROVAL') {
               actionsCell += `
-                <button onclick="approveSlotRun(${r.id})" class="px-2 py-0.5 rounded-[4px] text-xs font-medium text-[#1E7E34] hover:bg-[#EBF5EE] transition whitespace-nowrap">
-                  Approve
-                </button>
-                <button onclick="swapSlotRun(${r.id})" class="px-2 py-0.5 rounded-[4px] text-xs font-medium text-[#1C1917] hover:bg-[#F5F2EB] transition whitespace-nowrap">
-                  Swap #2
-                </button>
+                <button onclick="approveSlotRun(${r.id})" class="px-2 py-1 rounded-md text-xs font-semibold text-[#1E7E34] hover:bg-[#EBF5EE] transition">Approve</button>
+                <button onclick="swapSlotRun(${r.id})" class="px-2 py-1 rounded-md text-xs font-semibold text-[#1C1917] hover:bg-[#F5EFE6] transition">Swap #2</button>
               `;
             } else if (r.status === 'APPROVED') {
               actionsCell += `<span class="text-xs text-[#78716C]">Armed</span>`;
             } else if (r.status === 'DONE') {
-              actionsCell += `<span class="text-xs text-[#78716C]">Complete</span>`;
+              actionsCell += `<span class="text-xs text-emerald-700 font-semibold">Complete</span>`;
             } else {
               actionsCell += `<span class="text-xs text-[#A8A29E]">—</span>`;
             }
             actionsCell += '</div>';
 
-            const rowClass = `border-b border-[#E8DCD1] transition ${isNext ? 'border-l-2 border-[#D97B3F] bg-[#FAF5F0]/70' : (isSkipped ? 'opacity-45 hover:opacity-75' : 'hover:bg-[#FAF8F5]')}`;
+            const rowClass = `border-b border-[#E8DCD1]/70 transition ${isNext ? 'border-l-2 border-l-[#C86237] bg-[#FAF5F0]/60' : (isSkipped ? 'opacity-45 hover:opacity-75' : 'hover:bg-[#FAF8F5]')}`;
 
             html += `
               <tr class="${rowClass}">
-                <td class="py-2.5 px-4 font-semibold text-[#1C1917] tabular-nums font-mono">
-                  ${r.slot_time}
+                <td class="py-2.5 px-4 font-bold text-[#1C1917] tabular-nums font-mono">
+                  <div class="flex items-center gap-1.5">
+                    <span>${cleanTime}</span>
+                    ${isExact ? '<span class="px-1.5 py-0.2 rounded bg-[#C86237]/10 text-[#C86237] font-sans text-[10px] font-bold">EXACT</span>' : ''}
+                  </div>
                 </td>
-                <td class="py-2.5 px-4">
-                  ${getStatusDot(r)}
-                </td>
-                <td class="py-2.5 px-4">
-                  ${candCell}
-                </td>
-                <td class="py-2.5 px-4 text-right">
-                  ${scoreCell}
-                </td>
-                <td class="py-2.5 px-4 text-right">
-                  ${actionsCell}
-                </td>
+                <td class="py-2.5 px-4">${scopePill}</td>
+                <td class="py-2.5 px-4">${getStatusDot(r)}</td>
+                <td class="py-2.5 px-4">${candCell}</td>
+                <td class="py-2.5 px-4 text-right">${scoreCell}</td>
+                <td class="py-2.5 px-4 text-right">${actionsCell}</td>
               </tr>
             `;
           });
         });
 
-        html += `
-              </tbody>
-            </table>
-          </div>
-        `;
-
+        html += `</tbody></table></div>`;
         container.innerHTML = html;
-
       } catch (e) {
         container.innerHTML = `<div class="py-4 text-center text-xs text-red-600">Error loading schedule: ${e.message}</div>`;
       }

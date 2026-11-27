@@ -266,8 +266,8 @@ def remove_niche(niche_id: str):
     return {"status": "success"}
 
 @app.get("/api/niches/{niche_id}/cluster")
-def get_cluster(niche_id: str):
-    return get_niche_cluster(niche_id)
+def get_cluster(niche_id: str, include_all: bool = False):
+    return get_niche_cluster(niche_id, allow_placeholders=include_all)
 
 @app.post("/api/niches/{niche_id}/accounts/bulk")
 def bulk_add_niche_accounts(niche_id: str, req: BulkNicheAccountsRequest):
@@ -1305,6 +1305,11 @@ from scheduler.peak_scheduler import get_peak_scheduler
 from storage.scheduler_db import (
     get_niche_schedule,
     save_niche_schedule,
+    get_page_schedule,
+    save_page_schedule,
+    delete_page_schedule,
+    list_page_schedules,
+    MAX_POSTS_PER_ACCOUNT_PER_DAY,
     get_candidates,
     get_candidate,
     update_candidate,
@@ -1327,6 +1332,25 @@ class NicheScheduleUpdateRequest(BaseModel):
     evergreen_fallback: Optional[bool] = None
     source_diversity: Optional[bool] = None
     enabled: Optional[bool] = None
+
+class PageScheduleUpdateRequest(BaseModel):
+    niche_id: str
+    slot_times: List[str]
+    timezone: Optional[str] = "Asia/Kolkata"
+    jitter_minutes: Optional[int] = 5
+    enabled: Optional[bool] = True
+
+class ApplyAllNichesScheduleRequest(BaseModel):
+    slot_times: List[str]
+    timezone: Optional[str] = "Asia/Kolkata"
+
+class CustomTimestampSlotRequest(BaseModel):
+    niche_id: str
+    slot_date: str
+    slot_time: str
+    target_account_id: Optional[str] = None
+    reel_url: Optional[str] = None
+    dry_run: Optional[bool] = None
 
 class CandidateActionRequest(BaseModel):
     reason: Optional[str] = None
@@ -1360,13 +1384,78 @@ def get_schedule(niche_id: str):
 @app.put("/api/niches/{niche_id}/schedule")
 def update_schedule(niche_id: str, req: NicheScheduleUpdateRequest):
     updates = req.dict(exclude_unset=True) if hasattr(req, "dict") else req.model_dump(exclude_unset=True)
-    saved = save_niche_schedule(niche_id, updates)
+    try:
+        saved = save_niche_schedule(niche_id, updates)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
     # Replan slots with the new configuration
     try:
         get_peak_scheduler().plan_niche(niche_id, replan=True)
     except Exception as e:
         logger.warning(f"Error replanning after schedule update: {e}")
     return {"status": "success", "schedule": saved}
+
+@app.get("/api/niches/{niche_id}/page-schedules")
+def list_niche_page_schedules_endpoint(niche_id: str):
+    return {"status": "success", "page_schedules": list_page_schedules(niche_id=niche_id)}
+
+@app.get("/api/accounts/{account_id}/schedule")
+def get_account_schedule_endpoint(account_id: str, niche_id: Optional[str] = None):
+    sched = get_page_schedule(account_id, niche_id=niche_id)
+    return {"status": "success", "schedule": sched}
+
+@app.put("/api/accounts/{account_id}/schedule")
+def update_account_schedule_endpoint(account_id: str, req: PageScheduleUpdateRequest):
+    payload = req.dict(exclude_unset=True) if hasattr(req, "dict") else req.model_dump(exclude_unset=True)
+    try:
+        saved = save_page_schedule(account_id, req.niche_id, payload)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    try:
+        get_peak_scheduler().plan_page(account_id, req.niche_id, replan=True)
+    except Exception as e:
+        logger.warning(f"Error replanning page {account_id}: {e}")
+    return {"status": "success", "schedule": saved}
+
+@app.delete("/api/accounts/{account_id}/schedule")
+def delete_account_schedule_endpoint(account_id: str, niche_id: Optional[str] = None):
+    delete_page_schedule(account_id)
+    try:
+        if niche_id:
+            get_peak_scheduler().plan_page(account_id, niche_id, replan=True)
+    except Exception as e:
+        logger.warning(f"Error replanning after page schedule reset: {e}")
+    return {"status": "success", "schedule": get_page_schedule(account_id, niche_id=niche_id)}
+
+@app.post("/api/schedule/apply-all-niches")
+def apply_schedule_all_niches_endpoint(req: ApplyAllNichesScheduleRequest):
+    niches = get_all_niches()
+    updated = 0
+    for n in niches:
+        try:
+            save_niche_schedule(n["id"], {"slot_times": req.slot_times, "timezone": req.timezone or "Asia/Kolkata"})
+            get_peak_scheduler().plan_niche(n["id"], replan=True)
+            updated += 1
+        except ValueError as ve:
+            raise HTTPException(status_code=400, detail=str(ve))
+        except Exception as e:
+            logger.warning(f"Error applying schedule to niche {n['id']}: {e}")
+    return {"status": "success", "updated_niches": updated, "slot_times": req.slot_times}
+
+@app.post("/api/schedule/custom-slot")
+def schedule_custom_timestamp_endpoint(req: CustomTimestampSlotRequest):
+    try:
+        run = get_peak_scheduler().schedule_custom_timestamp(
+            niche_id=req.niche_id,
+            run_date=req.slot_date,
+            slot_time=req.slot_time,
+            target_account_id=req.target_account_id or None,
+            reel_url=req.reel_url or None,
+            dry_run=req.dry_run,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    return {"status": "success", "slot_run": run}
 
 @app.get("/api/candidates")
 def list_candidates(niche_id: Optional[str] = None, status: Optional[str] = None, limit: int = 50):
@@ -1392,11 +1481,11 @@ def reject_candidate(candidate_id: int, req: Optional[CandidateActionRequest] = 
     return {"status": "success", "candidate_id": candidate_id, "message": "Candidate rejected."}
 
 @app.get("/api/schedule/upcoming")
-def get_upcoming_schedule(niche_id: Optional[str] = None, hours: int = 24):
+def get_upcoming_schedule(niche_id: Optional[str] = None, account_id: Optional[str] = None, hours: int = 48):
     now = utcnow()
     since = now - timedelta(hours=2)
     until = now + timedelta(hours=hours)
-    runs = get_slot_runs(since=since, until=until, niche_id=niche_id, limit=200)
+    runs = get_slot_runs(since=since, until=until, niche_id=niche_id, account_id=account_id, limit=200)
     return {
         "status": "success",
         "now_utc": now.isoformat(),

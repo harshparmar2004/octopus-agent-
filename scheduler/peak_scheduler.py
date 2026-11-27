@@ -27,16 +27,20 @@ from zoneinfo import ZoneInfo
 from config import settings, ChannelProfile
 from storage.db import get_all_niches, get_niche_cluster, insert_or_update_reel
 from storage.scheduler_db import (
+    assign_candidate_to_slot,
     create_slot_run,
     expire_stale_candidates,
     from_iso,
     get_candidate,
     get_niche_schedule,
+    get_page_schedule,
     get_slot_run,
     get_slot_runs,
+    list_page_schedules,
     to_iso,
     update_candidate,
     update_slot_run,
+    upsert_candidate,
     utcnow,
 )
 from processors.reel_scorer import ReelScorer
@@ -148,24 +152,107 @@ class PeakTimeScheduler:
 
         if replan:
             self._drop_planned(niche_id, set(sched["slot_times"]) if sched.get("enabled") else set(), now)
-        if not sched.get("enabled"):
-            return out
+        if sched.get("enabled"):
+            for d in range(days):
+                day = local_today + timedelta(days=d)
+                for slot_time in sched["slot_times"]:
+                    when = compute_scheduled_for(niche_id, day, slot_time, tz_name, int(sched.get("jitter_minutes", 8)))
+                    if when < now - timedelta(minutes=MISFIRE_GRACE_MINUTES):
+                        continue  # already passed
+                    run = create_slot_run(niche_id, slot_time, day.isoformat(), when, dry_run=self.dry_run)
+                    if run["status"] in ("PLANNED", "AWAITING_APPROVAL", "APPROVED"):
+                        self._register_jobs(run, now)
+                    out.append(run)
 
+        # Also plan any per-page custom schedules belonging to this niche
+        for ps in list_page_schedules(niche_id=niche_id):
+            out.extend(self.plan_page(ps["account_id"], niche_id, now=now, days=days, replan=replan))
+        return out
+
+    def plan_page(self, account_id: str, niche_id: str, now: Optional[datetime] = None, days: int = 2,
+                  replan: bool = False) -> List[Dict[str, Any]]:
+        """Creates per-page slot_runs for an account with a custom schedule."""
+        now = now or utcnow()
+        ps = get_page_schedule(account_id, niche_id)
+        if not ps.get("is_custom"):
+            # Drop any previously planned page-specific slots if reset to niche default
+            if replan:
+                self._drop_planned(niche_id, set(), now, target_account_id=account_id)
+            return []
+        tz_name = ps.get("timezone") or self.tz_name
+        local_today = now.astimezone(ZoneInfo(tz_name)).date()
+        keep_keys = {f"{t}@{account_id}" for t in ps["slot_times"]} if ps.get("enabled") else set()
+        if replan:
+            self._drop_planned(niche_id, keep_keys, now, target_account_id=account_id)
+        if not ps.get("enabled"):
+            return []
+        out = []
         for d in range(days):
             day = local_today + timedelta(days=d)
-            for slot_time in sched["slot_times"]:
-                when = compute_scheduled_for(niche_id, day, slot_time, tz_name, int(sched.get("jitter_minutes", 8)))
+            for slot_time in ps["slot_times"]:
+                slot_key = f"{slot_time}@{account_id}"
+                when = compute_scheduled_for(f"{niche_id}:{account_id}", day, slot_time, tz_name, int(ps.get("jitter_minutes", 5)))
                 if when < now - timedelta(minutes=MISFIRE_GRACE_MINUTES):
-                    continue  # already passed
-                run = create_slot_run(niche_id, slot_time, day.isoformat(), when, dry_run=self.dry_run)
+                    continue
+                run = create_slot_run(niche_id, slot_key, day.isoformat(), when, dry_run=self.dry_run,
+                                      target_account_id=account_id)
                 if run["status"] in ("PLANNED", "AWAITING_APPROVAL", "APPROVED"):
                     self._register_jobs(run, now)
                 out.append(run)
         return out
 
-    def _drop_planned(self, niche_id: str, keep_slots: set, now: datetime) -> None:
+    def schedule_custom_timestamp(self, niche_id: str, run_date: str, slot_time: str,
+                                  target_account_id: Optional[str] = None,
+                                  reel_url: Optional[str] = None,
+                                  dry_run: Optional[bool] = None) -> Dict[str, Any]:
+        """Schedules an exact one-off post at a particular date & timestamp (0 jitter)."""
+        now = utcnow()
+        sched = get_niche_schedule(niche_id)
+        tz_name = sched.get("timezone") or self.tz_name
+        tz = ZoneInfo(tz_name)
+        y, m, d = (int(x) for x in run_date.split("-"))
+        hh, mm = (int(x) for x in slot_time.split(":"))
+        local_dt = datetime(y, m, d, hh, mm, tzinfo=tz)
+        when_utc = local_dt.astimezone(timezone.utc)
+        if when_utc < now - timedelta(minutes=5):
+            raise ValueError("Selected timestamp is in the past. Please choose a current or future timestamp.")
+
+        suffix = f"@{target_account_id}" if target_account_id else ""
+        slot_key = f"exact-{hh:02d}:{mm:02d}{suffix}"
+        use_dry = self.dry_run if dry_run is None else bool(dry_run)
+        run = create_slot_run(niche_id, slot_key, run_date, when_utc, dry_run=use_dry,
+                              target_account_id=target_account_id)
+        if reel_url:
+            import re
+            m_sc = re.search(r"/(?:reel|reels|p)/([A-Za-z0-9_-]+)", reel_url)
+            shortcode = m_sc.group(1) if m_sc else f"exact_{int(time.time())}"
+            cand_id = upsert_candidate({
+                "niche_id": niche_id,
+                "source_handle": "custom",
+                "shortcode": shortcode,
+                "permalink": reel_url,
+                "caption": f"Exact-timestamp scheduled reel ({run_date} {slot_time})",
+            })
+            if cand_id:
+                run = assign_candidate_to_slot(run["id"], cand_id)
+        self._register_jobs(run, now)
+        return get_slot_run(run["id"]) or run
+
+    def _drop_planned(self, niche_id: str, keep_slots: set, now: datetime,
+                      target_account_id: Optional[str] = None) -> None:
         for run in get_slot_runs(since=now - timedelta(minutes=MISFIRE_GRACE_MINUTES), niche_id=niche_id):
-            if run["status"] == "PLANNED" and run["slot_time"] not in keep_slots:
+            if run["status"] != "PLANNED":
+                continue
+            # Never drop explicit one-off exact-timestamp or manual runs on daily cadence replan
+            if str(run.get("slot_time", "")).startswith(("exact-", "manual-")):
+                continue
+            if target_account_id is not None:
+                if run.get("target_account_id") != target_account_id:
+                    continue
+            else:
+                if run.get("target_account_id") is not None:
+                    continue
+            if run["slot_time"] not in keep_slots:
                 update_slot_run(run["id"], {"status": "SKIPPED", "error": "Removed: schedule changed"})
                 self._remove_jobs(run["id"])
 
@@ -260,7 +347,14 @@ class PeakTimeScheduler:
             now = now or utcnow()
             sched = get_niche_schedule(niche_id)
             cluster = get_niche_cluster(niche_id)
-            account_ids = [a["id"] for a in cluster.get("accounts", []) if a.get("is_active", 1)]
+            if run.get("target_account_id"):
+                account_ids = [run["target_account_id"]]
+            else:
+                custom_page_ids = {ps["account_id"] for ps in list_page_schedules(niche_id=niche_id) if ps.get("enabled")}
+                account_ids = [
+                    a["id"] for a in cluster.get("accounts", [])
+                    if a.get("is_active", 1) and a["id"] not in custom_page_ids
+                ]
             if not account_ids:
                 update_slot_run(slot_run_id, {"status": "SKIPPED", "error": "No active accounts in niche"})
                 return get_slot_run(slot_run_id)
