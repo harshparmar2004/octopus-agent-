@@ -26,14 +26,25 @@ class HarvestWorker:
         self.reels_per_source = reels_per_source
         self.max_threads = max_threads
 
-    def _scan_source(self, niche_id: str, source: Dict[str, Any]) -> List[Dict[str, Any]]:
+    def _scan_source(
+        self,
+        niche_id: str,
+        source: Dict[str, Any],
+        meta_ig_user_id: str = None,
+        meta_access_token: str = None,
+    ) -> List[Dict[str, Any]]:
         if source.get("source_type") != "instagram_handle" or not source.get("is_active", 1):
             return []
         handle = (source.get("source_value") or "").strip().lstrip("@")
         if not handle:
             return []
         try:
-            reels = self.harvester.get_recent_reels_from_handle(handle, limit=self.reels_per_source)
+            reels = self.harvester.get_recent_reels_from_handle(
+                handle,
+                limit=self.reels_per_source,
+                meta_ig_user_id=meta_ig_user_id,
+                meta_access_token=meta_access_token,
+            )
         except Exception as e:
             logger.error(f"[{niche_id}] Harvest error for @{handle}: {e}")
             return []
@@ -65,10 +76,22 @@ class HarvestWorker:
         start = time.time()
         cluster = get_niche_cluster(niche_id)
         sources = [s for s in cluster.get("sources", []) if s.get("source_type") == "instagram_handle"]
+        # Pick any live Meta-authenticated account in this niche (or any niche) for official Business Discovery API
+        auth_accounts = cluster.get("accounts") or []
+        if not auth_accounts:
+            from storage.db import get_all_accounts
+            auth_accounts = [
+                a for a in get_all_accounts(active_only=True)
+                if a.get("access_token") and len(str(a["access_token"]).strip()) > 20
+                and a.get("ig_user_id") and len(str(a["ig_user_id"]).strip()) > 3
+            ]
+        meta_ig_id = auth_accounts[0].get("ig_user_id") if auth_accounts else None
+        meta_token = auth_accounts[0].get("access_token") if auth_accounts else None
+
         found: List[Dict[str, Any]] = []
         if sources:
             with ThreadPoolExecutor(max_workers=min(self.max_threads, len(sources))) as ex:
-                for batch in ex.map(lambda s: self._scan_source(niche_id, s), sources):
+                for batch in ex.map(lambda s: self._scan_source(niche_id, s, meta_ig_id, meta_token), sources):
                     found.extend(batch)
         for c in found:
             upsert_candidate(c)
