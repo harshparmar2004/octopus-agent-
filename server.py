@@ -1445,8 +1445,25 @@ def apply_schedule_all_niches_endpoint(req: ApplyAllNichesScheduleRequest):
 @app.post("/api/schedule/custom-slot")
 def schedule_custom_timestamp_endpoint(req: CustomTimestampSlotRequest):
     try:
+        if req.niche_id == "__ALL__" and not req.target_account_id:
+            created = []
+            for n in get_all_niches():
+                r = get_peak_scheduler().schedule_custom_timestamp(
+                    niche_id=n["id"],
+                    run_date=req.slot_date,
+                    slot_time=req.slot_time,
+                    target_account_id=None,
+                    reel_url=req.reel_url or None,
+                    dry_run=req.dry_run,
+                )
+                created.append(r)
+            return {"status": "success", "count": len(created), "slot_run": created[0] if created else None, "slot_runs": created}
+        target_niche = req.niche_id
+        if target_niche == "__ALL__" and req.target_account_id:
+            acc = next((a for a in get_all_accounts() if a["id"] == req.target_account_id), None)
+            target_niche = (acc.get("niche_id") or acc.get("niche") or "ai_content") if acc else "ai_content"
         run = get_peak_scheduler().schedule_custom_timestamp(
-            niche_id=req.niche_id,
+            niche_id=target_niche,
             run_date=req.slot_date,
             slot_time=req.slot_time,
             target_account_id=req.target_account_id or None,
@@ -1460,11 +1477,11 @@ def schedule_custom_timestamp_endpoint(req: CustomTimestampSlotRequest):
 @app.get("/api/candidates")
 def list_candidates(niche_id: Optional[str] = None, status: Optional[str] = None, limit: int = 50):
     statuses = [s.strip().upper() for s in status.split(",")] if status else None
-    target_niche = niche_id or "information"
+    target_niche = None if (not niche_id or niche_id == "__ALL__") else niche_id
     cands = get_candidates(target_niche, statuses=statuses, limit=limit)
     return {
         "status": "success",
-        "niche_id": target_niche,
+        "niche_id": niche_id or "__ALL__",
         "count": len(cands),
         "candidates": cands
     }

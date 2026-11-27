@@ -3808,8 +3808,9 @@
     let currentNicheId = "information";
     let currentCluster = null;
     let discoveredAccountsCache = [];
-    var currentSchedulerNiche = "";
+    var currentSchedulerNiche = "__ALL__";
     var currentSchedulerPage = "";
+    var schedulerNichesList = [];
     var schedulerNicheAccounts = [];
     var schedulerCustomPageIds = new Set();
     var currentCandidateFilter = "ALL";
@@ -9349,21 +9350,21 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
         const res = await fetch("/api/niches");
         const data = await res.json();
         const niches = Array.isArray(data) ? data : (data.niches || []);
-        if (niches.length === 0) {
-          sel.innerHTML = `<option value="">No niches found</option>`;
-          return;
-        }
-        const prev = currentSchedulerNiche;
-        sel.innerHTML = niches.map(n => {
-          const icon = n.icon || "🎯";
+        schedulerNichesList = niches;
+        const prev = currentSchedulerNiche || "__ALL__";
+        let opts = `<option value="__ALL__">🌐 All Niches (${niches.length})</option>`;
+        opts += niches.map(n => {
+          const icon = n.avatar_icon || n.icon || "🎯";
           const label = n.name || n.id;
           return `<option value="${n.id}">${icon} ${label}</option>`;
         }).join("");
-        if (prev && niches.some(n => n.id === prev)) {
+        sel.innerHTML = opts;
+        if (prev === "__ALL__" || niches.some(n => n.id === prev)) {
+          currentSchedulerNiche = prev;
           sel.value = prev;
         } else {
-          currentSchedulerNiche = niches[0].id;
-          sel.value = currentSchedulerNiche;
+          currentSchedulerNiche = "__ALL__";
+          sel.value = "__ALL__";
         }
       } catch (e) {
         console.error("Error loading scheduler niches:", e);
@@ -9374,22 +9375,35 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
       const sel = document.getElementById("schedulerPageSelect");
       if (!sel || !currentSchedulerNiche) return;
       try {
-        const [clusterRes, psRes] = await Promise.all([
-          fetch(`/api/niches/${encodeURIComponent(currentSchedulerNiche)}/cluster?include_all=true`),
-          fetch(`/api/niches/${encodeURIComponent(currentSchedulerNiche)}/page-schedules`)
-        ]);
-        const clusterData = await clusterRes.json();
-        const psData = await psRes.json();
-        const accounts = (clusterData.cluster && clusterData.cluster.accounts) || clusterData.accounts || [];
+        let accounts = [];
+        let customIds = new Set();
+        if (currentSchedulerNiche === "__ALL__") {
+          const accRes = await fetch("/api/accounts");
+          const accData = await accRes.json();
+          accounts = Array.isArray(accData) ? accData : (accData.accounts || []);
+        } else {
+          const [clusterRes, psRes] = await Promise.all([
+            fetch(`/api/niches/${encodeURIComponent(currentSchedulerNiche)}/cluster?include_all=true`),
+            fetch(`/api/niches/${encodeURIComponent(currentSchedulerNiche)}/page-schedules`)
+          ]);
+          const clusterData = await clusterRes.json();
+          const psData = await psRes.json();
+          accounts = (clusterData.cluster && clusterData.cluster.accounts) || clusterData.accounts || [];
+          customIds = new Set((psData.page_schedules || []).map(p => p.account_id));
+        }
         schedulerNicheAccounts = accounts;
-        schedulerCustomPageIds = new Set((psData.page_schedules || []).map(p => p.account_id));
+        schedulerCustomPageIds = customIds;
 
         const prev = currentSchedulerPage;
-        let opts = `<option value="">All Pages in Niche (${accounts.length})</option>`;
+        const allLabel = currentSchedulerNiche === "__ALL__"
+          ? `All Pages (${accounts.length})`
+          : `All Pages in Niche (${accounts.length})`;
+        let opts = `<option value="">${allLabel}</option>`;
         accounts.forEach(acc => {
           const isCustom = schedulerCustomPageIds.has(acc.id);
           const handle = acc.handle || acc.display_name || acc.id;
-          opts += `<option value="${acc.id}">${isCustom ? "★ " : ""}${handle}${isCustom ? " (Custom)" : ""}</option>`;
+          const nicheTag = currentSchedulerNiche === "__ALL__" && (acc.niche_id || acc.niche) ? ` · ${acc.niche_id || acc.niche}` : "";
+          opts += `<option value="${acc.id}">${isCustom ? "★ " : ""}${handle}${nicheTag}${isCustom ? " (Custom)" : ""}</option>`;
         });
         sel.innerHTML = opts;
         if (prev && accounts.some(a => a.id === prev)) {
@@ -9461,9 +9475,13 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
 
     async function loadScheduleConfig() {
       try {
+        const accObj = currentSchedulerPage ? schedulerNicheAccounts.find(a => a.id === currentSchedulerPage) : null;
+        const resolvedNiche = currentSchedulerNiche === "__ALL__"
+          ? ((accObj && (accObj.niche_id || accObj.niche)) || (schedulerNichesList[0] && schedulerNichesList[0].id) || "ai_content")
+          : currentSchedulerNiche;
         const url = currentSchedulerPage
-          ? `/api/accounts/${encodeURIComponent(currentSchedulerPage)}/schedule?niche_id=${encodeURIComponent(currentSchedulerNiche)}`
-          : `/api/niches/${encodeURIComponent(currentSchedulerNiche)}/schedule`;
+          ? `/api/accounts/${encodeURIComponent(currentSchedulerPage)}/schedule?niche_id=${encodeURIComponent(resolvedNiche)}`
+          : `/api/niches/${encodeURIComponent(resolvedNiche)}/schedule`;
         const res = await fetch(url);
         const data = await res.json();
         if (data && data.schedule) {
@@ -9478,20 +9496,25 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
           const btnApplyAll = document.getElementById("btnApplyAllNiches");
 
           if (currentSchedulerPage) {
-            const accObj = schedulerNicheAccounts.find(a => a.id === currentSchedulerPage);
             const handle = accObj ? (accObj.handle || accObj.id) : currentSchedulerPage;
             const isCustom = !!currentScheduleConfig.is_custom;
             if (scopeEl) scopeEl.innerText = handle;
-            if (scopeSubEl) scopeSubEl.innerText = isCustom ? "Custom per-page schedule active" : "Inheriting niche default (edit to override)";
-            if (scopeBadge) scopeBadge.innerText = isCustom ? `★ Custom Page: ${handle}` : `Page: ${handle} (Inherits Niche)`;
+            if (scopeSubEl) scopeSubEl.innerText = isCustom ? "Custom per-page schedule" : "Inherits niche default";
+            if (scopeBadge) scopeBadge.innerText = isCustom ? `★ Custom Page: ${handle}` : `Page: ${handle}`;
             if (btnReset) btnReset.classList.toggle("hidden", !isCustom);
+            if (btnApplyAll) btnApplyAll.classList.add("hidden");
+          } else if (currentSchedulerNiche === "__ALL__") {
+            if (scopeEl) scopeEl.innerText = `All Niches & Pages`;
+            if (scopeSubEl) scopeSubEl.innerText = `${schedulerNichesList.length} niches · ${schedulerNicheAccounts.length} pages`;
+            if (scopeBadge) scopeBadge.innerText = `🌐 All Niches & All Pages`;
+            if (btnReset) btnReset.classList.add("hidden");
             if (btnApplyAll) btnApplyAll.classList.add("hidden");
           } else {
             const nicheSel = document.getElementById("schedulerNicheSelect");
             const nicheLabel = nicheSel && nicheSel.selectedOptions[0] ? nicheSel.selectedOptions[0].text : currentSchedulerNiche;
             if (scopeEl) scopeEl.innerText = `All Pages (${schedulerNicheAccounts.length})`;
-            if (scopeSubEl) scopeSubEl.innerText = `${nicheLabel} · ${schedulerCustomPageIds.size} custom page overrides`;
-            if (scopeBadge) scopeBadge.innerText = `Niche-Wide: ${nicheLabel}`;
+            if (scopeSubEl) scopeSubEl.innerText = `${nicheLabel} · ${schedulerCustomPageIds.size} overrides`;
+            if (scopeBadge) scopeBadge.innerText = `Niche: ${nicheLabel}`;
             if (btnReset) btnReset.classList.add("hidden");
             if (btnApplyAll) btnApplyAll.classList.remove("hidden");
           }
@@ -9608,16 +9631,24 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
       if (btn) { btn.innerText = "Saving..."; btn.disabled = true; }
 
       try {
-        let url, payload;
+        let url, method = "PUT", payload;
         if (currentSchedulerPage) {
+          const accObj = schedulerNicheAccounts.find(a => a.id === currentSchedulerPage);
+          const resolvedNiche = currentSchedulerNiche === "__ALL__"
+            ? ((accObj && (accObj.niche_id || accObj.niche)) || "ai_content")
+            : currentSchedulerNiche;
           url = `/api/accounts/${encodeURIComponent(currentSchedulerPage)}/schedule`;
-          payload = { niche_id: currentSchedulerNiche, slot_times: activeSlotCadence };
+          payload = { niche_id: resolvedNiche, slot_times: activeSlotCadence };
+        } else if (currentSchedulerNiche === "__ALL__") {
+          url = `/api/schedule/apply-all-niches`;
+          method = "POST";
+          payload = { slot_times: activeSlotCadence };
         } else {
           url = `/api/niches/${encodeURIComponent(currentSchedulerNiche)}/schedule`;
           payload = { slot_times: activeSlotCadence };
         }
         const res = await fetch(url, {
-          method: "PUT",
+          method,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
         });
@@ -9731,8 +9762,11 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
       if (!container || !currentSchedulerNiche) return;
 
       try {
-        const pageParam = currentSchedulerPage ? `&account_id=${encodeURIComponent(currentSchedulerPage)}` : "";
-        const res = await fetch(`/api/schedule/upcoming?niche_id=${encodeURIComponent(currentSchedulerNiche)}${pageParam}&hours=48`);
+        const nicheParam = (currentSchedulerNiche && currentSchedulerNiche !== "__ALL__")
+          ? `niche_id=${encodeURIComponent(currentSchedulerNiche)}&`
+          : "";
+        const pageParam = currentSchedulerPage ? `account_id=${encodeURIComponent(currentSchedulerPage)}&` : "";
+        const res = await fetch(`/api/schedule/upcoming?${nicheParam}${pageParam}hours=48`);
         const data = await res.json();
         const runs = data.slot_runs || [];
 
@@ -9838,8 +9872,8 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
             const scoreVal = (r.final_score != null) ? r.final_score.toFixed(1) : null;
 
             const scopePill = r.target_account_id
-              ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-800 truncate max-w-[150px]" title="${r.target_account_id}">@${r.target_account_id}</span>`
-              : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FAF8F5] border border-[#E8DCD1] text-[11px] font-semibold text-[#78716C]">All Niche Pages</span>`;
+              ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-800 truncate max-w-[155px]" title="${r.target_account_id}">@${r.target_account_id}</span>`
+              : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FAF8F5] border border-[#E8DCD1] text-[11px] font-semibold text-[#78716C] truncate max-w-[155px]">${currentSchedulerNiche === "__ALL__" ? `${r.niche_id} (All)` : "All Niche Pages"}</span>`;
 
             let candCell = '';
             if (hasCandidate) {

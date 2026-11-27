@@ -205,10 +205,13 @@ def get_candidate(candidate_id: int) -> Optional[Dict[str, Any]]:
     return dict(row) if row else None
 
 
-def get_candidates(niche_id: str, statuses: Optional[List[str]] = None, limit: int = 50) -> List[Dict[str, Any]]:
+def get_candidates(niche_id: Optional[str] = None, statuses: Optional[List[str]] = None, limit: int = 50) -> List[Dict[str, Any]]:
     conn = get_connection()
-    q = "SELECT * FROM reel_candidates WHERE niche_id = ?"
-    params: List[Any] = [niche_id]
+    q = "SELECT * FROM reel_candidates WHERE 1=1"
+    params: List[Any] = []
+    if niche_id and niche_id != "__ALL__":
+        q += " AND niche_id = ?"
+        params.append(niche_id)
     if statuses:
         q += f" AND status IN ({','.join('?' * len(statuses))})"
         params.extend(statuses)
