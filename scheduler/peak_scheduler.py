@@ -279,6 +279,64 @@ class PeakTimeScheduler:
             except Exception:
                 pass
 
+    # ------------------------------------------------------------------ dynamic arming
+    def ensure_niche_armed(self, niche_id: str, trigger_immediate_harvest: bool = False) -> Dict[str, Any]:
+        """
+        Ensures a newly created or newly connected niche is immediately wired into the live
+        APScheduler loop (recurring harvest job + 8/day posting slots) without requiring a restart.
+        Optionally triggers an immediate background harvest so scraping starts right away.
+        """
+        if not niche_id:
+            return {"armed": False}
+        from storage.scheduler_db import save_niche_schedule, DEFAULT_SLOT_TIMES
+        # Ensure niche has a persisted schedule row
+        sched = get_niche_schedule(niche_id)
+        if not sched.get("updated_at"):
+            save_niche_schedule(niche_id, {"slot_times": sched.get("slot_times") or list(DEFAULT_SLOT_TIMES)})
+
+        # Register recurring harvest job in live APScheduler if running
+        harvest_job_registered = False
+        if self.scheduler and self.scheduler.running:
+            from apscheduler.triggers.interval import IntervalTrigger
+            job_id = f"harvest:{niche_id}"
+            if not self.scheduler.get_job(job_id):
+                self.scheduler.add_job(
+                    self.harvest_niche,
+                    IntervalTrigger(minutes=HARVEST_INTERVAL_MINUTES, jitter=300),
+                    args=[niche_id],
+                    id=job_id,
+                    replace_existing=True,
+                    next_run_time=datetime.now(timezone.utc) + timedelta(seconds=15),
+                    misfire_grace_time=600,
+                )
+            harvest_job_registered = True
+
+        # Plan upcoming 48h slots immediately
+        planned = self.plan_niche(niche_id, replan=False)
+
+        # Kick off an immediate background scrape when a real Meta page or new sources are connected
+        harvest_started = False
+        if trigger_immediate_harvest:
+            def _bg_harvest():
+                try:
+                    self.harvest_niche(niche_id)
+                except Exception as exc:
+                    logger.warning(f"[{niche_id}] immediate auto-harvest error: {exc}")
+            threading.Thread(target=_bg_harvest, daemon=True).start()
+            harvest_started = True
+
+        logger.info(
+            f"[{niche_id}] Auto-armed niche pipeline (planned_slots={len(planned)}, "
+            f"harvest_job={harvest_job_registered}, immediate_harvest={harvest_started})."
+        )
+        return {
+            "armed": True,
+            "niche_id": niche_id,
+            "planned_slots": len(planned),
+            "harvest_job_registered": harvest_job_registered,
+            "immediate_harvest_started": harvest_started,
+        }
+
     # ------------------------------------------------------------------ harvest
     def harvest_niche(self, niche_id: str) -> Dict[str, Any]:
         try:
@@ -299,6 +357,7 @@ class PeakTimeScheduler:
         from renderers.video_compositor import VideoCompositor
 
         niche = cluster.get("niche") or {}
+        auto_cfg = cluster.get("automation_config") or {}
         niche_id = niche.get("id") or candidate["niche_id"]
         name = niche.get("name", niche_id)
         task_id = f"slot_{niche_id}_{uuid.uuid4().hex[:6]}"
@@ -312,20 +371,28 @@ class PeakTimeScheduler:
 
         accounts = cluster.get("accounts", [])
         primary = accounts[0] if accounts else {"id": niche_id, "handle": f"@{niche_id}.hub", "display_name": name}
-        ch = ChannelProfile(handle=primary.get("handle"), display_name=primary.get("display_name", name), niche=name,
+        raw_tags = auto_cfg.get("custom_hashtags") or niche.get("default_hashtags") or ""
+        tags_list = [t.strip() for t in str(raw_tags).split() if t.strip()]
+        ch = ChannelProfile(handle=primary.get("handle"), display_name=primary.get("display_name", name), niche=niche_id,
                             logo_filename=f"logo_{primary.get('id', niche_id)}.png", subreddits=[],
-                            default_hashtags=[], cta_link="bit.ly/free-ai-newsletter")
+                            default_hashtags=tags_list, cta_link="")
         orig_title = dl.get("title") or (candidate.get("caption") or "")[:60]
         orig_desc = dl.get("description") or candidate.get("caption") or ""
-        enriched = AIEnricher().generate_hook_and_caption(orig_title, orig_desc, ch)
-        hook = enriched.get("hook_text", orig_title)
+        hook_formula = auto_cfg.get("hook_style") or "curiosity"
+        enriched = AIEnricher().generate_hook_and_caption(orig_title, orig_desc, ch, formula=hook_formula)
+        hook = (auto_cfg.get("custom_headline") or "").strip() or enriched.get("hook_text", orig_title)
         credit = candidate.get("source_handle", "")
+        cta_tpl = auto_cfg.get("cta_template") or niche.get("cta_text") or f"Follow for daily {name}!"
+        cta_rendered = cta_tpl.replace("@{handle}", primary.get("handle", "")).replace("{handle}", primary.get("handle", "").lstrip("@")).replace("@{destination_account}", primary.get("handle", ""))
+        hashtags_block = str(raw_tags).strip() or enriched.get("hashtags", "")
+        include_attr = auto_cfg.get("include_attribution", True)
+        credit_line = f"\n\nCredit: @{credit}" if (include_attr and credit) else ""
         full_caption = (f"{hook}\n\n{enriched.get('full_caption', '')}\n\n"
-                        f"{niche.get('cta_text') or f'Follow for daily {name}!'}\n\n"
-                        f"{niche.get('default_hashtags') or ''}\n\nCredit: @{credit}")
+                        f"{cta_rendered}\n\n"
+                        f"{hashtags_block}{credit_line}").strip()
         rendered_name = f"{task_id}.mp4"
         rendered = VideoCompositor().build_reel(raw_video_path=dl["filepath"], hook_text=hook, channel=ch,
-                                                output_filename=rendered_name, credit_handle=credit)
+                                                output_filename=rendered_name, credit_handle=credit if include_attr else None)
         if not rendered:
             return None
         update_candidate(candidate["id"], {"raw_video_path": dl["filepath"]})

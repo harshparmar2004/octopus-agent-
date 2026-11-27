@@ -3509,17 +3509,23 @@
         <button onclick="closeAddAccountModal()" class="text-[#78716C] hover:text-[#1C1917] text-xl font-bold">&times;</button>
       </div>
       <div class="space-y-3 text-xs">
-        <div>
-          <label class="block text-[#78716C] font-semibold mb-1">Account ID Slug</label>
-          <input id="modalAccId" type="text" placeholder="e.g. quantum_02" class="w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-md px-3 py-2 text-[#1C1917]">
+        <div class="px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-800 flex items-start gap-2">
+          <span class="shrink-0 mt-0.5">⚡</span>
+          <span><strong>Auto-Pilot Connect:</strong> Paste your Meta IG User ID &amp; Page Access Token — scraping and 8/day scheduled posting for this niche activate immediately on save.</span>
         </div>
         <div>
           <label class="block text-[#78716C] font-semibold mb-1">Instagram Handle</label>
-          <input id="modalAccHandle" type="text" placeholder="@yourbrand.ai" class="w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-md px-3 py-2 text-[#1C1917]">
+          <input id="modalAccHandle" type="text" oninput="autoFillAccountFieldsFromHandle()" placeholder="@yourbrand.ai" class="w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-md px-3 py-2 text-[#1C1917]">
         </div>
-        <div>
-          <label class="block text-[#78716C] font-semibold mb-1">Display Name</label>
-          <input id="modalAccName" type="text" placeholder="Your Brand AI" class="w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-md px-3 py-2 text-[#1C1917]">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[#78716C] font-semibold mb-1">Account ID Slug</label>
+            <input id="modalAccId" type="text" placeholder="auto_from_handle" class="w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-md px-3 py-2 font-mono text-[#1C1917]">
+          </div>
+          <div>
+            <label class="block text-[#78716C] font-semibold mb-1">Display Name</label>
+            <input id="modalAccName" type="text" placeholder="Your Brand AI" class="w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-md px-3 py-2 text-[#1C1917]">
+          </div>
         </div>
         <div>
           <label class="block text-[#78716C] font-semibold mb-1">Niche Category</label>
@@ -7162,9 +7168,32 @@
 
     async function openAddAccountModal() {
       await populateNicheDropdown();
+      const sel = document.getElementById("modalAccNicheSelect");
+      if (sel && currentNicheId && Array.from(sel.options).some(o => o.value === currentNicheId)) {
+        sel.value = currentNicheId;
+      }
+      ["modalAccHandle", "modalAccId", "modalAccName", "modalAccIgId", "modalAccToken", "modalAccLogo"].forEach(fid => {
+        const el = document.getElementById(fid);
+        if (el) el.value = "";
+      });
+      const fb = document.getElementById("modalTokenFeedback");
+      if (fb) fb.classList.add("hidden");
       document.getElementById("addAccountModal").classList.remove("hidden");
     }
     function closeAddAccountModal() { document.getElementById("addAccountModal").classList.add("hidden"); }
+
+    function autoFillAccountFieldsFromHandle() {
+      const handleEl = document.getElementById("modalAccHandle");
+      const idEl = document.getElementById("modalAccId");
+      const nameEl = document.getElementById("modalAccName");
+      if (!handleEl) return;
+      const raw = handleEl.value.trim().replace(/^@+/, "");
+      if (!raw) return;
+      const slug = raw.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+      const niceName = raw.replace(/[._-]+/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+      if (idEl && (!idEl.dataset.touched || !idEl.value.trim())) idEl.value = slug;
+      if (nameEl && (!nameEl.dataset.touched || !nameEl.value.trim())) nameEl.value = niceName;
+    }
 
     function toggleCustomNicheInput() {
       const select = document.getElementById("modalAccNicheSelect");
@@ -7238,11 +7267,15 @@
         const data = await res.json();
         closeAddAccountModal();
         if (data.has_token) {
-          alert(`✅ Account ${handle} successfully connected with LIVE Meta Graph API credentials for niche [${niche}]!`);
+          const slotsCount = (data.armed && data.armed.planned_slots) ? ` (${data.armed.planned_slots} upcoming slots armed)` : "";
+          alert(`✅ ${handle} connected with LIVE Meta Graph API credentials!\n\nScraping & scheduled posting are now active for [${niche}]${slotsCount}.`);
         } else {
-          alert(`ℹ️ Account ${handle} saved for niche [${niche}]. Add Meta Graph credentials anytime to activate live publishing.`);
+          alert(`ℹ️ ${handle} saved for niche [${niche}]. Add Meta Graph IG User ID & Page Access Token anytime to activate live auto-posting.`);
         }
         loadDashboard();
+        if (typeof selectNichePod === "function" && niche_id) {
+          selectNichePod(niche_id);
+        }
       } catch (err) {
         alert("Error saving account: " + err);
       }

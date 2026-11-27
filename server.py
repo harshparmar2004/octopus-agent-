@@ -258,7 +258,12 @@ def list_niches():
 @app.post("/api/niches")
 def create_niche(req: NicheRequest):
     create_or_update_niche(req.dict())
-    return {"status": "success", "message": f"Saved niche {req.name}"}
+    armed = {}
+    try:
+        armed = get_peak_scheduler().ensure_niche_armed(req.id, trigger_immediate_harvest=False)
+    except Exception as e:
+        logger.warning(f"Auto-arm on niche create skipped: {e}")
+    return {"status": "success", "message": f"Saved niche {req.name} & armed 8/day scheduler", "armed": armed}
 
 @app.delete("/api/niches/{niche_id}")
 def remove_niche(niche_id: str):
@@ -277,7 +282,11 @@ def bulk_add_niche_accounts(niche_id: str, req: BulkNicheAccountsRequest):
 @app.post("/api/niches/{niche_id}/sources/bulk")
 def bulk_add_niche_sources(niche_id: str, req: BulkNicheSourcesRequest):
     count = bulk_add_sources_to_niche(niche_id, req.sources)
-    return {"status": "success", "count": count, "message": f"Added {count} sources to niche {niche_id}"}
+    try:
+        get_peak_scheduler().ensure_niche_armed(niche_id, trigger_immediate_harvest=True)
+    except Exception as e:
+        logger.warning(f"Auto-harvest on bulk sources skipped: {e}")
+    return {"status": "success", "count": count, "message": f"Added {count} sources to niche {niche_id} and triggered background scraping"}
 
 @app.post("/api/niches/{niche_id}/automation-config")
 def update_niche_automation_config(niche_id: str, req: PodAutomationConfigRequest):
@@ -396,12 +405,41 @@ def list_accounts(niche: Optional[str] = None, search: Optional[str] = None):
 @app.post("/api/accounts")
 def create_account(acc: AccountRequest):
     data = acc.dict()
+    target_niche_id = (data.get("niche_id") or data.get("niche") or "ai_tech").strip()
+    # If connecting to a brand-new custom niche from the modal, auto-create the niche record
+    if target_niche_id and not get_niche_by_id(target_niche_id):
+        create_or_update_niche({
+            "id": target_niche_id,
+            "name": data.get("niche") or target_niche_id.replace("_", " ").title(),
+            "description": f"Custom niche cluster for {data.get('handle', target_niche_id)}",
+            "brand_color": "#C86237",
+            "avatar_icon": "🚀",
+            "default_hashtags": f"#{target_niche_id}",
+            "cta_text": "Follow @{handle} for daily reels!",
+        })
+    data["niche_id"] = target_niche_id
     add_or_update_account(data)
     has_token = bool(acc.access_token and len(acc.access_token.strip()) > 20 and acc.ig_user_id and len(acc.ig_user_id.strip()) > 3)
+
+    # Immediately arm scraping + 8/day scheduled posting for this niche (no restart needed)
+    armed = {}
+    try:
+        armed = get_peak_scheduler().ensure_niche_armed(
+            target_niche_id,
+            trigger_immediate_harvest=has_token,
+        )
+    except Exception as e:
+        logger.warning(f"Auto-arm on account connect skipped: {e}")
+
     return {
         "status": "success",
-        "message": f"Saved account {acc.handle} with {'live Meta Graph credentials' if has_token else 'draft status'}.",
-        "has_token": has_token
+        "message": (
+            f"Connected {acc.handle} with LIVE Meta Graph credentials! Scraping & scheduled posting armed for [{target_niche_id}]."
+            if has_token
+            else f"Saved draft account {acc.handle} for [{target_niche_id}]. Add Meta tokens to activate live posting."
+        ),
+        "has_token": has_token,
+        "armed": armed,
     }
 
 @app.post("/api/accounts/bulk-add")
@@ -438,6 +476,10 @@ def create_source(req: SourceRequest):
         target_account_id=req.target_account_id or req.category,
         auto_publish=req.auto_publish or 1
     )
+    try:
+        get_peak_scheduler().ensure_niche_armed(req.category, trigger_immediate_harvest=True)
+    except Exception as e:
+        logger.warning(f"Auto-harvest on source add skipped: {e}")
     return {"status": "success"}
 
 @app.delete("/api/sources/{source_id}")
