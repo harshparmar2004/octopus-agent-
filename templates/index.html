@@ -644,64 +644,59 @@
 
         </div>
 
-        <!-- TIER 2: Primary Charts Grid — Side-by-Side (7 Cols Velocity Timeline + 5 Cols Niche Share Donut) -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-          
-          <!-- Left (7 Cols): Publication Velocity & Growth Trajectory -->
-          <div class="lg:col-span-7 cloud-card rounded-lg p-4 space-y-3 bg-white border border-[#D1C7BA] flex flex-col justify-between shadow-[0_3px_12px_rgba(28,25,23,0.07),0_1px_3px_rgba(28,25,23,0.05)]">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#D1C7BA] pb-2.5">
-              <div>
-                <h3 class="text-xs sm:text-sm font-extrabold text-[#1C1917] flex items-center gap-2">
-                  <span>📈 Publication Velocity &amp; Growth Trajectory</span>
-                  <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-50 text-emerald-900 font-extrabold border border-emerald-300 shadow-2xs">Timeline</span>
-                </h3>
-                <p class="text-[11px] text-[#44403C] font-medium mt-0.5">Broadcast volume over time tracking successful posts vs failures.</p>
-              </div>
-              <!-- Velocity toggle -->
-              <div class="inline-flex rounded-md border border-[#D1C7BA] bg-[#FAF8F5] p-0.5 text-xs self-start sm:self-auto shadow-2xs shrink-0">
-                <button id="btnLineModeDaily" onclick="setAnalyticsLineMode('daily')" class="px-2.5 py-1 font-extrabold text-[11px] rounded bg-white text-[#1C1917] shadow-2xs cursor-pointer transition">Daily (30D)</button>
-                <button id="btnLineModeMonthly" onclick="setAnalyticsLineMode('monthly')" class="px-2.5 py-1 font-bold text-[11px] rounded text-[#44403C] hover:text-[#1C1917] cursor-pointer transition">Monthly</button>
-              </div>
+        <!-- SECTION 1: Publication Velocity & Growth Trajectory (Full Width End-to-End Left to Right) -->
+        <div class="cloud-card rounded-lg p-4 sm:p-5 space-y-3.5 bg-white border border-[#D1C7BA] w-full shadow-[0_3px_12px_rgba(28,25,23,0.07),0_1px_3px_rgba(28,25,23,0.05)]">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#D1C7BA] pb-3">
+            <div>
+              <h3 class="text-xs sm:text-sm font-extrabold text-[#1C1917] flex items-center gap-2">
+                <span>📈 Publication Velocity &amp; Growth Trajectory</span>
+                <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-50 text-emerald-900 font-extrabold border border-emerald-300 shadow-2xs">Timeline</span>
+              </h3>
+              <p class="text-[11px] text-[#44403C] font-medium mt-0.5">Broadcast volume over time tracking successful posts vs failures across the network.</p>
             </div>
-
-            <div class="relative w-full pt-1 flex-1" style="height: 245px; min-height: 245px;">
-              <canvas id="analyticsLineChart"></canvas>
+            <!-- Velocity toggle -->
+            <div class="inline-flex rounded-md border border-[#D1C7BA] bg-[#FAF8F5] p-0.5 text-xs self-start sm:self-auto shadow-2xs shrink-0">
+              <button id="btnLineModeDaily" onclick="setAnalyticsLineMode('daily')" class="px-3 py-1 font-extrabold text-[11px] rounded bg-white text-[#1C1917] shadow-2xs cursor-pointer transition">Daily (30D)</button>
+              <button id="btnLineModeMonthly" onclick="setAnalyticsLineMode('monthly')" class="px-3 py-1 font-bold text-[11px] rounded text-[#44403C] hover:text-[#1C1917] cursor-pointer transition">Monthly</button>
             </div>
           </div>
 
-          <!-- Right (5 Cols): Niche Cluster Share (% of 100) -->
-          <div class="lg:col-span-5 cloud-card rounded-lg p-4 space-y-3 bg-white border border-[#D1C7BA] flex flex-col justify-between shadow-[0_3px_12px_rgba(28,25,23,0.07),0_1px_3px_rgba(28,25,23,0.05)]">
-            <div class="flex items-center justify-between border-b border-[#D1C7BA] pb-2.5">
-              <div>
-                <h3 class="text-xs sm:text-sm font-extrabold text-[#1C1917] flex items-center gap-2">
-                  <span>🍩 Niche Cluster Share</span>
-                  <span class="text-[10px] px-2 py-0.5 rounded bg-[#FAF3EC] text-[#9E441B] font-extrabold border border-[#E0D3C4] shadow-2xs">% Share</span>
-                </h3>
-                <p class="text-[11px] text-[#44403C] font-medium mt-0.5">Proportional share across niche clusters (click to filter).</p>
-              </div>
-              <span id="analyticsDonutTotalPill" class="text-[10px] font-black px-2 py-0.5 bg-[#FAF8F5] border border-[#D1C7BA] rounded-md text-[#1C1917] font-mono shadow-2xs shrink-0">9 Niches</span>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center flex-1">
-              <!-- Donut Chart Left (5 cols) -->
-              <div class="sm:col-span-5 flex items-center justify-center relative" style="height: 175px;">
-                <canvas id="analyticsDonutChart"></canvas>
-              </div>
-
-              <!-- Dynamic Interactive Niche Legend Right (7 cols, scrollable) -->
-              <div class="sm:col-span-7 max-h-[225px] overflow-y-auto pr-1 scrollbar-thin">
-                <div id="analyticsNichesLegend" class="grid grid-cols-1 gap-1.5 text-xs">
-                  <!-- Injected dynamically with click-to-filter -->
-                </div>
-              </div>
-            </div>
+          <div class="relative w-full pt-1" style="height: 265px;">
+            <canvas id="analyticsLineChart"></canvas>
           </div>
-
         </div>
 
-        <!-- TIER 3: Published Reels Distribution across Particular Niches (Compact Horizontal Comparison & Quick Pills) -->
-        <div class="cloud-card rounded-lg p-4 space-y-3 bg-white border border-[#D1C7BA] w-full shadow-[0_3px_12px_rgba(28,25,23,0.07),0_1px_3px_rgba(28,25,23,0.05)]">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#D1C7BA] pb-2.5">
+        <!-- SECTION 2: Niche Cluster Share (% of 100) (Full Width End-to-End Left to Right) -->
+        <div class="cloud-card rounded-lg p-4 sm:p-5 space-y-3.5 bg-white border border-[#D1C7BA] w-full shadow-[0_3px_12px_rgba(28,25,23,0.07),0_1px_3px_rgba(28,25,23,0.05)]">
+          <div class="flex items-center justify-between border-b border-[#D1C7BA] pb-3">
+            <div>
+              <h3 class="text-xs sm:text-sm font-extrabold text-[#1C1917] flex items-center gap-2">
+                <span>🍩 Niche Cluster Share (% of 100)</span>
+                <span class="text-[10px] px-2 py-0.5 rounded bg-[#FAF3EC] text-[#9E441B] font-extrabold border border-[#E0D3C4] shadow-2xs">Volume Distribution</span>
+              </h3>
+              <p class="text-[11px] text-[#44403C] font-medium mt-0.5">Proportional share of total published reels across all niche culture clusters (click any niche to filter).</p>
+            </div>
+            <span id="analyticsDonutTotalPill" class="text-[10px] font-black px-2.5 py-1 bg-[#FAF8F5] border border-[#D1C7BA] rounded-md text-[#1C1917] font-mono shadow-2xs shrink-0">9 Niches</span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+            <!-- Donut Chart Left (4 cols) -->
+            <div class="md:col-span-4 flex items-center justify-center relative" style="height: 205px;">
+              <canvas id="analyticsDonutChart"></canvas>
+            </div>
+
+            <!-- Dynamic Interactive Niche Legend Right (8 cols, full 3-column grid across width) -->
+            <div class="md:col-span-8">
+              <div id="analyticsNichesLegend" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+                <!-- Injected dynamically with click-to-filter -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECTION 3: Published Reels Distribution across Particular Niches (Full Width End-to-End Left to Right) -->
+        <div class="cloud-card rounded-lg p-4 sm:p-5 space-y-3.5 bg-white border border-[#D1C7BA] w-full shadow-[0_3px_12px_rgba(28,25,23,0.07),0_1px_3px_rgba(28,25,23,0.05)]">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#D1C7BA] pb-3">
             <div>
               <h3 class="text-xs sm:text-sm font-extrabold text-[#1C1917] flex items-center gap-2">
                 <span>📊 Published Reels Distribution across Particular Niches</span>
@@ -710,24 +705,24 @@
               <p class="text-[11px] text-[#44403C] font-medium mt-0.5">Reel volume comparison across particular niches. Click any bar or chip below to filter logs.</p>
             </div>
             <div class="flex items-center gap-2 self-start sm:self-auto">
-              <span class="text-[10px] text-[#292524] bg-[#FAF8F5] border border-[#D1C7BA] px-2 py-0.5 rounded-md flex items-center gap-1 font-bold shadow-2xs">
+              <span class="text-[10px] text-[#292524] bg-[#FAF8F5] border border-[#D1C7BA] px-2.5 py-1 rounded-md flex items-center gap-1 font-bold shadow-2xs">
                 <span>↔</span> Horizontal Scroll
               </span>
-              <span class="text-[10px] text-[#9E441B] font-extrabold bg-[#FAF3EC] border border-[#E0D3C4] px-2 py-0.5 rounded-md shadow-2xs">
+              <span class="text-[10px] text-[#9E441B] font-extrabold bg-[#FAF3EC] border border-[#E0D3C4] px-2.5 py-1 rounded-md shadow-2xs">
                 Click to Filter
               </span>
             </div>
           </div>
 
           <!-- Horizontally Scrollable Container for the Niche Bar Chart -->
-          <div class="rounded-lg border border-[#D1C7BA] bg-[#FAF8F5]/60 p-2.5 overflow-x-auto scrollbar-thin shadow-2xs">
-            <div class="min-w-[740px] w-full" style="height: 205px;">
+          <div class="rounded-lg border border-[#D1C7BA] bg-[#FAF8F5]/60 p-3 overflow-x-auto scrollbar-thin shadow-2xs">
+            <div class="min-w-[780px] w-full" style="height: 240px;">
               <canvas id="analyticsBarChart"></canvas>
             </div>
           </div>
 
           <!-- Interactive Niche Quick-Pills Row for Fast Access -->
-          <div class="space-y-1">
+          <div class="space-y-1.5 pt-0.5">
             <div class="flex items-center justify-between text-[10px] text-[#44403C]">
               <span class="font-extrabold text-[#1C1917] uppercase tracking-wider">Quick Niche Focus</span>
               <span class="font-mono font-bold">Left-to-right volume ranking</span>
