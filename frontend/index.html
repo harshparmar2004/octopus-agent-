@@ -511,7 +511,7 @@
       </section>
 
       <!-- ==================== TAB: REAL-TIME NETWORK ANALYTICS ==================== -->
-      <section id="view_analytics" class="space-y-4 hidden max-w-[1240px] mx-auto">
+      <section id="view_analytics" class="space-y-4 hidden max-w-[1380px] w-full mx-auto">
 
         <!-- TIER 1A: Slim Executive Telemetry Header Bar -->
         <div class="cloud-card rounded-lg px-3.5 py-2.5 border border-[#D1C7BA] bg-white flex flex-col md:flex-row md:items-center justify-between gap-2.5 shadow-[0_3px_12px_rgba(28,25,23,0.07),0_1px_3px_rgba(28,25,23,0.05)]">
@@ -4361,9 +4361,9 @@
         })),
         {
           month_key: "all",
-          month_label: "All Periods (Cumulative)",
-          full_label: "All Stored Months (Cumulative Archive)",
-          period_tag: "Full 4-Period Window",
+          month_label: "All Stored Months",
+          full_label: "All Stored Months",
+          period_tag: "Cumulative Archive",
           total: totAll,
           published: pubAll,
           failed: failAll,
@@ -4377,57 +4377,72 @@
         selectedMonthlyBarKey = displayPeriods[0].month_key;
       }
 
-      container.innerHTML = displayPeriods.map(m => {
+      container.innerHTML = `
+        <!-- Strict Column Alignment Header Strip -->
+        <div class="hidden lg:grid lg:grid-cols-12 gap-4 px-4 py-2 rounded-md bg-[#F5EFE6] border border-[#D1C7BA] text-[10px] font-extrabold text-[#292524] uppercase tracking-wider">
+          <div class="lg:col-span-4">Monthly Period &amp; Delivery Progress</div>
+          <div class="lg:col-span-5 grid grid-cols-4 text-center">
+            <div>Total</div>
+            <div>Published</div>
+            <div>Failed</div>
+            <div>In Queue</div>
+          </div>
+          <div class="lg:col-span-3 grid grid-cols-2 text-center">
+            <div>Success Rate</div>
+            <div>Monthly Report</div>
+          </div>
+        </div>
+      ` + displayPeriods.map(m => {
         const successRate = m.success_rate || 0;
         const isSelected = String(selectedMonthlyBarKey) === String(m.month_key);
         const pubPct = m.total > 0 ? Math.min(100, Math.round((m.published / m.total) * 100)) : 100;
 
         return `
-          <div onclick="selectAndProcessMonth('${m.month_key}')" class="p-3.5 rounded-lg border ${isSelected ? 'border-2 border-[#C86237] bg-[#FAF3EC]/70 shadow-[0_4px_14px_rgba(200,98,55,0.14)]' : 'border-[#D1C7BA] bg-white hover:border-[#C86237] shadow-[0_2px_8px_rgba(28,25,23,0.06)]'} transition-all cursor-pointer group">
-            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div onclick="selectAndProcessMonth('${m.month_key}')" class="px-4 py-3 rounded-lg border ${isSelected ? 'border-2 border-[#C86237] bg-[#FAF3EC]/80 shadow-[0_4px_14px_rgba(200,98,55,0.14)]' : 'border-[#D1C7BA] bg-white hover:border-[#C86237] shadow-[0_2px_8px_rgba(28,25,23,0.06)]'} transition-all cursor-pointer group">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
               
-              <!-- Left: Month Name, Period Tag & Progress Bar -->
-              <div class="space-y-1.5 min-w-[240px]">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <span class="text-xs sm:text-sm font-extrabold text-[#1C1917] group-hover:text-[#C86237] transition flex items-center gap-1.5">
-                    <span>${m.is_cumulative ? '📚' : '🗓️'}</span>
-                    <span>${escapeHtml(m.full_label || m.month_label || m.month_key)}</span>
+              <!-- Col 1 (4 cols): Month Name, Period Tag & Full-Width Progress Bar -->
+              <div class="lg:col-span-4 space-y-1.5 pr-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs sm:text-sm font-extrabold text-[#1C1917] group-hover:text-[#C86237] transition flex items-center gap-1.5 truncate">
+                    <span class="shrink-0">${m.is_cumulative ? '📚' : '🗓️'}</span>
+                    <span class="truncate">${escapeHtml(m.full_label || m.month_label || m.month_key)}</span>
                   </span>
-                  <span class="text-[10px] font-extrabold px-2 py-0.5 rounded ${isSelected ? 'bg-[#C86237] text-white' : 'bg-[#FAF8F5] text-[#44403C] border border-[#D1C7BA]'}">
+                  <span class="text-[10px] font-extrabold px-2 py-0.5 rounded shrink-0 ${isSelected ? 'bg-[#C86237] text-white shadow-2xs' : 'bg-[#FAF8F5] text-[#44403C] border border-[#D1C7BA]'}">
                     ${isSelected ? '● ACTIVE & PROCESSED' : escapeHtml(m.period_tag)}
                   </span>
                 </div>
-                <div class="w-full max-w-xs bg-[#E8DFD3] h-1.5 rounded-full overflow-hidden">
+                <div class="w-full bg-[#E8DFD3] h-1.5 rounded-full overflow-hidden">
                   <div class="h-full bg-emerald-600 rounded-full transition-all duration-500" style="width: ${pubPct}%"></div>
                 </div>
               </div>
 
-              <!-- Middle: 4 Activity Counters in a Horizontal Bar Layout -->
-              <div class="grid grid-cols-4 gap-3 sm:gap-6 px-3 py-1.5 rounded-md bg-[#FAF8F5] border border-[#D1C7BA] text-center text-xs shrink-0">
-                <div>
+              <!-- Col 2 (5 cols): 4 Equal Metric Columns Locked in Vertical Alignment -->
+              <div class="lg:col-span-5 grid grid-cols-4 divide-x divide-[#D1C7BA] py-1.5 rounded-md bg-[#FAF8F5] border border-[#D1C7BA] text-center text-xs w-full">
+                <div class="px-2">
                   <div class="text-[9px] text-[#44403C] font-extrabold uppercase tracking-wider">Total</div>
-                  <div class="font-black font-mono text-[#1C1917] text-sm">${Number(m.total || 0).toLocaleString()}</div>
+                  <div class="font-black font-mono text-[#1C1917] text-sm mt-0.5">${Number(m.total || 0).toLocaleString()}</div>
                 </div>
-                <div>
+                <div class="px-2">
                   <div class="text-[9px] text-emerald-800 font-extrabold uppercase tracking-wider">Published</div>
-                  <div class="font-black font-mono text-emerald-800 text-sm">${Number(m.published || 0).toLocaleString()}</div>
+                  <div class="font-black font-mono text-emerald-800 text-sm mt-0.5">${Number(m.published || 0).toLocaleString()}</div>
                 </div>
-                <div>
+                <div class="px-2">
                   <div class="text-[9px] text-rose-800 font-extrabold uppercase tracking-wider">Failed</div>
-                  <div class="font-black font-mono text-rose-800 text-sm">${Number(m.failed || 0).toLocaleString()}</div>
+                  <div class="font-black font-mono text-rose-800 text-sm mt-0.5">${Number(m.failed || 0).toLocaleString()}</div>
                 </div>
-                <div>
+                <div class="px-2">
                   <div class="text-[9px] text-amber-800 font-extrabold uppercase tracking-wider">In Queue</div>
-                  <div class="font-black font-mono text-amber-800 text-sm">${Number(m.ready || 0).toLocaleString()}</div>
+                  <div class="font-black font-mono text-amber-800 text-sm mt-0.5">${Number(m.ready || 0).toLocaleString()}</div>
                 </div>
               </div>
 
-              <!-- Right: Success Rate Badge & Action Buttons -->
-              <div class="flex items-center justify-between lg:justify-end gap-2 shrink-0">
-                <span class="text-[11px] font-black px-2.5 py-1 rounded-md ${successRate >= 90 ? 'bg-emerald-50 text-emerald-900 border border-emerald-300' : 'bg-amber-50 text-amber-900 border border-amber-300'} font-mono shadow-2xs">
+              <!-- Col 3 (3 cols): Locked 2-Column Success Rate Badge & Action Button -->
+              <div class="lg:col-span-3 grid grid-cols-2 gap-2.5 items-center w-full">
+                <span class="text-[11px] font-black py-1.5 px-2 rounded-md text-center ${successRate >= 90 ? 'bg-emerald-50 text-emerald-900 border border-emerald-300' : 'bg-amber-50 text-amber-900 border border-amber-300'} font-mono shadow-2xs w-full">
                   ${successRate}% Success
                 </span>
-                <button onclick="event.stopPropagation(); selectAndProcessMonth('${m.month_key}', true)" class="px-2.5 py-1 rounded-md bg-white hover:bg-[#C86237] text-[#C86237] hover:text-white border border-[#D1C7BA] hover:border-[#C86237] text-[11px] font-extrabold transition shadow-2xs cursor-pointer">
+                <button onclick="event.stopPropagation(); selectAndProcessMonth('${m.month_key}', true)" class="py-1.5 px-2.5 rounded-md bg-white hover:bg-[#C86237] text-[#C86237] hover:text-white border border-[#D1C7BA] hover:border-[#C86237] text-[11px] font-extrabold transition shadow-2xs cursor-pointer text-center w-full">
                   Inspect Report ↗
                 </button>
               </div>
