@@ -733,24 +733,47 @@
           </div>
         </div>
 
-        <!-- TIER 4: Unified Monthly Performance, Period Archive Cards & Niche State Snapshot Hub -->
-        <div id="analyticsMonthlyStateSection" class="cloud-card rounded-lg p-4 space-y-3.5 bg-white border border-[#D1C7BA] shadow-[0_3px_12px_rgba(28,25,23,0.07),0_1px_3px_rgba(28,25,23,0.05)]">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-[#D1C7BA] pb-2.5">
+        <!-- SECTION 4: Monthly Records Archive (Dedicated Full-Width Section + Monthly History Pop-Up Trigger) -->
+        <div id="analyticsMonthlyArchiveSection" class="cloud-card rounded-lg p-4 sm:p-5 space-y-3.5 bg-white border border-[#D1C7BA] w-full shadow-[0_3px_12px_rgba(28,25,23,0.07),0_1px_3px_rgba(28,25,23,0.05)]">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-[#D1C7BA] pb-3">
+            <div>
+              <h3 class="text-xs sm:text-sm font-extrabold text-[#1C1917] flex items-center gap-2 flex-wrap">
+                <span>📅 Monthly Records Archive (Nov / Oct / Sep)</span>
+                <span class="text-[10px] px-2 py-0.5 rounded bg-purple-50 text-purple-900 font-extrabold border border-purple-300 shadow-2xs">Historical Archives</span>
+              </h3>
+              <p class="text-[11px] text-[#44403C] font-medium mt-0.5">Historical monthly performance cards. Click any month card to open the detailed Monthly History Pop-Up.</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button onclick="openMonthlyHistoryModal()" class="px-3 py-1.5 bg-[#C86237] hover:bg-[#B2542D] text-white font-extrabold text-xs rounded-md shadow-2xs transition flex items-center gap-1.5 cursor-pointer">
+                <span>🗂️</span>
+                <span>Open Monthly History Pop-Up</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Responsive Monthly Cards Grid (Full Width End-to-End 3-Col Layout) -->
+          <div id="analyticsMonthlyCardsGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-0.5">
+            <!-- Injected dynamically with click-to-open pop-up -->
+          </div>
+        </div>
+
+        <!-- SECTION 5: Monthly Performance Summary KPIs (Dedicated Separate Section for Reels Published, Active Accounts, Active Niches, Broadcast Attempts) -->
+        <div id="analyticsMonthlyStateSection" class="cloud-card rounded-lg p-4 sm:p-5 space-y-3.5 bg-white border border-[#D1C7BA] w-full shadow-[0_3px_12px_rgba(28,25,23,0.07),0_1px_3px_rgba(28,25,23,0.05)]">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-[#D1C7BA] pb-3">
             <div>
               <div class="flex items-center gap-2 flex-wrap">
                 <span class="text-xs sm:text-sm font-extrabold text-[#1C1917] flex items-center gap-1.5">
-                  <span>📅</span> Monthly Performance &amp; Niche State Hub
+                  <span>📊</span> Monthly Performance KPI Summary
                 </span>
-                <span id="monthlyStateActiveBadge" class="text-[11px] font-black px-2 py-0.5 bg-[#FAF3EC] text-[#9E441B] border border-[#E0D3C4] rounded-md shadow-2xs">November 2026</span>
-                <span class="text-[10px] px-2 py-0.5 rounded bg-purple-50 text-purple-900 font-extrabold border border-purple-300 shadow-2xs">Historical Archives</span>
+                <span id="monthlyStateActiveBadge" class="text-[11px] font-black px-2.5 py-0.5 bg-[#FAF3EC] text-[#9E441B] border border-[#E0D3C4] rounded-md shadow-2xs">November 2026</span>
               </div>
-              <p class="text-[11px] text-[#44403C] font-medium mt-0.5">Select a monthly period card or dropdown to inspect niche breakdown and filter logs.</p>
+              <p class="text-[11px] text-[#44403C] font-medium mt-0.5">Core monthly metrics: Reels Published, Active Accounts, Active Niches, and Broadcast Attempts for the selected period.</p>
             </div>
 
-            <!-- Month Period Selector for the State Box -->
+            <!-- Month Period Selector -->
             <div class="flex items-center gap-2 shrink-0">
               <label class="text-[10px] font-extrabold text-[#292524] uppercase tracking-wider whitespace-nowrap">Period:</label>
-              <select id="monthlyStateSelector" onchange="onMonthlyStatePeriodChange()" class="h-8 bg-[#FAF8F5] border border-[#D1C7BA] rounded-md px-2.5 text-xs font-bold text-[#1C1917] focus:outline-hidden focus:border-[#C86237] focus:ring-1 focus:ring-[#C86237]/30 transition cursor-pointer shadow-2xs">
+              <select id="monthlyStateSelector" onchange="onMonthlyStatePeriodChange()" class="h-8.5 bg-[#FAF8F5] border border-[#D1C7BA] rounded-md px-3 text-xs font-bold text-[#1C1917] focus:outline-hidden focus:border-[#C86237] focus:ring-1 focus:ring-[#C86237]/30 transition cursor-pointer shadow-2xs">
                 <option value="2026-11">November 2026 (Current)</option>
                 <option value="2026-10">October 2026 (Last Month)</option>
                 <option value="2026-09">September 2026</option>
@@ -759,57 +782,172 @@
             </div>
           </div>
 
-          <!-- Integrated Monthly Archive Period Cards Strip -->
-          <div id="analyticsMonthlyCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-            <!-- Injected dynamically with click-to-filter -->
+          <!-- 4 Standalone Elevated Monthly KPI Boxes -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div class="p-3.5 rounded-lg border border-[#D1C7BA] bg-white hover:border-[#C86237] shadow-[0_3px_10px_rgba(28,25,23,0.06),0_1px_3px_rgba(28,25,23,0.04)] hover:-translate-y-0.5 transition-all space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-extrabold text-[#292524] uppercase tracking-wider">Reels Published</span>
+                <span class="text-xs">🎬</span>
+              </div>
+              <div id="monthlyStatePubCount" class="text-2xl font-black text-[#1C1917] font-mono leading-none pt-0.5">1,304</div>
+              <div id="monthlyStatePubSub" class="text-[11px] text-emerald-800 font-extrabold pt-0.5">91.2% Success Rate</div>
+            </div>
+            <div class="p-3.5 rounded-lg border border-[#D1C7BA] bg-white hover:border-[#C86237] shadow-[0_3px_10px_rgba(28,25,23,0.06),0_1px_3px_rgba(28,25,23,0.04)] hover:-translate-y-0.5 transition-all space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-extrabold text-[#292524] uppercase tracking-wider">Active Accounts</span>
+                <span class="text-xs">👥</span>
+              </div>
+              <div id="monthlyStateAccountsCount" class="text-2xl font-black text-[#1C1917] font-mono leading-none pt-0.5">368 Pages</div>
+              <div class="text-[11px] text-[#44403C] font-semibold pt-0.5">Published this month</div>
+            </div>
+            <div class="p-3.5 rounded-lg border border-[#D1C7BA] bg-white hover:border-[#C86237] shadow-[0_3px_10px_rgba(28,25,23,0.06),0_1px_3px_rgba(28,25,23,0.04)] hover:-translate-y-0.5 transition-all space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-extrabold text-[#292524] uppercase tracking-wider">Active Niches</span>
+                <span class="text-xs">🗂️</span>
+              </div>
+              <div id="monthlyStateNichesCount" class="text-2xl font-black text-[#1C1917] font-mono leading-none pt-0.5">10 Niches</div>
+              <div class="text-[11px] text-[#44403C] font-semibold pt-0.5">Covered in schedule</div>
+            </div>
+            <div class="p-3.5 rounded-lg border border-[#D1C7BA] bg-white hover:border-[#C86237] shadow-[0_3px_10px_rgba(28,25,23,0.06),0_1px_3px_rgba(28,25,23,0.04)] hover:-translate-y-0.5 transition-all space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-extrabold text-[#292524] uppercase tracking-wider">Broadcast Attempts</span>
+                <span class="text-xs">📡</span>
+              </div>
+              <div id="monthlyStateTotalCount" class="text-2xl font-black text-[#1C1917] font-mono leading-none pt-0.5">1,430</div>
+              <div id="monthlyStateFailSub" class="text-[11px] text-rose-800 font-extrabold pt-0.5">109 Errors (7.6%)</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECTION 6: Monthly Niche Breakdown Ledger (Dedicated Separate Section — All Niches Vertically Placed Without Internal Scroll) -->
+        <div id="analyticsMonthlyNicheLedgerSection" class="cloud-card rounded-lg p-4 sm:p-5 space-y-3.5 bg-white border border-[#D1C7BA] w-full shadow-[0_3px_12px_rgba(28,25,23,0.07),0_1px_3px_rgba(28,25,23,0.05)]">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#D1C7BA] pb-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="text-xs sm:text-sm font-extrabold text-[#1C1917] flex items-center gap-1.5">
+                  <span>📋</span> Monthly Niche Breakdown Ledger
+                </h3>
+                <span id="monthlyLedgerPeriodBadge" class="text-[10px] font-black px-2 py-0.5 bg-[#FAF8F5] text-[#292524] border border-[#D1C7BA] rounded-md shadow-2xs">All Niches Vertically Expanded</span>
+              </div>
+              <p class="text-[11px] text-[#44403C] font-medium mt-0.5">Complete vertical breakdown of all active niches for the selected month without internal scrolling.</p>
+            </div>
+            <span class="text-[11px] text-[#44403C] font-semibold">Click Filter on any niche row to drill down into logs</span>
           </div>
 
-          <!-- Monthly KPI Summary Mini-Cards (4-Col Compact Strip) -->
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-[#FAF8F5] p-2.5 rounded-lg border border-[#D1C7BA]">
-            <div class="p-2.5 rounded-md border border-[#D1C7BA] bg-white hover:border-[#C86237] shadow-[0_2px_6px_rgba(28,25,23,0.05)] transition-all space-y-0.5">
-              <div class="text-[10px] font-extrabold text-[#292524] uppercase tracking-wider">Reels Published</div>
-              <div id="monthlyStatePubCount" class="text-lg font-black text-[#1C1917] font-mono leading-none">1,304</div>
-              <div id="monthlyStatePubSub" class="text-[10px] text-emerald-800 font-extrabold">91.2% Success Rate</div>
-            </div>
-            <div class="p-2.5 rounded-md border border-[#D1C7BA] bg-white hover:border-[#C86237] shadow-[0_2px_6px_rgba(28,25,23,0.05)] transition-all space-y-0.5">
-              <div class="text-[10px] font-extrabold text-[#292524] uppercase tracking-wider">Active Accounts</div>
-              <div id="monthlyStateAccountsCount" class="text-lg font-black text-[#1C1917] font-mono leading-none">368 Pages</div>
-              <div class="text-[10px] text-[#44403C] font-semibold">Published this month</div>
-            </div>
-            <div class="p-2.5 rounded-md border border-[#D1C7BA] bg-white hover:border-[#C86237] shadow-[0_2px_6px_rgba(28,25,23,0.05)] transition-all space-y-0.5">
-              <div class="text-[10px] font-extrabold text-[#292524] uppercase tracking-wider">Active Niches</div>
-              <div id="monthlyStateNichesCount" class="text-lg font-black text-[#1C1917] font-mono leading-none">10 Niches</div>
-              <div class="text-[10px] text-[#44403C] font-semibold">Covered in schedule</div>
-            </div>
-            <div class="p-2.5 rounded-md border border-[#D1C7BA] bg-white hover:border-[#C86237] shadow-[0_2px_6px_rgba(28,25,23,0.05)] transition-all space-y-0.5">
-              <div class="text-[10px] font-extrabold text-[#292524] uppercase tracking-wider">Broadcast Attempts</div>
-              <div id="monthlyStateTotalCount" class="text-lg font-black text-[#1C1917] font-mono leading-none">1,430</div>
-              <div id="monthlyStateFailSub" class="text-[10px] text-rose-800 font-extrabold">109 Errors (7.6%)</div>
-            </div>
+          <!-- Full-Height Table (NO vertical max-height / NO internal vertical scroll) -->
+          <div class="overflow-x-auto rounded-lg border border-[#D1C7BA] shadow-xs">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-[#F5EFE6] text-[#292524] uppercase font-extrabold text-[10px] tracking-wider border-b border-[#D1C7BA]">
+                <tr>
+                  <th class="py-2.5 px-3.5">Niche Category</th>
+                  <th class="py-2.5 px-3.5 text-center">Accounts Published</th>
+                  <th class="py-2.5 px-3.5 text-center">Reels Published</th>
+                  <th class="py-2.5 px-3.5 text-center">Delivery Rate</th>
+                  <th class="py-2.5 px-3.5">Share of Month</th>
+                  <th class="py-2.5 px-3.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="monthlyStateNicheTableBody" class="divide-y divide-[#D1C7BA] bg-white">
+                <!-- Injected dynamically -->
+              </tbody>
+            </table>
           </div>
+        </div>
 
-          <!-- Stored Niche Breakdown Table for this Month (Compact Scrollable Container) -->
-          <div class="space-y-1.5">
-            <div class="flex items-center justify-between">
-              <span class="font-black text-[#1C1917] uppercase tracking-wider text-[10px]">Monthly Niche Breakdown Ledger</span>
-              <span class="text-[10px] text-[#44403C] font-semibold">Click Filter on any niche to drill down into logs</span>
+        <!-- POP-UP MODAL: Monthly History & Niche Archive Inspector -->
+        <div id="monthlyHistoryModal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div class="bg-white border-2 border-[#D1C7BA] rounded-xl max-w-4xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+            <!-- Modal Header -->
+            <div class="px-5 py-3.5 bg-[#FAF8F5] border-b border-[#D1C7BA] flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5">
+                <span class="text-lg">🗓️</span>
+                <div>
+                  <h3 class="text-sm font-extrabold text-[#1C1917] flex items-center gap-2">
+                    <span id="monthlyModalTitle">Monthly Publication History &amp; Niche Report</span>
+                    <span id="monthlyModalBadge" class="text-[11px] font-black px-2.5 py-0.5 bg-[#FAF3EC] text-[#C86237] border border-[#E0D3C4] rounded-md shadow-2xs">November 2026</span>
+                  </h3>
+                  <p class="text-[11px] text-[#44403C] font-medium">Complete monthly archive breakdown, niche share, and broadcast history records.</p>
+                </div>
+              </div>
+              <button onclick="closeMonthlyHistoryModal()" class="w-8 h-8 rounded-lg bg-white hover:bg-rose-50 border border-[#D1C7BA] text-[#1C1917] hover:text-rose-700 font-black text-sm flex items-center justify-center transition cursor-pointer shadow-2xs">✕</button>
             </div>
-            <div class="overflow-x-auto max-h-[320px] overflow-y-auto rounded-lg border border-[#D1C7BA] shadow-xs scrollbar-thin">
-              <table class="w-full text-left text-xs">
-                <thead class="bg-[#F5EFE6] text-[#292524] uppercase font-extrabold text-[10px] tracking-wider border-b border-[#D1C7BA] sticky top-0 z-10">
-                  <tr>
-                    <th class="py-2 px-3">Niche Category</th>
-                    <th class="py-2 px-3 text-center">Accounts Published</th>
-                    <th class="py-2 px-3 text-center">Reels Published</th>
-                    <th class="py-2 px-3 text-center">Delivery Rate</th>
-                    <th class="py-2 px-3">Share of Month</th>
-                    <th class="py-2 px-3 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody id="monthlyStateNicheTableBody" class="divide-y divide-[#D1C7BA] bg-white">
-                  <!-- Injected dynamically -->
-                </tbody>
-              </table>
+
+            <!-- Modal Month Switcher Bar -->
+            <div class="px-5 py-2.5 bg-white border-b border-[#D1C7BA] flex flex-wrap items-center justify-between gap-2">
+              <div id="monthlyModalTabs" class="flex flex-wrap items-center gap-1.5">
+                <!-- Month switcher pills injected dynamically -->
+              </div>
+              <button id="monthlyModalApplyFilterBtn" onclick="applyMonthlyModalToHistoryTable()" class="px-3 py-1 bg-[#FAF3EC] hover:bg-[#C86237] text-[#C86237] hover:text-white border border-[#D1C7BA] rounded-md text-xs font-extrabold transition cursor-pointer shadow-2xs">
+                Filter Main History Log by This Month ↘
+              </button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="p-5 overflow-y-auto space-y-4 flex-1 bg-[#FAF8F5]/50">
+              <!-- 4 KPI Summary Cards in Modal -->
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="p-3 rounded-lg border border-[#D1C7BA] bg-white shadow-2xs">
+                  <div class="text-[10px] font-extrabold text-[#292524] uppercase">Reels Published</div>
+                  <div id="monthlyModalPubCount" class="text-xl font-black text-emerald-800 font-mono mt-0.5">0</div>
+                  <div id="monthlyModalSuccessRate" class="text-[10px] font-bold text-[#44403C] mt-0.5">100% Success</div>
+                </div>
+                <div class="p-3 rounded-lg border border-[#D1C7BA] bg-white shadow-2xs">
+                  <div class="text-[10px] font-extrabold text-[#292524] uppercase">Active Accounts</div>
+                  <div id="monthlyModalAccCount" class="text-xl font-black text-[#1C1917] font-mono mt-0.5">0 Pages</div>
+                  <div class="text-[10px] font-bold text-[#44403C] mt-0.5">Participating pages</div>
+                </div>
+                <div class="p-3 rounded-lg border border-[#D1C7BA] bg-white shadow-2xs">
+                  <div class="text-[10px] font-extrabold text-[#292524] uppercase">Active Niches</div>
+                  <div id="monthlyModalNicheCount" class="text-xl font-black text-[#1C1917] font-mono mt-0.5">0 Niches</div>
+                  <div class="text-[10px] font-bold text-[#44403C] mt-0.5">Niche clusters</div>
+                </div>
+                <div class="p-3 rounded-lg border border-[#D1C7BA] bg-white shadow-2xs">
+                  <div class="text-[10px] font-extrabold text-[#292524] uppercase">Total Attempts</div>
+                  <div id="monthlyModalTotalCount" class="text-xl font-black text-[#1C1917] font-mono mt-0.5">0</div>
+                  <div id="monthlyModalFailCount" class="text-[10px] font-bold text-rose-800 mt-0.5">0 Failed</div>
+                </div>
+              </div>
+
+              <!-- Modal Niche Breakdown Table -->
+              <div class="space-y-1.5">
+                <div class="text-[11px] font-black text-[#1C1917] uppercase tracking-wider">Niche Performance Breakdown in This Month</div>
+                <div class="overflow-x-auto rounded-lg border border-[#D1C7BA] bg-white shadow-2xs">
+                  <table class="w-full text-left text-xs">
+                    <thead class="bg-[#F5EFE6] text-[#292524] uppercase font-extrabold text-[10px] border-b border-[#D1C7BA]">
+                      <tr>
+                        <th class="py-2 px-3">Niche</th>
+                        <th class="py-2 px-3 text-center">Pages</th>
+                        <th class="py-2 px-3 text-center">Published / Attempts</th>
+                        <th class="py-2 px-3 text-center">Success</th>
+                        <th class="py-2 px-3">Share</th>
+                      </tr>
+                    </thead>
+                    <tbody id="monthlyModalNicheTbody" class="divide-y divide-[#D1C7BA]">
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- Modal Recent Broadcast Records for This Month -->
+              <div class="space-y-1.5">
+                <div class="text-[11px] font-black text-[#1C1917] uppercase tracking-wider">Broadcast History Records for This Month</div>
+                <div class="overflow-x-auto rounded-lg border border-[#D1C7BA] bg-white shadow-2xs">
+                  <table class="w-full text-left text-xs">
+                    <thead class="bg-[#F5EFE6] text-[#292524] uppercase font-extrabold text-[10px] border-b border-[#D1C7BA]">
+                      <tr>
+                        <th class="py-2 px-3">ID</th>
+                        <th class="py-2 px-3">Account</th>
+                        <th class="py-2 px-3">Reel Hook</th>
+                        <th class="py-2 px-3">Niche</th>
+                        <th class="py-2 px-3 text-center">Status</th>
+                        <th class="py-2 px-3 text-center">Timestamp</th>
+                      </tr>
+                    </thead>
+                    <tbody id="monthlyModalHistoryTbody" class="divide-y divide-[#D1C7BA]">
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -4114,10 +4252,10 @@
       container.innerHTML = monthly.map(m => {
         const successRate = m.success_rate || 0;
         return `
-          <div onclick="drillDownByMonth('${m.month_key}')" class="p-3 rounded-lg border border-[#D1C7BA] bg-white hover:border-[#C86237] shadow-[0_2px_8px_rgba(28,25,23,0.06),0_1px_3px_rgba(28,25,23,0.05)] hover:shadow-[0_6px_16px_rgba(200,98,55,0.12)] hover:-translate-y-0.5 transition-all cursor-pointer group space-y-2">
+          <div onclick="openMonthlyHistoryModal('${m.month_key}')" class="p-3.5 rounded-lg border border-[#D1C7BA] bg-white hover:border-[#C86237] shadow-[0_3px_10px_rgba(28,25,23,0.06),0_1px_3px_rgba(28,25,23,0.04)] hover:shadow-[0_6px_16px_rgba(200,98,55,0.13)] hover:-translate-y-0.5 transition-all cursor-pointer group space-y-2.5">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-extrabold text-[#1C1917] group-hover:text-[#C86237] transition flex items-center gap-1.5">
-                <span>🗓️</span> ${escapeHtml(m.month_label || m.month_key)}
+              <span class="text-xs sm:text-sm font-extrabold text-[#1C1917] group-hover:text-[#C86237] transition flex items-center gap-1.5">
+                <span>🗓️</span> ${escapeHtml(m.full_label || m.month_label || m.month_key)}
               </span>
               <span class="text-[10px] font-black px-2 py-0.5 rounded ${successRate >= 90 ? 'bg-emerald-50 text-emerald-900 border border-emerald-300' : 'bg-amber-50 text-amber-900 border border-amber-300'} font-mono shadow-2xs">
                 ${successRate}% Success
@@ -4126,24 +4264,107 @@
             <div class="grid grid-cols-4 gap-2 pt-2 border-t border-[#D1C7BA] text-center text-xs">
               <div>
                 <div class="text-[9px] text-[#44403C] font-extrabold uppercase tracking-wider">Total</div>
-                <div class="font-black font-mono text-[#1C1917]">${Number(m.total || 0).toLocaleString()}</div>
+                <div class="font-black font-mono text-[#1C1917] text-sm">${Number(m.total || 0).toLocaleString()}</div>
               </div>
               <div>
                 <div class="text-[9px] text-emerald-800 font-extrabold uppercase tracking-wider">Pub</div>
-                <div class="font-black font-mono text-emerald-800">${Number(m.published || 0).toLocaleString()}</div>
+                <div class="font-black font-mono text-emerald-800 text-sm">${Number(m.published || 0).toLocaleString()}</div>
               </div>
               <div>
                 <div class="text-[9px] text-rose-800 font-extrabold uppercase tracking-wider">Fail</div>
-                <div class="font-black font-mono text-rose-800">${Number(m.failed || 0).toLocaleString()}</div>
+                <div class="font-black font-mono text-rose-800 text-sm">${Number(m.failed || 0).toLocaleString()}</div>
               </div>
               <div>
                 <div class="text-[9px] text-amber-800 font-extrabold uppercase tracking-wider">Queue</div>
-                <div class="font-black font-mono text-amber-800">${Number(m.ready || 0).toLocaleString()}</div>
+                <div class="font-black font-mono text-amber-800 text-sm">${Number(m.ready || 0).toLocaleString()}</div>
               </div>
+            </div>
+            <div class="pt-2 border-t border-[#E8DFD3] flex items-center justify-between text-[10px] font-extrabold">
+              <span class="text-[#C86237] group-hover:underline flex items-center gap-1">🗂️ View Monthly History Pop-Up</span>
+              <button onclick="event.stopPropagation(); drillDownByMonth('${m.month_key}')" class="px-2 py-0.5 rounded bg-[#FAF8F5] hover:bg-[#FAF3EC] border border-[#D1C7BA] text-[#292524] hover:text-[#C86237] transition cursor-pointer">Filter Logs ↘</button>
             </div>
           </div>
         `;
       }).join('');
+    }
+
+    let currentMonthlyModalKey = null;
+
+    async function openMonthlyHistoryModal(monthKey) {
+      const modal = document.getElementById("monthlyHistoryModal");
+      if (!modal) return;
+      modal.classList.remove("hidden");
+      const targetKey = monthKey || (allAnalyticsMonthly[0] ? allAnalyticsMonthly[0].month_key : "2026-11");
+      await loadMonthlyHistoryModalData(targetKey);
+    }
+
+    function closeMonthlyHistoryModal() {
+      const modal = document.getElementById("monthlyHistoryModal");
+      if (modal) modal.classList.add("hidden");
+    }
+
+    function applyMonthlyModalToHistoryTable() {
+      const key = currentMonthlyModalKey || "all";
+      closeMonthlyHistoryModal();
+      drillDownByMonth(key);
+    }
+
+    async function loadMonthlyHistoryModalData(monthKey) {
+      currentMonthlyModalKey = monthKey;
+      // Render month switcher tabs
+      const tabsEl = document.getElementById("monthlyModalTabs");
+      if (tabsEl && allAnalyticsMonthly && allAnalyticsMonthly.length) {
+        tabsEl.innerHTML = allAnalyticsMonthly.map(m => {
+          const active = m.month_key === monthKey;
+          return `<button onclick="loadMonthlyHistoryModalData('${m.month_key}')" class="px-2.5 py-1 rounded-md text-xs font-extrabold border transition cursor-pointer ${active ? 'bg-[#C86237] text-white border-[#C86237] shadow-2xs' : 'bg-[#FAF8F5] text-[#1C1917] border-[#D1C7BA] hover:bg-[#FAF3EC]'}">${escapeHtml(m.full_label || m.month_label || m.month_key)}</button>`;
+        }).join('');
+      }
+
+      try {
+        const [stateRes, histRes] = await Promise.all([
+          fetch(`/api/analytics/monthly-state?month=${encodeURIComponent(monthKey)}`).then(r => r.json()),
+          fetch(`/api/analytics/history?month=${encodeURIComponent(monthKey)}&page=1&page_size=15`).then(r => r.json())
+        ]);
+        const st = stateRes.data || {};
+        if (document.getElementById("monthlyModalBadge")) document.getElementById("monthlyModalBadge").innerText = st.month_label || monthKey;
+        if (document.getElementById("monthlyModalPubCount")) document.getElementById("monthlyModalPubCount").innerText = Number(st.published_count || 0).toLocaleString();
+        if (document.getElementById("monthlyModalSuccessRate")) document.getElementById("monthlyModalSuccessRate").innerText = `${st.success_rate || 100}% Success Rate`;
+        if (document.getElementById("monthlyModalAccCount")) document.getElementById("monthlyModalAccCount").innerText = `${st.active_accounts || 0} Pages`;
+        if (document.getElementById("monthlyModalNicheCount")) document.getElementById("monthlyModalNicheCount").innerText = `${st.active_niches || 0} Niches`;
+        if (document.getElementById("monthlyModalTotalCount")) document.getElementById("monthlyModalTotalCount").innerText = Number(st.total_broadcasts || 0).toLocaleString();
+        if (document.getElementById("monthlyModalFailCount")) document.getElementById("monthlyModalFailCount").innerText = `${st.failed_count || 0} Errors`;
+
+        const nTbody = document.getElementById("monthlyModalNicheTbody");
+        if (nTbody) {
+          const niches = st.niches_breakdown || [];
+          nTbody.innerHTML = niches.length ? niches.map(n => `
+            <tr class="hover:bg-[#FAF8F5]">
+              <td class="py-2 px-3 font-extrabold text-[#1C1917]">${n.avatar_icon || '📁'} ${escapeHtml(n.niche_name)}</td>
+              <td class="py-2 px-3 text-center font-mono font-bold">${n.accounts_count} pages</td>
+              <td class="py-2 px-3 text-center font-mono font-black text-emerald-900">${Number(n.published_count).toLocaleString()} <span class="text-[#44403C] font-normal">/ ${Number(n.total_broadcasts).toLocaleString()}</span></td>
+              <td class="py-2 px-3 text-center font-mono font-black">${n.success_rate}%</td>
+              <td class="py-2 px-3 font-mono font-bold text-[#C86237]">${n.percentage_of_month}%</td>
+            </tr>
+          `).join('') : `<tr><td colspan="5" class="p-3 text-center text-[#78716C]">No niche records in this period.</td></tr>`;
+        }
+
+        const hTbody = document.getElementById("monthlyModalHistoryTbody");
+        if (hTbody) {
+          const items = histRes.items || [];
+          hTbody.innerHTML = items.length ? items.map(item => `
+            <tr class="hover:bg-[#FAF8F5]">
+              <td class="py-2 px-3 font-mono font-bold text-[#292524]">#${item.id}</td>
+              <td class="py-2 px-3 font-extrabold text-[#1C1917]">${escapeHtml(item.account_display_name || item.account_id)} <span class="text-[10px] font-mono text-[#44403C]">${escapeHtml(item.account_handle || '')}</span></td>
+              <td class="py-2 px-3 font-bold text-[#1C1917] truncate max-w-[220px]">"${escapeHtml(item.hook_text || item.original_title || 'Autonomous Reel')}"</td>
+              <td class="py-2 px-3"><span class="px-2 py-0.5 rounded bg-[#FAF3EC] text-[#9E441B] border border-[#E0D3C4] text-[10px] font-extrabold">${escapeHtml(item.account_niche || 'General')}</span></td>
+              <td class="py-2 px-3 text-center font-extrabold text-[10px]">${item.status === 'PUBLISHED' ? '<span class="text-emerald-800">✓ Published</span>' : (item.status === 'FAILED' ? '<span class="text-rose-800">✕ Failed</span>' : '<span class="text-amber-800">⏳ Ready</span>')}</td>
+              <td class="py-2 px-3 text-center font-mono text-[11px] text-[#292524]">${escapeHtml(item.published_at || item.created_at || '')}</td>
+            </tr>
+          `).join('') : `<tr><td colspan="6" class="p-3 text-center text-[#78716C]">No broadcast records found.</td></tr>`;
+        }
+      } catch (e) {
+        console.error("Failed to load monthly modal:", e);
+      }
     }
 
     let allAnalyticsAccounts = [];
