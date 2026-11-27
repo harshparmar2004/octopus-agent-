@@ -1157,15 +1157,20 @@
 
       <!-- ==================== TAB: NICHE AUTOMATION PODS ==================== -->
       <section id="view_niche_pods" class="space-y-4 hidden max-w-[1380px] w-full mx-auto">
-        <!-- 1. Slim Niche Automation Pods Hub -->
-        <div class="cloud-card rounded-xl px-4 py-3.5 space-y-3 border border-[#D1C7BA] bg-white shadow-[0_2px_10px_rgba(28,25,23,0.06)]">
+        <!-- 1. Organized & Slim Niche Automation Pods Hub -->
+        <div class="cloud-card rounded-xl px-5 py-4 space-y-3.5 border border-[#D1C7BA] bg-white shadow-[0_3px_12px_rgba(28,25,23,0.06)]">
           <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2.5">
-            <div>
-              <h3 class="text-sm font-extrabold text-[#1C1917] flex items-center gap-2">
-                <span>🐙 Niche Automation Pods Hub</span>
-                <span class="text-[10px] px-2 py-0.5 rounded bg-[#FAF3EC] text-[#9E441B] font-bold border border-[#E5DACD]">1-Source ➔ All-Pages</span>
-              </h3>
-              <p class="text-[11px] text-[#78716C] mt-0.5">Select a niche below to manage its connected pages and monitored sources.</p>
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-lg bg-[#FAF3EC] border border-[#E5DACD] flex items-center justify-center text-sm shrink-0 shadow-2xs">
+                🐙
+              </div>
+              <div>
+                <h3 class="text-sm font-extrabold text-[#1C1917] flex items-center gap-2">
+                  <span>Niche Automation Pods Hub</span>
+                  <span class="text-[10px] px-2 py-0.5 rounded-full bg-[#FAF3EC] text-[#9E441B] font-bold border border-[#E5DACD]">1-Source ➔ All-Pages</span>
+                </h3>
+                <p class="text-[11px] text-[#78716C]">Select a niche below to manage its connected pages and monitored sources.</p>
+              </div>
             </div>
             <div class="flex items-center gap-2 shrink-0">
               <button onclick="openAllNichesModal()" 
@@ -1180,35 +1185,40 @@
             </div>
           </div>
 
-          <!-- Slim, Clean Niche Name Pills -->
-          <div id="nichePillsContainer" class="flex flex-wrap items-center gap-2 border-t border-[#E6E0D6] pt-3">
-            <!-- Dynamically populated slim niche pills -->
+          <!-- Symmetrical Equal-Width Slim Niche Grid (5x2 flush alignment, zero ragged orphan rows) -->
+          <div id="nichePillsContainer" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 border-t border-[#E6E0D6] pt-3.5">
+            <!-- Dynamically populated slim aligned niche pills -->
           </div>
         </div>
 
-        <!-- 2. Slim & Aesthetic Selected Niche Summary Bar (Name + Connected Pages + Sources only) -->
-        <div class="cloud-card rounded-xl px-5 py-3.5 border border-[#D1C7BA] border-l-4 border-l-[#C86237] bg-white shadow-[0_2px_10px_rgba(28,25,23,0.06)] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4" id="podBanner">
-          <!-- Left: Niche Icon, Name & Short Description -->
-          <div class="flex items-center gap-3.5 min-w-0">
-            <div id="podIcon" class="w-10 h-10 rounded-lg bg-[#FAF3EC] border border-[#E5DACD] flex items-center justify-center text-lg shrink-0">
+        <!-- 2. Aesthetic & Sleek Selected Niche Summary Bar (Name + Connected Pages + Sources only) -->
+        <div class="rounded-xl px-5 py-3.5 border border-[#D1C7BA] bg-gradient-to-r from-[#FFFDFB] via-white to-[#FAF3EC]/70 shadow-[0_4px_16px_rgba(28,25,23,0.06)] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 relative overflow-hidden" id="podBanner">
+          <!-- Subtle Warm Left Accent Strip -->
+          <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-gradient-to-b from-[#D97746] to-[#B84E22]"></div>
+
+          <!-- Left: Refined Niche Avatar, Name & Subtitle -->
+          <div class="flex items-center gap-3.5 min-w-0 pl-1.5">
+            <div id="podIcon" class="w-11 h-11 rounded-xl bg-gradient-to-br from-[#FAF3EC] to-[#F3E4D6] border border-[#E5DACD] flex items-center justify-center text-xl shrink-0 shadow-2xs">
               💡
             </div>
             <div class="min-w-0">
               <div class="flex items-center gap-2">
-                <h2 id="podTitle" class="text-base font-extrabold text-[#1C1917] tracking-tight truncate">Information &amp; Infotainment</h2>
+                <h2 id="podTitle" class="text-base font-black text-[#1C1917] tracking-tight truncate">Information &amp; Infotainment</h2>
                 <span id="podIdBadge" class="hidden">ID: information</span>
               </div>
-              <p id="podDesc" class="text-xs text-[#78716C] truncate mt-0.5">Viral educational facts, curious knowledge &amp; deep phenomena</p>
+              <p id="podDesc" class="text-xs text-[#57534E] font-medium truncate mt-0.5">Viral educational facts, curious knowledge &amp; deep phenomena</p>
             </div>
           </div>
 
-          <!-- Right: Two Slim, Clean Metric Tiles (Connected Pages & Sources Only) -->
-          <div class="flex items-center gap-2.5 shrink-0">
-            <div class="px-4 py-2 rounded-lg bg-[#FAF8F5] border border-[#D1C7BA] flex items-center gap-2.5">
+          <!-- Right: Unified Sleek Segmented Stat Pill (Connected Pages | Sources) -->
+          <div class="inline-flex items-center divide-x divide-[#E2D9CC] rounded-xl bg-white/95 border border-[#D1C7BA] shadow-[0_2px_8px_rgba(28,25,23,0.05)] overflow-hidden shrink-0">
+            <div class="px-4 py-2 flex items-center gap-2.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
               <span id="podDestCount" class="text-lg font-black text-[#1C1917] font-mono leading-none">10</span>
               <span class="text-[11px] font-bold text-[#44403C] whitespace-nowrap">Connected Pages</span>
             </div>
-            <div class="px-4 py-2 rounded-lg bg-[#FAF8F5] border border-[#D1C7BA] flex items-center gap-2.5">
+            <div class="px-4 py-2 flex items-center gap-2.5 bg-[#FAF8F5]/60">
+              <span class="w-2 h-2 rounded-full bg-[#C86237] shrink-0"></span>
               <span id="podSrcCount" class="text-lg font-black text-[#C86237] font-mono leading-none">7</span>
               <span class="text-[11px] font-bold text-[#44403C] whitespace-nowrap">Sources</span>
             </div>
@@ -5224,16 +5234,22 @@
       container.innerHTML = globalNiches.map(n => {
         const isActive = n.id === currentNicheId;
         const pillClass = isActive 
-          ? "bg-[#C86237] text-white border-[#C86237] shadow-xs font-bold" 
-          : "bg-[#FAF8F5] text-[#1C1917] hover:bg-[#F3EDE4] border-[#D1C7BA] hover:border-[#C86237]/60 font-semibold";
+          ? "bg-gradient-to-r from-[#CF6032] to-[#C86237] text-white border-[#B84E22] shadow-[0_3px_10px_rgba(200,98,55,0.22)] font-bold" 
+          : "bg-[#FAF8F5] text-[#1C1917] hover:bg-[#FAF3EC] border-[#D1C7BA] hover:border-[#C86237]/70 font-semibold shadow-2xs";
         return `
           <button onclick="selectNiche('${n.id}')" 
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs whitespace-nowrap transition cursor-pointer ${pillClass}">
-            <span class="text-sm leading-none">${n.avatar_icon || '💡'}</span>
-            <span>${escapeHtml(n.name)}</span>
+            class="w-full flex items-center gap-2 px-3 py-2 rounded-lg border text-xs transition-all cursor-pointer truncate ${pillClass}">
+            <span class="text-sm leading-none shrink-0">${n.avatar_icon || '💡'}</span>
+            <span class="truncate">${escapeHtml(n.name)}</span>
           </button>
         `;
-      }).join("");
+      }).join("") + `
+        <button onclick="openCreateNicheModal()" 
+          class="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-dashed border-[#C86237]/60 bg-white hover:bg-[#FAF3EC] text-[#C86237] text-xs font-bold transition cursor-pointer truncate">
+          <span>+</span>
+          <span>New Niche</span>
+        </button>
+      `;
     }
 
     // ==================== ALL NICHES DIRECTORY MODAL ====================
