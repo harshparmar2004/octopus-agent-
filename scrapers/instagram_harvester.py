@@ -107,7 +107,8 @@ class InstagramHarvester:
         access_token = meta_access_token or getattr(settings, "META_GRAPH_ACCESS_TOKEN", getattr(settings, "META_ACCESS_TOKEN", ""))
 
         if ig_user_id and access_token:
-            endpoint = f"https://graph.facebook.com/v27.0/{ig_user_id}"
+            api_ver = getattr(settings, "META_GRAPH_VERSION", "v21.0")
+            endpoint = f"https://graph.facebook.com/{api_ver}/{ig_user_id}"
             params = {
                 "fields": (
                     f"business_discovery.username({clean_handle})"
@@ -185,7 +186,8 @@ class InstagramHarvester:
         """
         Queries official Meta Graph API Business Discovery for competitor / target handle.
         """
-        endpoint = f"https://graph.facebook.com/v27.0/{ig_user_id}"
+        api_ver = getattr(settings, "META_GRAPH_VERSION", "v21.0")
+        endpoint = f"https://graph.facebook.com/{api_ver}/{ig_user_id}"
         params = {
             "fields": f"business_discovery.username({target_username}){{media.limit(5){{id,caption,media_type,permalink,timestamp,media_url}}}}",
             "access_token": access_token
@@ -465,12 +467,6 @@ class InstagramHarvester:
             ydl_opts["proxy"] = proxy
         if cookies_file and Path(cookies_file).exists():
             ydl_opts["cookiefile"] = str(cookies_file)
-        else:
-            # Check if Firefox has a profile
-            import glob
-            firefox_profiles = glob.glob(os.path.expanduser('~\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles\\*.default*\\cookies.sqlite'))
-            if firefox_profiles:
-                ydl_opts["cookiesfrombrowser"] = ("firefox", None, None, None)
 
         try:
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:

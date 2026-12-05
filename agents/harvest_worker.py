@@ -6,8 +6,8 @@ reel metadata + engagement so the ReelScorer can rank them. Media is downloaded 
 top shortlisted candidate when a peak slot is being prepared.
 """
 import logging
+import random
 import time
-from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, List
 
 from scrapers.instagram_harvester import InstagramHarvester
@@ -17,14 +17,24 @@ from processors.reel_scorer import ReelScorer
 
 logger = logging.getLogger("HarvestWorker")
 
+# Polite pacing constants to stay well within Meta Graph API rate limits
+REQUEST_DELAY_MIN_S = 4.0
+REQUEST_DELAY_MAX_S = 7.5
+MAX_SOURCES_PER_CYCLE = 15
+
 
 class HarvestWorker:
     def __init__(self, harvester: InstagramHarvester = None, scorer: ReelScorer = None,
-                 reels_per_source: int = 12, max_threads: int = 5):
+                 reels_per_source: int = 8, max_threads: int = 1,
+                 max_sources_per_cycle: int = MAX_SOURCES_PER_CYCLE,
+                 delay_range_s: tuple = (REQUEST_DELAY_MIN_S, REQUEST_DELAY_MAX_S)):
         self.harvester = harvester or InstagramHarvester()
         self.scorer = scorer or ReelScorer()
         self.reels_per_source = reels_per_source
         self.max_threads = max_threads
+        self.max_sources_per_cycle = max_sources_per_cycle
+        self.delay_range_s = delay_range_s
+        self._cycle_cursor: Dict[str, int] = {}
 
     def _scan_source(
         self,
@@ -89,16 +99,29 @@ class HarvestWorker:
         meta_token = auth_accounts[0].get("access_token") if auth_accounts else None
 
         found: List[Dict[str, Any]] = []
+        scanned = 0
         if sources:
-            with ThreadPoolExecutor(max_workers=min(self.max_threads, len(sources))) as ex:
-                for batch in ex.map(lambda s: self._scan_source(niche_id, s, meta_ig_id, meta_token), sources):
-                    found.extend(batch)
+            # Rotate politely through at most max_sources_per_cycle sources sequentially
+            total = len(sources)
+            if total > self.max_sources_per_cycle:
+                start_idx = self._cycle_cursor.get(niche_id, 0) % total
+                batch_sources = [sources[(start_idx + i) % total] for i in range(self.max_sources_per_cycle)]
+                self._cycle_cursor[niche_id] = (start_idx + self.max_sources_per_cycle) % total
+            else:
+                batch_sources = sources
+
+            min_d, max_d = self.delay_range_s
+            for idx, src in enumerate(batch_sources):
+                found.extend(self._scan_source(niche_id, src, meta_ig_id, meta_token))
+                scanned += 1
+                if idx < len(batch_sources) - 1 and max_d > 0:
+                    time.sleep(random.uniform(min_d, max_d))
         for c in found:
             upsert_candidate(c)
         scored = self.scorer.score_niche(niche_id) if score else 0
         report = {
             "niche_id": niche_id,
-            "sources_scanned": len(sources),
+            "sources_scanned": scanned,
             "candidates_seen": len(found),
             "candidates_scored": scored,
             "duration_seconds": round(time.time() - start, 2),
