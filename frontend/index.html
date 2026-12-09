@@ -1229,15 +1229,19 @@
           <!-- Column 1: Sources (4 cols) -->
           <div class="lg:col-span-4 flex flex-col">
             <div class="cloud-card rounded-lg p-4 space-y-3 flex flex-col h-[705px]">
-              <div class="flex justify-between items-center border-b border-[#E6E0D6] pb-2 flex-shrink-0">
-                <div>
-                  <h4 class="text-[11px] font-black uppercase text-[#1C1917] tracking-wider flex items-center gap-1.5">
+              <div class="flex justify-between items-start gap-2 border-b border-[#E6E0D6] pb-2 flex-shrink-0 flex-wrap">
+                <div class="min-w-0">
+                  <h4 class="text-[11px] font-black uppercase text-[#1C1917] tracking-wider flex items-center gap-1 whitespace-nowrap">
                     <span>📸</span> 1. Content Sources (<span id="podSourcesCountHeader">0</span>)
                   </h4>
-                  <p class="text-[10px] text-[#78716C]">Handles to scrape reels from</p>
+                  <p class="text-[10px] text-[#78716C]">Handles scraped via Global Apify</p>
                 </div>
-                <div class="flex gap-1">
-                  <button onclick="openBulkAddSourcesModal()" class="text-[11px] font-bold text-[#C86237] hover:underline px-1.5 py-0.5">+ Bulk Add</button>
+                <div class="flex items-center gap-1 text-[10px] font-bold whitespace-nowrap shrink-0">
+                  <button type="button" onclick="openBulkAddSourcesModal()" class="text-[#C86237] hover:underline px-1 py-0.5 cursor-pointer">+ Bulk</button>
+                  <span class="text-[#D6CEBF]">|</span>
+                  <button type="button" onclick="triggerPodApifyScrape()" class="text-[#0F766E] hover:underline px-1 py-0.5 cursor-pointer" title="Scrape all sources in this niche using Global Apify">⚡ Scrape</button>
+                  <span class="text-[#D6CEBF]">|</span>
+                  <button type="button" onclick="clearAllPodSources()" class="text-rose-600 hover:underline px-1 py-0.5 cursor-pointer" title="Clear all sources in this niche">Clear</button>
                 </div>
               </div>
 
@@ -1247,6 +1251,7 @@
                   class="flex-1 bg-[#FAF8F5] border border-[#E6E0D6] rounded-md px-3 py-1.5 text-xs text-[#1C1917] focus:outline-none focus:border-[#C86237]">
                 <button onclick="submitPodSingleSource()" class="orange-gradient-btn px-3 py-1.5 text-white font-bold text-xs rounded-md">+ Add</button>
               </div>
+              <div id="podApifyScrapeStatus" class="hidden p-2 rounded-md text-[11px] font-semibold flex-shrink-0"></div>
 
               <!-- Sources List Container (Fills 100% of column height, scrolls cleanly to the bottom) -->
               <div id="podSourcesList" class="space-y-2 flex-1 min-h-0 overflow-y-auto pr-1">
@@ -3322,11 +3327,14 @@
               </div>
               <p class="text-xs text-[#78716C] mt-0.5">One Apify API token scrapes all active left-side source pages across every niche in a single batched call (3 posts/page, 2-day window, zero-cost CDN cache, $5/mo free-tier cap).</p>
             </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <button type="button" onclick="testApifyTokenUI()" class="px-3 py-1.5 bg-[#FAF8F5] hover:bg-[#F3EDE4] border border-[#E8DCD1] text-xs font-bold text-[#1C1917] rounded-md transition">
+            <div class="flex items-center gap-2 shrink-0 flex-wrap">
+              <button type="button" onclick="testApifyTokenUI()" class="px-3 py-1.5 bg-[#FAF8F5] hover:bg-[#F3EDE4] border border-[#E8DCD1] text-xs font-bold text-[#1C1917] rounded-md transition whitespace-nowrap">
                 🔍 Test Token
               </button>
-              <button type="button" onclick="saveApifySettingsUI()" class="orange-gradient-btn px-4 py-1.5 text-white font-bold text-xs rounded-md shadow-sm">
+              <button type="button" onclick="runGlobalApifyScrapeAllUI()" class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-xs font-bold text-emerald-800 rounded-md transition whitespace-nowrap">
+                ⚡ Scrape All Niches
+              </button>
+              <button type="button" onclick="saveApifySettingsUI()" class="orange-gradient-btn px-4 py-1.5 text-white font-bold text-xs rounded-md shadow-sm whitespace-nowrap">
                 Save Apify Token
               </button>
             </div>
@@ -5928,6 +5936,45 @@
       await loadDashboard();
     }
 
+    async function triggerPodApifyScrape() {
+      const box = document.getElementById("podApifyScrapeStatus");
+      if (box) {
+        box.className = "p-2 rounded-md text-[11px] font-semibold bg-[#FAF8F5] border border-[#E8DCD1] text-[#78716C] block";
+        box.innerText = `⏳ Running batched Apify scrape across all sources in [${currentNicheId}]...`;
+      }
+      try {
+        const res = await fetch(`/api/harvest/${encodeURIComponent(currentNicheId)}`, { method: "POST" });
+        const data = await res.json();
+        const h = data.harvest || {};
+        if (!data.apify_configured) {
+          if (box) {
+            box.className = "p-2 rounded-md text-[11px] font-semibold bg-amber-50 border border-amber-200 text-amber-800 block";
+            box.innerHTML = `⚠️ Global APIFY_TOKEN not set yet. <button type="button" onclick="switchTab('settings')" class="underline font-bold ml-1">Open Settings</button>`;
+          }
+          return;
+        }
+        if (box) {
+          box.className = "p-2 rounded-md text-[11px] font-semibold bg-emerald-50 border border-emerald-200 text-emerald-800 block";
+          box.innerText = `✅ Apify (${h.engine || "batched"}): scanned ${h.sources_scanned || 0} source(s), queued ${h.candidates_seen || 0} fresh post(s) ($${Number(h.apify_cost_usd || 0).toFixed(4)})`;
+        }
+        await loadDashboard();
+      } catch (e) {
+        if (box) {
+          box.className = "p-2 rounded-md text-[11px] font-semibold bg-rose-50 border border-rose-200 text-rose-800 block";
+          box.innerText = `❌ Apify scrape error: ${e.message}`;
+        }
+      }
+    }
+
+    async function clearAllPodSources() {
+      const count = currentCluster?.total_sources || 0;
+      if (!count) return;
+      if (!confirm(`Clear all ${count} monitored source(s) from "${currentCluster?.niche?.name || currentNicheId}" so you can add your own handles?`)) return;
+      await fetch(`/api/niches/${encodeURIComponent(currentNicheId)}/sources`, { method: "DELETE" });
+      await selectNiche(currentNicheId);
+      await loadDashboard();
+    }
+
     async function savePodAutomationConfig() {
       const saveBtn = document.getElementById("savePodConfigBtn");
       const statusBox = document.getElementById("podRunStatusBox");
@@ -7292,6 +7339,37 @@
       } catch (e) {
         box.className = "p-2.5 rounded-md text-xs font-semibold bg-rose-50 border border-rose-200 text-rose-800 block";
         box.innerText = "❌ Network error testing Apify token.";
+      }
+    }
+
+    async function runGlobalApifyScrapeAllUI() {
+      const box = document.getElementById("apifyTestResult");
+      if (box) {
+        box.className = "p-2.5 rounded-md text-xs font-semibold bg-[#FAF8F5] border border-[#E8DCD1] text-[#78716C] block";
+        box.innerText = "⏳ Running single batched Apify scrape across ALL niches & ALL active source pages...";
+      }
+      try {
+        const res = await fetch("/api/apify/scrape-all-niches", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ enforce_pre_scan_gate: false })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Batched Apify scrape failed");
+        const scan = data.scan || {};
+        const perNiche = Object.entries(scan.routed_per_niche || {})
+          .map(([k, v]) => `${k}: ${v}`)
+          .join(", ");
+        if (box) {
+          box.className = "p-2.5 rounded-md text-xs font-semibold bg-emerald-50 border border-emerald-200 text-emerald-800 block";
+          box.innerText = `✅ Batched Apify Scrape Complete! ${scan.handles_batched || 0} handle(s) across ${(scan.eligible_pods || []).length} niche(s) ➔ ${scan.items_routed || 0} item(s) queued ($${Number(scan.cost_usd || 0).toFixed(4)}). ${perNiche ? `[${perNiche}]` : ""}`;
+        }
+        loadApifySettingsUI();
+      } catch (e) {
+        if (box) {
+          box.className = "p-2.5 rounded-md text-xs font-semibold bg-rose-50 border border-rose-200 text-rose-800 block";
+          box.innerText = "❌ " + e.message;
+        }
       }
     }
 

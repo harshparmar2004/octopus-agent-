@@ -52,6 +52,7 @@ from storage.db import (
     save_niche_automation_config,
     bulk_add_accounts_to_niche,
     bulk_add_sources_to_niche,
+    clear_niche_sources,
     get_analytics_summary,
     get_monthly_analytics,
     get_daily_analytics,
@@ -292,6 +293,15 @@ def bulk_add_niche_sources(niche_id: str, req: BulkNicheSourcesRequest):
     except Exception as e:
         logger.warning(f"Auto-harvest on bulk sources skipped: {e}")
     return {"status": "success", "count": count, "message": f"Added {count} sources to niche {niche_id} and triggered scraping across all active source pages"}
+
+@app.delete("/api/niches/{niche_id}/sources")
+def clear_all_niche_sources(niche_id: str):
+    deleted = clear_niche_sources(niche_id)
+    try:
+        swarm_coordinator.refresh_agents()
+    except Exception:
+        pass
+    return {"status": "success", "deleted": deleted, "message": f"Cleared {deleted} source(s) from niche {niche_id}."}
 
 @app.post("/api/niches/{niche_id}/automation-config")
 def update_niche_automation_config(niche_id: str, req: PodAutomationConfigRequest):
@@ -847,19 +857,34 @@ def regenerate_pipeline_copy(req: PipelineRegenerateRequest):
 @app.post("/api/instagram/scrape-now")
 def scrape_instagram_now(req: InstagramScrapeRequest, background_tasks: BackgroundTasks):
     def worker():
+        from scrapers.apify_harvester import ApifyBatchedHarvester
+        apify = ApifyBatchedHarvester()
         harvester = InstagramHarvester()
+        content_harvester = ContentHarvester()
         enricher = AIEnricher()
         compositor = VideoCompositor()
-        
-        reel = harvester.get_latest_reel_from_handle(req.handle)
+
+        reel = None
+        if apify.is_configured:
+            scan = apify.scan_handles_batched([req.handle])
+            items = scan.get("items") or []
+            if items:
+                picked = next((it for it in items if it.get("post_type") == "Video"), items[0])
+                reel = {
+                    "reel_id": picked.get("shortCode"),
+                    "permalink": picked.get("url"),
+                    "caption": picked.get("caption", ""),
+                }
         if not reel:
+            reel = harvester.get_latest_reel_from_handle(req.handle)
+        if not reel or not reel.get("permalink"):
             logger.warning(f"Could not discover latest reel for @{req.handle}")
             return
-            
+
         task_id = f"ig_{req.handle.lstrip('@').replace('.', '_')}_{str(uuid.uuid4())[:6]}"
-        dl = harvester.download_reel(reel["permalink"], task_id)
+        dl = content_harvester.download_media_3tier(reel["permalink"], custom_id=task_id, apify_harvester=apify)
         if not dl or not dl.get("filepath"):
-            dl = ContentHarvester().download_video(reel["permalink"], task_id)
+            dl = harvester.download_reel(reel["permalink"], task_id)
             
         if dl and dl.get("filepath"):
             target_acc = get_account_by_id(req.target_account_id or req.category)
@@ -1569,8 +1594,16 @@ def run_slot_now_endpoint(niche_id: str, dry_run: bool = True):
 
 @app.post("/api/harvest/{niche_id}")
 def harvest_niche_endpoint(niche_id: str):
+    from scrapers.apify_harvester import ApifyBatchedHarvester
+    apify = ApifyBatchedHarvester()
+    swarm_coordinator.refresh_agents()
     res = get_peak_scheduler().harvest_niche(niche_id)
-    return {"status": "success", "harvest": res}
+    return {
+        "status": "success",
+        "apify_configured": apify.is_configured,
+        "budget": apify.budget.status(),
+        "harvest": res,
+    }
 
 @app.post("/api/schedule/slot/{slot_run_id}/approve")
 def approve_slot_endpoint(slot_run_id: int):
@@ -1910,6 +1943,29 @@ def run_tech_pod_apify_scan(req: TechPodApifyScanRequest):
         enforce_pre_scan_gate=req.enforce_pre_scan_gate,
         results_limit=req.results_limit,
         newer_than=req.newer_than,
+    )
+    return {"status": "success", "scan": res}
+
+@app.post("/api/apify/scrape-all-niches")
+def run_global_apify_scrape_all_niches(req: Optional[TechPodApifyScanRequest] = None):
+    """
+    Triggers ONE single batched Apify scraping run across ALL niches & ALL active
+    left-side source pages using the single global APIFY_TOKEN.
+    """
+    from scrapers.apify_harvester import ApifyBatchedHarvester
+    apify = ApifyBatchedHarvester()
+    if not apify.is_configured:
+        raise HTTPException(
+            status_code=400,
+            detail="Global APIFY_TOKEN is not configured yet. Paste and save your Apify API token in Settings first.",
+        )
+    target_niches = (req.niche_ids if (req and req.niche_ids) else None)
+    enforce_gate = bool(req.enforce_pre_scan_gate) if req else False
+    res = swarm_coordinator.run_batched_apify_discovery(
+        niche_ids=target_niches,
+        enforce_pre_scan_gate=enforce_gate,
+        results_limit=(req.results_limit if req else None),
+        newer_than=(req.newer_than if req else None),
     )
     return {"status": "success", "scan": res}
 

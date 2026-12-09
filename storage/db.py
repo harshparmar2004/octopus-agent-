@@ -758,6 +758,20 @@ def bulk_add_sources_to_niche(niche_id: str, source_handles: List[str]) -> int:
     return count
 
 
+def clear_niche_sources(niche_id: str) -> int:
+    """Deletes all monitored sources assigned to a specific niche so the user can add fresh handles."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "DELETE FROM monitored_sources WHERE niche_id = ? OR category = ?",
+        (niche_id, niche_id),
+    )
+    deleted = cursor.rowcount
+    conn.commit()
+    conn.close()
+    return deleted
+
+
 
 
 

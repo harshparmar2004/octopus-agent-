@@ -30,7 +30,7 @@ class NichePodAgent:
     """
     def __init__(self, niche_id: str):
         self.niche_id = niche_id
-        self.cluster = get_niche_cluster(niche_id, allow_placeholders=True)
+        self.cluster = get_niche_cluster(niche_id, allow_placeholders=False)
         self.niche_meta = self.cluster.get("niche") or {"id": niche_id, "name": niche_id.capitalize()}
         self.name = self.niche_meta.get("name", niche_id.capitalize())
         self.brand_color = self.niche_meta.get("brand_color", "#ea580c")
@@ -53,7 +53,7 @@ class NichePodAgent:
 
     def refresh_cluster(self) -> None:
         """Reloads latest left-side sources and right-side destination pages directly from SQLite."""
-        self.cluster = get_niche_cluster(self.niche_id, allow_placeholders=True)
+        self.cluster = get_niche_cluster(self.niche_id, allow_placeholders=False)
         self.niche_meta = self.cluster.get("niche") or {"id": self.niche_id, "name": self.niche_id.capitalize()}
         self.name = self.niche_meta.get("name", self.niche_id.capitalize())
         self.brand_color = self.niche_meta.get("brand_color", "#CCFF00" if self.niche_id == "ai_tech" else "#ea580c")
@@ -64,10 +64,52 @@ class NichePodAgent:
 
     def scan_sources_concurrently(self, max_threads: int = 5) -> List[Dict[str, Any]]:
         """
-        Scans all 20-30 source handles in this niche pod concurrently using a thread pool.
+        Scans ALL active source handles in this niche pod.
+        Primary engine: Single-Run Batched Global Apify Engine (1 APIFY_TOKEN -> all sources).
+        Fallback engine: Meta Graph / InstagramHarvester thread pool if Apify is unconfigured.
         """
+        self.refresh_cluster()
         if not self.sources:
             return []
+
+        from scrapers.apify_harvester import ApifyBatchedHarvester
+        apify = ApifyBatchedHarvester()
+        ig_sources = [
+            s for s in self.sources
+            if s.get("source_type", "instagram_handle") == "instagram_handle" and s.get("is_active", 1)
+        ]
+        if ig_sources and apify.is_configured:
+            handle_map: Dict[str, Dict[str, Any]] = {}
+            for s in ig_sources:
+                h = (s.get("source_value") or "").strip().lstrip("@").lower()
+                if h and h not in handle_map:
+                    handle_map[h] = s
+            scan = apify.scan_handles_batched(list(handle_map.keys()))
+            discovered: List[Dict[str, Any]] = []
+            for it in scan.get("items", []):
+                owner = (it.get("ownerUsername") or "").strip().lstrip("@").lower()
+                src = handle_map.get(owner) or next(iter(handle_map.values()))
+                shortcode = str(it.get("shortCode") or "").strip()
+                permalink = str(it.get("url") or "").strip()
+                if not shortcode or not permalink:
+                    continue
+                last_scraped = src.get("last_scraped_post_id")
+                if (last_scraped and shortcode == str(last_scraped)) or is_source_already_scraped(permalink):
+                    continue
+                discovered.append({
+                    "source": src,
+                    "handle": owner or src.get("source_value", ""),
+                    "latest_reel": {
+                        "reel_id": shortcode,
+                        "permalink": permalink,
+                        "caption": it.get("caption", ""),
+                        "media_type": it.get("media_type", "VIDEO"),
+                        "post_type": it.get("post_type", "Video"),
+                        "videoUrl": it.get("videoUrl", ""),
+                        "displayUrl": it.get("displayUrl", ""),
+                    },
+                })
+            return discovered
 
         discovered_reels = []
 
@@ -149,10 +191,10 @@ class NichePodAgent:
                 logger.info(f"[{self.name}] Ingesting new reel: {permalink} from @{handle}")
                 task_id = f"swarm_{self.niche_id}_{str(uuid.uuid4())[:6]}"
 
-                # Download media (yt-dlp with proxy & cookie support)
-                dl_res = self.harvester.download_reel(permalink, custom_id=task_id)
+                # Download media via 3-Tier Downloader (Tier-1 Zero-Cost Apify CDN Cache -> yt-dlp -> Apify Single)
+                dl_res = self.content_harvester.download_media_3tier(permalink, custom_id=task_id)
                 if not dl_res or not dl_res.get("filepath"):
-                    dl_res = self.content_harvester.download_video(permalink, custom_id=task_id)
+                    dl_res = self.harvester.download_reel(permalink, custom_id=task_id)
 
                 if not dl_res or not dl_res.get("filepath"):
                     logger.warning(f"[{self.name}] Media download failed for {permalink}")

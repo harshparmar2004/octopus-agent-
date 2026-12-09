@@ -49,9 +49,30 @@ class Octopus24x7Daemon:
         3. Scrapes & re-templates with our logo and typography
         4. Auto-posts to target account or entire Octopus network
         """
-        logger.info("?? [DAEMON] Checking monitored Instagram handles for newest reels...")
+        logger.info("🐙 [DAEMON] Checking monitored Instagram handles for newest reels...")
         sources = get_active_sources_by_type("instagram_handle")
         results = []
+
+        # Primary Backbone: Single-Run Batched Global Apify Scan across ALL monitored handles
+        from scrapers.apify_harvester import ApifyBatchedHarvester
+        apify = ApifyBatchedHarvester()
+        apify_by_handle: Dict[str, Dict[str, Any]] = {}
+        if sources and apify.is_configured:
+            unique_handles = list(dict.fromkeys(
+                (s.get("source_value") or "").strip().lstrip("@").lower()
+                for s in sources
+                if (s.get("source_value") or "").strip()
+            ))
+            if unique_handles:
+                scan = apify.scan_handles_batched(unique_handles)
+                for owner, items in (scan.get("grouped") or {}).items():
+                    if items:
+                        first = next((it for it in items if it.get("post_type") == "Video"), items[0])
+                        apify_by_handle[owner.lower()] = {
+                            "reel_id": first.get("shortCode"),
+                            "permalink": first.get("url"),
+                            "caption": first.get("caption", ""),
+                        }
 
         for source in sources:
             source_id = source["id"]
@@ -64,9 +85,12 @@ class Octopus24x7Daemon:
             logger.info(f"Checking @{handle} (Category: {category}, Target Acc: {target_acc_id})...")
 
             try:
-                # 1. Discover newest reel
-                latest_reel = self.ig_harvester.get_latest_reel_from_handle(handle)
-                if not latest_reel:
+                # 1. Discover newest reel (Apify batch result first, Meta/fallback second)
+                if apify.is_configured:
+                    latest_reel = apify_by_handle.get(handle.strip().lstrip("@").lower())
+                else:
+                    latest_reel = self.ig_harvester.get_latest_reel_from_handle(handle)
+                if not latest_reel or not latest_reel.get("permalink"):
                     logger.info(f"No reels currently discoverable for @{handle}.")
                     continue
 
@@ -78,14 +102,13 @@ class Octopus24x7Daemon:
                     logger.info(f"Reel {reel_id} from @{handle} already processed. Skipping.")
                     continue
 
-                logger.info(f"? NEW Reel detected from @{handle}: {permalink} (ID: {reel_id})")
+                logger.info(f"✨ NEW Reel detected from @{handle}: {permalink} (ID: {reel_id})")
 
-                # 3. Download raw video
+                # 3. Download raw video via 3-Tier Downloader (Zero-Cost Apify CDN Cache -> yt-dlp -> Apify Single)
                 task_id = f"ig_{clean_handle(handle)}_{str(uuid.uuid4())[:6]}"
-                download_res = self.ig_harvester.download_reel(permalink, custom_id=task_id)
+                download_res = self.content_harvester.download_media_3tier(permalink, custom_id=task_id, apify_harvester=apify)
                 if not download_res or not download_res.get("filepath"):
-                    logger.warning(f"Could not download video for {permalink}. Trying generic harvester...")
-                    download_res = self.content_harvester.download_video(permalink, custom_id=task_id)
+                    download_res = self.ig_harvester.download_reel(permalink, custom_id=task_id)
 
                 if not download_res or not download_res.get("filepath"):
                     logger.error(f"Failed to download media for {permalink}")

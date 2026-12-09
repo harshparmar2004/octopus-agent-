@@ -471,9 +471,9 @@ class PeakTimeScheduler:
         name = niche.get("name", niche_id)
         task_id = f"slot_{niche_id}_{uuid.uuid4().hex[:6]}"
 
-        dl = InstagramHarvester().download_reel(candidate["permalink"], custom_id=task_id)
+        dl = ContentHarvester().download_media_3tier(candidate["permalink"], custom_id=task_id)
         if not dl or not dl.get("filepath"):
-            dl = ContentHarvester().download_video(candidate["permalink"], custom_id=task_id)
+            dl = InstagramHarvester().download_reel(candidate["permalink"], custom_id=task_id)
         if not dl or not dl.get("filepath"):
             logger.warning(f"[{niche_id}] download failed: {candidate['permalink']}")
             return None

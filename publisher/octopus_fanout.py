@@ -25,7 +25,8 @@ from storage.db import (
     get_reel,
     get_niche_cluster,
     get_niche_by_id,
-    update_source_last_scraped
+    update_source_last_scraped,
+    is_source_already_scraped
 )
 
 logger = logging.getLogger("OctopusFanout")
@@ -496,41 +497,90 @@ class OctopusFanoutEngine:
                 if len(parts) > 1:
                     clean_handle = parts[1].strip("/").split("/")[0].split("?")[0]
             
-            # First try InstagramHarvester for rich Instagram reel downloads, fallback to ContentHarvester
-            try:
-                dl = InstagramHarvester().download_reel(clean_url, task_id)
-            except Exception:
-                dl = None
+            # Prefer 3-tier downloader (Tier-1 Zero-Cost Apify CDN Cache -> yt-dlp -> Apify Single)
+            dl = ContentHarvester().download_media_3tier(clean_url, custom_id=task_id)
             if not dl or not dl.get("filepath"):
-                dl = ContentHarvester().download_video(clean_url, task_id)
+                try:
+                    dl = InstagramHarvester().download_reel(clean_url, task_id)
+                except Exception:
+                    dl = None
             
-            if dl and dl.get("creator"):
-                clean_handle = dl["creator"].lstrip("@")
+            if dl and (dl.get("creator") or dl.get("author")):
+                clean_handle = (dl.get("creator") or dl.get("author") or clean_handle).lstrip("@")
             reel_meta = {"permalink": clean_url, "id": task_id, "shortcode": clean_handle}
         else:
+            from scrapers.apify_harvester import ApifyBatchedHarvester
+            apify = ApifyBatchedHarvester()
+            target_handles: List[str] = []
             if not source_handle or source_mode == "all_sources":
-                # In all_sources mode, pick from available sources in this cluster
-                if sources:
-                    clean_handle = sources[0]["source_value"].strip().lstrip("@")
-                else:
-                    clean_handle = (source_handle or "dailyfacts").strip().lstrip("@")
+                seen_h = set()
+                for s in sources:
+                    if s.get("source_type", "instagram_handle") == "instagram_handle" and s.get("is_active", 1):
+                        h = (s.get("source_value") or "").strip().lstrip("@").lower()
+                        if h and h not in seen_h:
+                            seen_h.add(h)
+                            target_handles.append(h)
+                if not target_handles and source_handle:
+                    target_handles = [source_handle.strip().lstrip("@").lower()]
             else:
-                clean_handle = source_handle.strip().lstrip("@")
+                target_handles = [source_handle.strip().lstrip("@").lower()]
 
-            logger.info(f"🐙 Starting multi-source ingest: @{clean_handle} (mode: {source_mode}) ➔ {len(accounts)} pages in [{niche_name}]")
-            harvester = InstagramHarvester()
-            reel_meta = harvester.get_latest_reel_from_handle(clean_handle)
-            if not reel_meta or not reel_meta.get("permalink"):
-                # Fallback to simulated media if offline
-                reel_meta = {
-                    "permalink": f"https://www.instagram.com/reel/{clean_handle}_demo/",
-                    "id": f"{clean_handle}_demo",
-                    "shortcode": f"{clean_handle}_demo"
-                }
+            clean_handle = target_handles[0] if target_handles else ""
+            logger.info(
+                f"🐙 Starting multi-source ingest: {len(target_handles)} handle(s) (mode: {source_mode}, "
+                f"apify={'ON' if apify.is_configured else 'OFF'}) ➔ {len(accounts)} pages in [{niche_name}]"
+            )
 
-            dl = harvester.download_reel(reel_meta["permalink"], task_id)
-            if not dl or not dl.get("filepath"):
-                dl = ContentHarvester().download_video(reel_meta["permalink"], task_id)
+            if target_handles and apify.is_configured:
+                scan = apify.scan_handles_batched(target_handles)
+                items = scan.get("items") or []
+                picked = None
+                for it in items:
+                    url = it.get("url") or ""
+                    if url and not is_source_already_scraped(url) and it.get("post_type") == "Video":
+                        picked = it
+                        break
+                if not picked:
+                    for it in items:
+                        url = it.get("url") or ""
+                        if url and not is_source_already_scraped(url):
+                            picked = it
+                            break
+                if not picked and items:
+                    picked = items[0]
+
+                if picked and picked.get("url"):
+                    clean_handle = (picked.get("ownerUsername") or clean_handle).strip().lstrip("@")
+                    reel_meta = {
+                        "permalink": picked["url"],
+                        "id": picked.get("shortCode") or task_id,
+                        "shortcode": picked.get("shortCode") or task_id,
+                        "caption": picked.get("caption", ""),
+                    }
+                    dl = ContentHarvester().download_media_3tier(
+                        reel_meta["permalink"], custom_id=task_id, apify_harvester=apify
+                    )
+                else:
+                    return {
+                        "success": False,
+                        "error": f"Apify scan returned no fresh posts for {len(target_handles)} source(s) in [{niche_name}] ({scan.get('error') or scan.get('status')}).",
+                    }
+            else:
+                if not clean_handle:
+                    return {
+                        "success": False,
+                        "error": f"No active Instagram source handles configured for niche '{niche_name}'.",
+                    }
+                harvester = InstagramHarvester()
+                reel_meta = harvester.get_latest_reel_from_handle(clean_handle)
+                if not reel_meta or not reel_meta.get("permalink"):
+                    return {
+                        "success": False,
+                        "error": f"Could not discover a fresh post from @{clean_handle}. Configure your Global APIFY_TOKEN in Settings for reliable batched scraping.",
+                    }
+                dl = ContentHarvester().download_media_3tier(reel_meta["permalink"], custom_id=task_id)
+                if not dl or not dl.get("filepath"):
+                    dl = harvester.download_reel(reel_meta["permalink"], task_id)
 
         if not dl or not dl.get("filepath") or not Path(dl.get("filepath", "")).exists():
             return {
