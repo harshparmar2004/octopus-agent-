@@ -83,7 +83,10 @@ app.add_middleware(
 app.mount("/output", StaticFiles(directory=str(settings.OUTPUT_DIR)), name="output")
 app.mount("/assets", StaticFiles(directory=str(settings.ASSETS_DIR)), name="assets")
 
+from agents.swarm_coordinator import OctopusSwarmCoordinator
+
 fanout_engine = OctopusFanoutEngine()
+swarm_coordinator = OctopusSwarmCoordinator()
 telegram_bot = OctopusTelegramBot()
 telegram_bot.start_background()
 
@@ -1597,10 +1600,17 @@ def harvest_niche_endpoint(niche_id: str):
     from scrapers.apify_harvester import ApifyBatchedHarvester
     apify = ApifyBatchedHarvester()
     swarm_coordinator.refresh_agents()
+    if not apify.is_configured:
+        return {
+            "status": "token_required",
+            "apify_configured": False,
+            "budget": apify.budget.status(),
+            "harvest": {"niche_id": niche_id, "engine": "unconfigured", "sources_scanned": 0, "candidates_seen": 0, "apify_cost_usd": 0.0},
+        }
     res = get_peak_scheduler().harvest_niche(niche_id)
     return {
         "status": "success",
-        "apify_configured": apify.is_configured,
+        "apify_configured": True,
         "budget": apify.budget.status(),
         "harvest": res,
     }

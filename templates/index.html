@@ -5636,19 +5636,19 @@
       const sourcesContainer = document.getElementById("podSourcesList");
       if (cluster.sources && cluster.sources.length > 0) {
         sourcesContainer.innerHTML = cluster.sources.map(s => `
-          <div class="p-3 bg-[#FAF8F5] border border-[#E8DCD1] rounded-md flex justify-between items-center hover:border-[#E8DCD1] transition">
-            <div class="flex items-center gap-2">
-              <span class="text-sm">📸</span>
-              <div>
-                <div class="font-bold text-xs text-[#1C1917]">@${s.source_value}</div>
-                <div class="text-[10px] text-[#78716C]">Last: ${s.last_scraped_post_id ? s.last_scraped_post_id.slice(0, 10) : 'Pending scan'}</div>
+          <div class="p-3 bg-[#FAF8F5] border border-[#E8DCD1] rounded-md flex justify-between items-center gap-2 hover:border-[#E8DCD1] transition">
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+              <span class="text-sm shrink-0">📸</span>
+              <div class="min-w-0">
+                <div class="font-bold text-xs text-[#1C1917] truncate">@${s.source_value}</div>
+                <div class="text-[10px] text-[#78716C] truncate">Last: ${s.last_scraped_post_id ? s.last_scraped_post_id.slice(0, 10) : 'Pending scan'}</div>
               </div>
             </div>
-            <div class="flex items-center gap-1.5">
-              <button onclick="triggerScrapeNow('${s.source_value}', '${n.id}')" class="px-2.5 py-1 bg-white hover:bg-[#F7EFE9] border border-[#E8DCD1] text-[#C86237] text-[10px] font-bold rounded-lg transition">
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="triggerScrapeNow('${s.source_value}', '${n.id}')" class="px-2.5 py-1 bg-white hover:bg-[#F7EFE9] border border-[#E8DCD1] text-[#C86237] text-[10px] font-bold rounded-lg whitespace-nowrap shrink-0 transition">
                 ⚡ Scrape
               </button>
-              <button onclick="removeSource(${s.id})" class="text-[11px] text-[#A8A29E] hover:text-rose-600 px-1">&times;</button>
+              <button onclick="removeSource(${s.id})" class="text-[11px] text-[#A8A29E] hover:text-rose-600 px-1 shrink-0">&times;</button>
             </div>
           </div>
         `).join("");
