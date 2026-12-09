@@ -653,75 +653,60 @@ def test_gemini_key(req: GeminiVisionTestRequest):
         return {"status": "error", "message": f"Connection error: {str(e)}"}
 
 latest_pipeline_trace = {
-    "active_step": 3,
-    "status": "READY",
-    "updated_at": "Just now",
+    "active_step": 0,
+    "status": "IDLE",
+    "updated_at": "Waiting for first live run",
     "step1_scrape": {
         "title": "1. Source Scrape",
-        "handle": "@dailyfacts",
-        "shortcode": "DF_2026_98",
-        "source_url": "https://www.instagram.com/reel/DF_2026_98/",
-        "author": "dailyfacts",
-        "duration": "14.2s",
-        "resolution": "1080x1080 (1:1 Square)",
-        "file_size": "4.6 MB",
-        "raw_video_path": "storage/temp/raw_scraped_clip.mp4",
-        "status": "COMPLETED"
+        "handle": "",
+        "shortcode": "",
+        "source_url": "",
+        "author": "",
+        "duration": "-",
+        "resolution": "-",
+        "file_size": "-",
+        "raw_video_path": "",
+        "status": "IDLE"
     },
     "step2_media": {
         "title": "2. Media Ingest & Aspect Fit",
-        "input_aspect_ratio": "1:1 Square",
+        "input_aspect_ratio": "-",
         "output_format": "1080x1920 (9:16 Vertical Reel)",
-        "compositing_mode": "Auto-Fit Aspect Ratio (Center Letterbox + Soft Black Matte)",
-        "audio_codec": "AAC Stereo 48kHz (Passthrough)",
+        "compositing_mode": "Auto-Fit Aspect Ratio",
+        "audio_codec": "AAC Stereo 48kHz",
         "fps": 30,
-        "status": "COMPLETED"
+        "status": "IDLE"
     },
     "step3_llm": {
         "title": "3. LLM Brain Synthesizer",
-        "provider": "xAI Grok",
-        "model": "grok-2",
-        "latency_ms": 218,
-        "tokens_used": 142,
-        "hook_formula": "Viral Curiosity Hook",
-        "headline": "Physicists Just Discovered That Superconductors Can Defy Gravity Under These Exact Conditions.",
-        "caption_paragraphs": [
-            "When examining extreme subzero states, researchers observed a quantum levitation phenomenon that creates a completely frictionless magnetic barrier.",
-            "Under flux pinning conditions, magnetic field lines are locked in place through microscopic superconductor defects, trapping the object in mid-air.",
-            "This discovery paves the way for next-generation zero-loss power grids and hyperloop transit systems. Follow @info.daily for daily deep-dive breakdowns!"
-        ],
-        "credit": "via @dailyfacts / physics archives",
-        "hashtags": "#information #quantum #physicsfacts #science #deepknowledge #curiosity",
-        "status": "COMPLETED"
+        "provider": "Global LLM",
+        "model": "-",
+        "latency_ms": 0,
+        "tokens_used": 0,
+        "hook_formula": "-",
+        "headline": "",
+        "caption_paragraphs": [],
+        "credit": "",
+        "hashtags": "",
+        "status": "IDLE"
     },
     "step4_compositor": {
         "title": "4. 9:16 Video Compositor",
         "canvas_size": "1080x1920",
         "branding_mode": "Dynamic Logo Per Destination Page",
-        "logo_badge": "/assets/logos/logo_info_01.png",
+        "logo_badge": "",
         "verified_badge": True,
-        "rendered_filename": "sample_quantum_reel.mp4",
-        "rendered_url": "/output/sample_quantum_reel.mp4",
-        "status": "COMPLETED"
+        "rendered_filename": "",
+        "rendered_url": "",
+        "status": "IDLE"
     },
     "step5_fanout": {
         "title": "5. Multi-Tentacle Fanout",
-        "niche_id": "information",
-        "total_pages": 10,
-        "mode": "Simulated Dry-Run / Meta API Ready",
-        "status": "COMPLETED",
-        "destinations": [
-            {"handle": "@info.daily", "logo": "/assets/logos/logo_info_01.png", "status": "PUBLISHED", "hash": "0x981F4B"},
-            {"handle": "@curious.minds", "logo": "/assets/logos/logo_info_02.png", "status": "PUBLISHED", "hash": "0x442E8A"},
-            {"handle": "@daily.knowledge", "logo": "/assets/logos/logo_info_03.png", "status": "PUBLISHED", "hash": "0x19A7BC"},
-            {"handle": "@deep.facts", "logo": "/assets/logos/logo_info_04.png", "status": "PUBLISHED", "hash": "0x38F01D"},
-            {"handle": "@mind.uncovered", "logo": "/assets/logos/logo_info_05.png", "status": "PUBLISHED", "hash": "0x7C924E"},
-            {"handle": "@quick.intel", "logo": "/assets/logos/logo_info_06.png", "status": "PUBLISHED", "hash": "0x2B8D3F"},
-            {"handle": "@world.infotainment", "logo": "/assets/logos/logo_info_07.png", "status": "PUBLISHED", "hash": "0x6A19E5"},
-            {"handle": "@insight.pulse", "logo": "/assets/logos/logo_info_08.png", "status": "PUBLISHED", "hash": "0x8D3C41"},
-            {"handle": "@curiosity.stream", "logo": "/assets/logos/logo_info_09.png", "status": "PUBLISHED", "hash": "0x5E0922"},
-            {"handle": "@facts.nexus", "logo": "/assets/logos/logo_info_10.png", "status": "PUBLISHED", "hash": "0x9F418A"}
-        ]
+        "niche_id": "ai_tech",
+        "total_pages": 0,
+        "mode": "Idle",
+        "status": "IDLE",
+        "destinations": []
     }
 }
 

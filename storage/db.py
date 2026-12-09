@@ -183,17 +183,7 @@ def init_octopus_db():
          WHERE id = 'ai_tech'
     """, (tech_auto_cfg,))
 
-    # Ensure curated left-side Tech Niche Pod Apify sources exist on ai_tech
-    existing_tech_sources = cursor.execute(
-        "SELECT LOWER(REPLACE(source_value, '@', '')) FROM monitored_sources WHERE niche_id = 'ai_tech' AND source_type = 'instagram_handle'"
-    ).fetchall()
-    existing_set = {r[0] for r in existing_tech_sources if r[0]}
-    for handle in ("technology", "evolving.ai", "artificialintelligenceee", "theaifocus"):
-        if handle not in existing_set:
-            cursor.execute("""
-                INSERT INTO monitored_sources (source_type, source_value, category, target_account_id, niche_id, auto_publish, is_active)
-                VALUES ('instagram_handle', ?, 'ai_tech', 'ai_tech', 'ai_tech', 1, 1)
-            """, (handle,))
+    # Do NOT auto-seed monitored_sources — user adds only their own real original handles per niche.
 
 
     # Ensure cute_aarohi_007 has niche_id populated
