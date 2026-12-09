@@ -3687,192 +3687,120 @@
   </div>
 
   <!-- Create Custom Niche Modal (Expanded, Aesthetic & Interactive) -->
-  <div id="createNicheModal" class="fixed inset-0 bg-[#1C1917]/55 backdrop-blur-[3px] flex items-center justify-center p-4 hidden z-50">
-    <div class="bg-white border border-[#D6CEBF] rounded-2xl max-w-3xl w-full relative shadow-[0_24px_64px_rgba(28,25,23,0.22)] overflow-hidden flex flex-col max-h-[92vh]">
+  <div id="createNicheModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 hidden z-50">
+    <div class="bg-white border border-[#D1C7BA] rounded-2xl max-w-2xl w-full relative shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
       
-      <!-- Compact Studio Header -->
-      <div class="px-5 py-3.5 bg-[#FAF8F5] border-b border-[#E5DDD2] flex justify-between items-center gap-3">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <div id="modalHeaderIconBadge" class="w-9 h-9 rounded-xl bg-white border border-[#E0D3C4] flex items-center justify-center text-lg shadow-2xs shrink-0">
+      <!-- Modal Header -->
+      <div class="px-6 py-4 bg-[#FAF8F5] border-b border-[#D1C7BA] flex justify-between items-center gap-3">
+        <div class="flex items-center gap-3">
+          <div id="modalHeaderIconBadge" class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#FAF3EC] to-[#F3E4D6] border border-[#E0D3C4] flex items-center justify-center text-xl shadow-2xs shrink-0">
             💡
           </div>
-          <div class="min-w-0">
-            <h3 class="text-sm font-black text-[#1C1917] tracking-tight leading-tight">Create New Niche</h3>
-            <p class="text-[11px] text-[#78716C] truncate">Set identity, video rendering mode, and default caption metadata.</p>
+          <div>
+            <h3 class="text-base font-black text-[#1C1917] tracking-tight">Define Custom Niche Pod</h3>
+            <p class="text-[11px] text-[#57534E] font-medium">Create an isolated niche cluster with custom visual identity, default hashtags, and CTA.</p>
           </div>
         </div>
-        <button type="button" onclick="closeCreateNicheModal()" class="w-7 h-7 rounded-lg bg-white hover:bg-[#F3EDE4] border border-[#DFD6C9] text-[#57534E] hover:text-[#1C1917] font-bold text-base flex items-center justify-center transition cursor-pointer shrink-0">&times;</button>
+        <button onclick="closeCreateNicheModal()" class="w-8 h-8 rounded-lg bg-white hover:bg-rose-50 border border-[#D1C7BA] text-[#44403C] hover:text-rose-700 font-black text-base flex items-center justify-center transition cursor-pointer shadow-2xs">&times;</button>
       </div>
 
-      <!-- Balanced 2-Column Studio Body -->
-      <div class="p-5 overflow-y-auto grid grid-cols-1 md:grid-cols-12 gap-5 text-xs">
-
-        <!-- LEFT COLUMN (7 cols): Form Fields & Video Style -->
-        <div class="md:col-span-7 space-y-3.5">
-
-          <!-- Row 1: Display Name + Auto-Slug -->
-          <div class="grid grid-cols-12 gap-2.5">
-            <div class="col-span-7">
-              <label class="block text-[10px] font-extrabold text-[#44403C] uppercase tracking-wider mb-1">Niche Name <span class="text-[#C86237]">*</span></label>
-              <input id="modalNicheName" type="text" oninput="autoGenerateNicheSlug(); updateCreateNichePreview();" placeholder="e.g. Luxury Cars" class="w-full h-9 bg-[#FAF8F5] border border-[#D8CFC2] rounded-lg px-3 text-xs font-bold text-[#1C1917] placeholder:text-[#A8A29E] placeholder:font-normal focus:outline-hidden focus:bg-white focus:border-[#C86237] focus:ring-2 focus:ring-[#C86237]/15 transition">
-            </div>
-            <div class="col-span-5">
-              <label class="block text-[10px] font-extrabold text-[#44403C] uppercase tracking-wider mb-1">Slug ID <span class="text-[#C86237]">*</span></label>
-              <input id="modalNicheId" type="text" oninput="this.dataset.manual='1'; updateCreateNichePreview();" placeholder="luxury_cars" class="w-full h-9 bg-[#FAF8F5] border border-[#D8CFC2] rounded-lg px-3 text-[11px] font-mono font-bold text-[#44403C] placeholder:text-[#A8A29E] placeholder:font-normal focus:outline-hidden focus:bg-white focus:border-[#C86237] focus:ring-2 focus:ring-[#C86237]/15 transition">
+      <!-- Modal Body -->
+      <div class="p-6 overflow-y-auto space-y-5 text-xs">
+        
+        <!-- Live Niche Pod Preview Card -->
+        <div class="rounded-xl p-3.5 border border-[#D1C7BA] bg-gradient-to-r from-[#FFFDFB] via-white to-[#FAF3EC]/70 shadow-2xs flex items-center justify-between gap-3 relative overflow-hidden">
+          <div id="previewNicheAccent" class="absolute left-0 top-0 bottom-0 w-1.5 bg-[#C86237] transition-colors"></div>
+          <div class="flex items-center gap-3 pl-1.5 min-w-0">
+            <div id="previewNicheIcon" class="w-10 h-10 rounded-xl bg-[#FAF3EC] border border-[#E0D3C4] flex items-center justify-center text-lg shrink-0 shadow-2xs">💡</div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span id="previewNicheName" class="text-sm font-black text-[#1C1917] truncate">Your New Niche Pod</span>
+                <span id="previewNicheSlug" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-[#FAF8F5] border border-[#D1C7BA] text-[#57534E]">slug_preview</span>
+              </div>
+              <p id="previewNicheDesc" class="text-[11px] text-[#57534E] truncate mt-0.5">Viral educational facts, curious knowledge &amp; deep phenomena</p>
             </div>
           </div>
+          <span class="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 shrink-0">● Live Preview</span>
+        </div>
 
-          <!-- Row 2: Short Focus -->
+        <!-- Group 1: Core Identity (2-Column Grid) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label class="block text-[10px] font-extrabold text-[#44403C] uppercase tracking-wider mb-1">Content Focus</label>
-            <input id="modalNicheDesc" type="text" oninput="updateCreateNichePreview();" placeholder="Short 1-line summary of what this niche posts" class="w-full h-9 bg-[#FAF8F5] border border-[#D8CFC2] rounded-lg px-3 text-xs font-medium text-[#1C1917] placeholder:text-[#A8A29E] focus:outline-hidden focus:bg-white focus:border-[#C86237] focus:ring-2 focus:ring-[#C86237]/15 transition">
+            <label class="block text-[11px] font-extrabold text-[#292524] uppercase tracking-wider mb-1.5">Display Name <span class="text-[#C86237]">*</span></label>
+            <input id="modalNicheName" type="text" oninput="autoGenerateNicheSlug(); updateCreateNichePreview();" placeholder="e.g. Information & Infotainment" class="w-full h-10 bg-[#FAF8F5] border border-[#D1C7BA] rounded-lg px-3.5 text-xs font-bold text-[#1C1917] focus:outline-hidden focus:bg-white focus:border-[#C86237] focus:ring-2 focus:ring-[#C86237]/15 transition">
+          </div>
+          <div>
+            <label class="block text-[11px] font-extrabold text-[#292524] uppercase tracking-wider mb-1.5">Niche Identifier Slug <span class="text-[#C86237]">*</span></label>
+            <input id="modalNicheId" type="text" oninput="this.dataset.manual='1'; updateCreateNichePreview();" placeholder="e.g. information or motivation" class="w-full h-10 bg-[#FAF8F5] border border-[#D1C7BA] rounded-lg px-3.5 text-xs font-mono font-bold text-[#1C1917] focus:outline-hidden focus:bg-white focus:border-[#C86237] focus:ring-2 focus:ring-[#C86237]/15 transition">
+          </div>
+        </div>
+
+        <!-- Description / Focus -->
+        <div>
+          <label class="block text-[11px] font-extrabold text-[#292524] uppercase tracking-wider mb-1.5">Description / Content Focus</label>
+          <input id="modalNicheDesc" type="text" oninput="updateCreateNichePreview();" placeholder="e.g. Viral educational facts, deep science & curiosity breakdowns" class="w-full h-10 bg-[#FAF8F5] border border-[#D1C7BA] rounded-lg px-3.5 text-xs font-medium text-[#1C1917] focus:outline-hidden focus:bg-white focus:border-[#C86237] focus:ring-2 focus:ring-[#C86237]/15 transition">
+        </div>
+
+        <!-- Group 2: Visual Identity (Color Swatches + Quick Emoji Picker) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-[#FAF8F5] border border-[#D1C7BA]">
+          <div class="space-y-2">
+            <label class="block text-[11px] font-extrabold text-[#292524] uppercase tracking-wider">Brand Color</label>
+            <div class="flex items-center gap-2.5">
+              <input id="modalNicheColor" type="color" value="#C86237" oninput="updateCreateNichePreview();" class="w-11 h-9 rounded-lg border border-[#D1C7BA] p-0.5 bg-white cursor-pointer shrink-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <button type="button" onclick="pickNicheColor('#C86237')" class="w-6 h-6 rounded-full bg-[#C86237] border-2 border-white shadow-xs hover:scale-110 transition cursor-pointer" title="Terracotta"></button>
+                <button type="button" onclick="pickNicheColor('#2563EB')" class="w-6 h-6 rounded-full bg-[#2563EB] border-2 border-white shadow-xs hover:scale-110 transition cursor-pointer" title="Royal Blue"></button>
+                <button type="button" onclick="pickNicheColor('#7C3AED')" class="w-6 h-6 rounded-full bg-[#7C3AED] border-2 border-white shadow-xs hover:scale-110 transition cursor-pointer" title="Violet"></button>
+                <button type="button" onclick="pickNicheColor('#059669')" class="w-6 h-6 rounded-full bg-[#059669] border-2 border-white shadow-xs hover:scale-110 transition cursor-pointer" title="Emerald"></button>
+                <button type="button" onclick="pickNicheColor('#E11D48')" class="w-6 h-6 rounded-full bg-[#E11D48] border-2 border-white shadow-xs hover:scale-110 transition cursor-pointer" title="Rose"></button>
+                <button type="button" onclick="pickNicheColor('#1C1917')" class="w-6 h-6 rounded-full bg-[#1C1917] border-2 border-white shadow-xs hover:scale-110 transition cursor-pointer" title="Charcoal"></button>
+              </div>
+            </div>
           </div>
 
-          <!-- Row 3: Video Rendering Mode (Compact 2x3 Selector) -->
+          <div class="space-y-2">
+            <label class="block text-[11px] font-extrabold text-[#292524] uppercase tracking-wider">Icon / Emoji</label>
+            <div class="flex items-center gap-2">
+              <input id="modalNicheIcon" type="text" value="💡" oninput="updateCreateNichePreview();" class="w-12 h-9 bg-white border border-[#D1C7BA] rounded-lg text-center text-base shrink-0 focus:outline-hidden focus:border-[#C86237]">
+              <div class="flex items-center gap-1 flex-wrap">
+                <button type="button" onclick="pickNicheEmoji('💡')" class="w-7 h-7 rounded-md bg-white hover:bg-[#FAF3EC] border border-[#D1C7BA] text-sm cursor-pointer transition">💡</button>
+                <button type="button" onclick="pickNicheEmoji('🚀')" class="w-7 h-7 rounded-md bg-white hover:bg-[#FAF3EC] border border-[#D1C7BA] text-sm cursor-pointer transition">🚀</button>
+                <button type="button" onclick="pickNicheEmoji('🤖')" class="w-7 h-7 rounded-md bg-white hover:bg-[#FAF3EC] border border-[#D1C7BA] text-sm cursor-pointer transition">🤖</button>
+                <button type="button" onclick="pickNicheEmoji('💃')" class="w-7 h-7 rounded-md bg-white hover:bg-[#FAF3EC] border border-[#D1C7BA] text-sm cursor-pointer transition">💃</button>
+                <button type="button" onclick="pickNicheEmoji('🔥')" class="w-7 h-7 rounded-md bg-white hover:bg-[#FAF3EC] border border-[#D1C7BA] text-sm cursor-pointer transition">🔥</button>
+                <button type="button" onclick="pickNicheEmoji('🎬')" class="w-7 h-7 rounded-md bg-white hover:bg-[#FAF3EC] border border-[#D1C7BA] text-sm cursor-pointer transition">🎬</button>
+                <button type="button" onclick="pickNicheEmoji('🧠')" class="w-7 h-7 rounded-md bg-white hover:bg-[#FAF3EC] border border-[#D1C7BA] text-sm cursor-pointer transition">🧠</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Group 3: Default Hashtags & Automated CTA (2-Column Grid) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-[11px] font-extrabold text-[#292524] uppercase tracking-wider mb-1.5">Default Hashtags</label>
+            <input id="modalNicheHashtags" type="text" placeholder="#information #facts #curiosity #dailyknowledge" class="w-full h-10 bg-[#FAF8F5] border border-[#D1C7BA] rounded-lg px-3.5 text-xs font-medium text-[#1C1917] focus:outline-hidden focus:bg-white focus:border-[#C86237] focus:ring-2 focus:ring-[#C86237]/15 transition">
+          </div>
           <div>
             <div class="flex items-center justify-between mb-1.5">
-              <label class="block text-[10px] font-extrabold text-[#44403C] uppercase tracking-wider">Video Rendering Style</label>
-              <span class="text-[10px] text-[#78716C] font-medium">Choose how reels are formatted</span>
+              <label class="block text-[11px] font-extrabold text-[#292524] uppercase tracking-wider">Call to Action (CTA)</label>
+              <span class="text-[10px] font-mono text-[#C86237] font-bold">Supports @{handle}</span>
             </div>
-            <input id="modalNicheTemplateId" type="hidden" value="girls_raw">
-            <div id="modalNicheTemplateGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-              <button type="button" data-tpl="girls_raw" onclick="selectNicheTemplateOption('girls_raw')" class="niche-tpl-btn text-left px-2.5 py-2 rounded-lg border border-[#C86237] bg-[#FAF3EC] transition cursor-pointer">
-                <div class="text-[11px] font-extrabold text-[#1C1917] flex items-center gap-1 whitespace-nowrap"><span>🎬</span> Raw AS-IS</div>
-                <div class="text-[9.5px] text-[#78716C] leading-tight mt-0.5 truncate">No text or edits</div>
-              </button>
-              <button type="button" data-tpl="informative_cult" onclick="selectNicheTemplateOption('informative_cult')" class="niche-tpl-btn text-left px-2.5 py-2 rounded-lg border border-[#E2D9CC] bg-[#FAF8F5] hover:border-[#C86237]/60 transition cursor-pointer">
-                <div class="text-[11px] font-extrabold text-[#1C1917] flex items-center gap-1 whitespace-nowrap"><span>💡</span> Cult Info</div>
-                <div class="text-[9.5px] text-[#78716C] leading-tight mt-0.5 truncate">Lime top headline</div>
-              </button>
-              <button type="button" data-tpl="ai_showcase" onclick="selectNicheTemplateOption('ai_showcase')" class="niche-tpl-btn text-left px-2.5 py-2 rounded-lg border border-[#E2D9CC] bg-[#FAF8F5] hover:border-[#C86237]/60 transition cursor-pointer">
-                <div class="text-[11px] font-extrabold text-[#1C1917] flex items-center gap-1 whitespace-nowrap"><span>🤖</span> Light Tag</div>
-                <div class="text-[9.5px] text-[#78716C] leading-tight mt-0.5 truncate">Subtle corner tag</div>
-              </button>
-              <button type="button" data-tpl="meme_native" onclick="selectNicheTemplateOption('meme_native')" class="niche-tpl-btn text-left px-2.5 py-2 rounded-lg border border-[#E2D9CC] bg-[#FAF8F5] hover:border-[#C86237]/60 transition cursor-pointer">
-                <div class="text-[11px] font-extrabold text-[#1C1917] flex items-center gap-1 whitespace-nowrap"><span>😂</span> Meme Bar</div>
-                <div class="text-[9.5px] text-[#78716C] leading-tight mt-0.5 truncate">White caption bar</div>
-              </button>
-              <button type="button" data-tpl="clubbing_branded" onclick="selectNicheTemplateOption('clubbing_branded')" class="niche-tpl-btn text-left px-2.5 py-2 rounded-lg border border-[#E2D9CC] bg-[#FAF8F5] hover:border-[#C86237]/60 transition cursor-pointer">
-                <div class="text-[11px] font-extrabold text-[#1C1917] flex items-center gap-1 whitespace-nowrap"><span>🪩</span> Club Neon</div>
-                <div class="text-[9.5px] text-[#78716C] leading-tight mt-0.5 truncate">Nightlife frame</div>
-              </button>
-              <button type="button" data-tpl="concert_tag" onclick="selectNicheTemplateOption('concert_tag')" class="niche-tpl-btn text-left px-2.5 py-2 rounded-lg border border-[#E2D9CC] bg-[#FAF8F5] hover:border-[#C86237]/60 transition cursor-pointer">
-                <div class="text-[11px] font-extrabold text-[#1C1917] flex items-center gap-1 whitespace-nowrap"><span>🎤</span> Concert</div>
-                <div class="text-[9.5px] text-[#78716C] leading-tight mt-0.5 truncate">Artist lower-third</div>
-              </button>
-            </div>
-          </div>
-
-          <!-- Row 4: Default Hashtags (Full Width — No Clipping) -->
-          <div>
-            <label class="block text-[10px] font-extrabold text-[#44403C] uppercase tracking-wider mb-1">Default Hashtags</label>
-            <input id="modalNicheHashtags" type="text" oninput="updateCreateNichePreview();" placeholder="#reels #viral #trending #explore" class="w-full h-9 bg-[#FAF8F5] border border-[#D8CFC2] rounded-lg px-3 text-xs font-medium text-[#1C1917] placeholder:text-[#A8A29E] focus:outline-hidden focus:bg-white focus:border-[#C86237] focus:ring-2 focus:ring-[#C86237]/15 transition">
-          </div>
-
-          <!-- Row 5: Auto Call-to-Action (Full Width + Clickable @{handle} Chip) -->
-          <div>
-            <div class="flex items-center justify-between mb-1">
-              <label class="block text-[10px] font-extrabold text-[#44403C] uppercase tracking-wider">Call to Action (CTA)</label>
-              <button type="button" onclick="insertCtaHandleToken()" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#FAF3EC] hover:bg-[#F3E4D6] text-[#C86237] border border-[#E6D3C1] transition cursor-pointer" title="Click to insert dynamic page handle">+ @{handle}</button>
-            </div>
-            <input id="modalNicheCta" type="text" oninput="updateCreateNichePreview();" placeholder="Follow @{handle} for daily reels!" class="w-full h-9 bg-[#FAF8F5] border border-[#D8CFC2] rounded-lg px-3 text-xs font-medium text-[#1C1917] placeholder:text-[#A8A29E] focus:outline-hidden focus:bg-white focus:border-[#C86237] focus:ring-2 focus:ring-[#C86237]/15 transition">
+            <input id="modalNicheCta" type="text" placeholder="Follow @{handle} for daily mind-blowing information!" class="w-full h-10 bg-[#FAF8F5] border border-[#D1C7BA] rounded-lg px-3.5 text-xs font-medium text-[#1C1917] focus:outline-hidden focus:bg-white focus:border-[#C86237] focus:ring-2 focus:ring-[#C86237]/15 transition">
           </div>
         </div>
 
-        <!-- RIGHT COLUMN (5 cols): Live Preview + Compact Identity Pickers -->
-        <div class="md:col-span-5 flex flex-col gap-3.5">
-
-          <!-- Live Niche Preview Panel -->
-          <div class="rounded-xl p-3.5 border border-[#DFD6C9] bg-gradient-to-b from-[#FAF8F5] to-white space-y-3">
-            <div class="flex items-center justify-between">
-              <span class="text-[10px] font-extrabold text-[#57534E] uppercase tracking-wider">Live Dashboard Preview</span>
-              <span class="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">● Ready</span>
-            </div>
-
-            <!-- How the Pill looks in Niche Groups switcher -->
-            <div class="flex items-center gap-2">
-              <span class="text-[9.5px] font-bold text-[#78716C] uppercase">Tab Pill:</span>
-              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#1C1917] text-white text-[11px] font-bold shadow-2xs max-w-[180px]">
-                <span id="previewNichePillIcon">💡</span>
-                <span id="previewNichePillName" class="truncate">Your New Niche</span>
-              </span>
-            </div>
-
-            <!-- How the Banner Card looks -->
-            <div class="rounded-lg p-3 border border-[#E2D9CC] bg-white relative overflow-hidden shadow-2xs space-y-2">
-              <div id="previewNicheAccent" class="absolute left-0 top-0 bottom-0 w-1 bg-[#C86237] transition-colors"></div>
-              <div class="flex items-center gap-2.5 pl-1">
-                <div id="previewNicheIcon" class="w-9 h-9 rounded-lg bg-[#FAF3EC] border border-[#E5DACD] flex items-center justify-center text-base shrink-0">💡</div>
-                <div class="min-w-0 flex-1">
-                  <div id="previewNicheName" class="text-xs font-black text-[#1C1917] truncate">Your New Niche</div>
-                  <div class="flex items-center gap-1.5 mt-0.5">
-                    <span id="previewNicheSlug" class="text-[9.5px] font-mono font-bold px-1.5 py-0.2 rounded bg-[#FAF8F5] border border-[#E2D9CC] text-[#57534E]">slug_id</span>
-                    <span id="previewNicheTemplateBadge" class="text-[9.5px] font-bold px-1.5 py-0.2 rounded bg-[#FAF3EC] text-[#9E441B] border border-[#E6D3C1] truncate">🎬 Raw AS-IS</span>
-                  </div>
-                </div>
-              </div>
-              <p id="previewNicheDesc" class="text-[10.5px] text-[#57534E] leading-snug pl-1 line-clamp-2">Short 1-line summary of what this niche posts</p>
-              <div class="pt-1.5 border-t border-[#F0EAE1] pl-1 space-y-1">
-                <div id="previewNicheHashtags" class="text-[10px] font-mono text-[#C86237] truncate">#reels #viral #trending</div>
-                <div id="previewNicheCta" class="text-[10px] text-[#78716C] truncate">Follow @yourpage for daily reels!</div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Compact Brand Color & Icon Box (Zero Wasted Space) -->
-          <div class="rounded-xl p-3.5 border border-[#DFD6C9] bg-[#FAF8F5] space-y-3">
-            <!-- Accent Color -->
-            <div class="space-y-1.5">
-              <label class="block text-[10px] font-extrabold text-[#44403C] uppercase tracking-wider">Accent Color</label>
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <input id="modalNicheColor" type="color" value="#C86237" oninput="updateCreateNichePreview();" class="w-7 h-7 rounded-md border border-[#D1C7BA] p-0.5 bg-white cursor-pointer shrink-0" title="Custom color">
-                <button type="button" onclick="pickNicheColor('#C86237')" class="w-5.5 h-5.5 rounded-full bg-[#C86237] border-2 border-white shadow-xs hover:scale-110 transition cursor-pointer" title="Terracotta"></button>
-                <button type="button" onclick="pickNicheColor('#84CC16')" class="w-5.5 h-5.5 rounded-full bg-[#84CC16] border-2 border-white shadow-xs hover:scale-110 transition cursor-pointer" title="Electric Lime"></button>
-                <button type="button" onclick="pickNicheColor('#2563EB')" class="w-5.5 h-5.5 rounded-full bg-[#2563EB] border-2 border-white shadow-xs hover:scale-110 transition cursor-pointer" title="Royal Blue"></button>
-                <button type="button" onclick="pickNicheColor('#7C3AED')" class="w-5.5 h-5.5 rounded-full bg-[#7C3AED] border-2 border-white shadow-xs hover:scale-110 transition cursor-pointer" title="Violet"></button>
-                <button type="button" onclick="pickNicheColor('#059669')" class="w-5.5 h-5.5 rounded-full bg-[#059669] border-2 border-white shadow-xs hover:scale-110 transition cursor-pointer" title="Emerald"></button>
-                <button type="button" onclick="pickNicheColor('#E11D48')" class="w-5.5 h-5.5 rounded-full bg-[#E11D48] border-2 border-white shadow-xs hover:scale-110 transition cursor-pointer" title="Rose"></button>
-                <button type="button" onclick="pickNicheColor('#1C1917')" class="w-5.5 h-5.5 rounded-full bg-[#1C1917] border-2 border-white shadow-xs hover:scale-110 transition cursor-pointer" title="Charcoal"></button>
-              </div>
-            </div>
-
-            <!-- Icon / Emoji -->
-            <div class="space-y-1.5 pt-2 border-t border-[#E6DED2]">
-              <div class="flex items-center justify-between">
-                <label class="block text-[10px] font-extrabold text-[#44403C] uppercase tracking-wider">Niche Icon</label>
-                <input id="modalNicheIcon" type="text" value="💡" oninput="updateCreateNichePreview();" class="w-9 h-6 bg-white border border-[#D1C7BA] rounded-md text-center text-xs focus:outline-hidden focus:border-[#C86237]" title="Custom emoji">
-              </div>
-              <div class="grid grid-cols-8 gap-1">
-                <button type="button" onclick="pickNicheEmoji('💡')" class="h-7 rounded-md bg-white hover:bg-[#FAF3EC] border border-[#DFD6C9] text-sm cursor-pointer transition">💡</button>
-                <button type="button" onclick="pickNicheEmoji('💃')" class="h-7 rounded-md bg-white hover:bg-[#FAF3EC] border border-[#DFD6C9] text-sm cursor-pointer transition">💃</button>
-                <button type="button" onclick="pickNicheEmoji('🚀')" class="h-7 rounded-md bg-white hover:bg-[#FAF3EC] border border-[#DFD6C9] text-sm cursor-pointer transition">🚀</button>
-                <button type="button" onclick="pickNicheEmoji('🤖')" class="h-7 rounded-md bg-white hover:bg-[#FAF3EC] border border-[#DFD6C9] text-sm cursor-pointer transition">🤖</button>
-                <button type="button" onclick="pickNicheEmoji('🔥')" class="h-7 rounded-md bg-white hover:bg-[#FAF3EC] border border-[#DFD6C9] text-sm cursor-pointer transition">🔥</button>
-                <button type="button" onclick="pickNicheEmoji('🎬')" class="h-7 rounded-md bg-white hover:bg-[#FAF3EC] border border-[#DFD6C9] text-sm cursor-pointer transition">🎬</button>
-                <button type="button" onclick="pickNicheEmoji('😂')" class="h-7 rounded-md bg-white hover:bg-[#FAF3EC] border border-[#DFD6C9] text-sm cursor-pointer transition">😂</button>
-                <button type="button" onclick="pickNicheEmoji('🏎️')" class="h-7 rounded-md bg-white hover:bg-[#FAF3EC] border border-[#DFD6C9] text-sm cursor-pointer transition">🏎️</button>
-              </div>
-            </div>
-          </div>
-
-        </div>
       </div>
 
-      <!-- Compact Studio Footer -->
-      <div class="px-5 py-3 bg-[#FAF8F5] border-t border-[#E5DDD2] flex flex-col sm:flex-row items-center justify-between gap-2.5">
-        <span class="text-[10.5px] font-semibold text-[#78716C] flex items-center gap-1.5">
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-          Starts clean (0 sources) · Global Apify &amp; IST Scheduler auto-armed
-        </span>
-        <div class="flex items-center gap-2 shrink-0">
-          <button type="button" onclick="closeCreateNicheModal()" class="px-3.5 py-1.5 rounded-lg bg-white hover:bg-[#F3EDE4] border border-[#D8CFC2] text-[#292524] font-bold text-xs transition cursor-pointer">
-            Cancel
-          </button>
-          <button type="button" onclick="submitCreateNiche()" class="px-4 py-1.5 orange-gradient-btn text-white font-extrabold text-xs rounded-lg shadow-sm hover:opacity-95 transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
-            <span>✨</span>
-            <span>Create Niche</span>
-          </button>
-        </div>
+      <!-- Modal Footer -->
+      <div class="px-6 py-3.5 bg-[#FAF8F5] border-t border-[#D1C7BA] flex items-center justify-end gap-3">
+        <button onclick="closeCreateNicheModal()" class="px-4 py-2 rounded-lg bg-white hover:bg-[#F3EDE4] border border-[#D1C7BA] text-[#292524] font-bold text-xs transition cursor-pointer shadow-2xs">
+          Cancel
+        </button>
+        <button onclick="submitCreateNiche()" class="px-5 py-2 orange-gradient-btn text-white font-extrabold text-xs rounded-lg shadow-sm hover:opacity-95 transition flex items-center gap-2 cursor-pointer">
+          <span>🚀</span>
+          <span>Save &amp; Activate Niche Pod</span>
+        </button>
       </div>
 
     </div>
@@ -5860,20 +5788,10 @@
       }
     }
 
-    const NICHE_TEMPLATE_LABELS = {
-      girls_raw: "🎬 Raw AS-IS",
-      informative_cult: "💡 Cult Info",
-      ai_showcase: "🤖 Light Tag",
-      meme_native: "😂 Meme Bar",
-      clubbing_branded: "🪩 Club Neon",
-      concert_tag: "🎤 Concert"
-    };
-
     // Modal openers & handlers
     function openCreateNicheModal() {
       const slugEl = document.getElementById("modalNicheId");
       if (slugEl) delete slugEl.dataset.manual;
-      selectNicheTemplateOption(document.getElementById("modalNicheTemplateId")?.value || "girls_raw");
       document.getElementById("createNicheModal").classList.remove("hidden");
       updateCreateNichePreview();
     }
@@ -5888,31 +5806,6 @@
       slugEl.value = nameEl.value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
     }
 
-    function selectNicheTemplateOption(tplId) {
-      const hidden = document.getElementById("modalNicheTemplateId");
-      if (hidden) hidden.value = tplId;
-      document.querySelectorAll("#modalNicheTemplateGrid .niche-tpl-btn").forEach(btn => {
-        const active = btn.dataset.tpl === tplId;
-        btn.classList.toggle("border-[#C86237]", active);
-        btn.classList.toggle("bg-[#FAF3EC]", active);
-        btn.classList.toggle("ring-1", active);
-        btn.classList.toggle("ring-[#C86237]/30", active);
-        btn.classList.toggle("border-[#E2D9CC]", !active);
-        btn.classList.toggle("bg-[#FAF8F5]", !active);
-      });
-      updateCreateNichePreview();
-    }
-
-    function insertCtaHandleToken() {
-      const el = document.getElementById("modalNicheCta");
-      if (!el) return;
-      if (!el.value.includes("@{handle}")) {
-        el.value = el.value ? `${el.value.trim()} @{handle}` : "Follow @{handle} for daily reels!";
-      }
-      el.focus();
-      updateCreateNichePreview();
-    }
-
     function pickNicheColor(hex) {
       const el = document.getElementById("modalNicheColor");
       if (el) { el.value = hex; updateCreateNichePreview(); }
@@ -5924,29 +5817,24 @@
     }
 
     function updateCreateNichePreview() {
-      const name = (document.getElementById("modalNicheName")?.value || "").trim() || "Your New Niche";
-      const slug = (document.getElementById("modalNicheId")?.value || "").trim() || "slug_id";
-      const desc = (document.getElementById("modalNicheDesc")?.value || "").trim() || "Short 1-line summary of what this niche posts";
+      const name = (document.getElementById("modalNicheName")?.value || "").trim() || "Your New Niche Pod";
+      const slug = (document.getElementById("modalNicheId")?.value || "").trim() || "slug_preview";
+      const desc = (document.getElementById("modalNicheDesc")?.value || "").trim() || "Viral educational facts, curious knowledge & deep phenomena";
       const color = document.getElementById("modalNicheColor")?.value || "#C86237";
       const icon = (document.getElementById("modalNicheIcon")?.value || "").trim() || "💡";
-      const tplId = document.getElementById("modalNicheTemplateId")?.value || "girls_raw";
-      const tags = (document.getElementById("modalNicheHashtags")?.value || "").trim() || "#reels #viral #trending";
-      const rawCta = (document.getElementById("modalNicheCta")?.value || "").trim() || "Follow @{handle} for daily reels!";
-      const previewCta = rawCta.replace(/@\{handle\}/g, `@${slug}`);
 
-      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = val; };
-      setTxt("previewNicheName", name);
-      setTxt("previewNichePillName", name);
-      setTxt("previewNicheSlug", slug);
-      setTxt("previewNicheDesc", desc);
-      setTxt("previewNicheIcon", icon);
-      setTxt("previewNichePillIcon", icon);
-      setTxt("modalHeaderIconBadge", icon);
-      setTxt("previewNicheTemplateBadge", NICHE_TEMPLATE_LABELS[tplId] || tplId);
-      setTxt("previewNicheHashtags", tags);
-      setTxt("previewNicheCta", previewCta);
-
+      const pName = document.getElementById("previewNicheName");
+      const pSlug = document.getElementById("previewNicheSlug");
+      const pDesc = document.getElementById("previewNicheDesc");
+      const pIcon = document.getElementById("previewNicheIcon");
       const pAccent = document.getElementById("previewNicheAccent");
+      const hIcon = document.getElementById("modalHeaderIconBadge");
+
+      if (pName) pName.innerText = name;
+      if (pSlug) pSlug.innerText = slug;
+      if (pDesc) pDesc.innerText = desc;
+      if (pIcon) pIcon.innerText = icon;
+      if (hIcon) hIcon.innerText = icon;
       if (pAccent) pAccent.style.backgroundColor = color;
     }
 
@@ -5954,7 +5842,7 @@
       const id = document.getElementById("modalNicheId").value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
       const name = document.getElementById("modalNicheName").value.trim();
       if (!id || !name) {
-        alert("Please enter a niche name and slug ID!");
+        alert("Please enter a niche slug identifier and name!");
         return;
       }
       const desc = document.getElementById("modalNicheDesc").value.trim();
@@ -5962,14 +5850,12 @@
       const icon = document.getElementById("modalNicheIcon").value.trim() || "💡";
       const hashtags = document.getElementById("modalNicheHashtags").value.trim();
       const cta = document.getElementById("modalNicheCta").value.trim();
-      const template_id = document.getElementById("modalNicheTemplateId")?.value || "girls_raw";
 
       await fetch("/api/niches", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id, name, description: desc, brand_color: color, avatar_icon: icon,
-          default_hashtags: hashtags, cta_text: cta, template_id
+          id, name, description: desc, brand_color: color, avatar_icon: icon, default_hashtags: hashtags, cta_text: cta
         })
       });
 
