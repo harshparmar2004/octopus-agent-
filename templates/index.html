@@ -1486,909 +1486,247 @@
         </div>
       </section>
 
-      <!-- ==================== TAB 3: REELS PRODUCTION PIPELINE STUDIO ==================== -->
-      <section id="view_pipeline" class="space-y-6 hidden">
-        <!-- 1. STUDIO MASTER CONTROL BAR -->
-        <div class="cloud-card rounded-xl p-5 border border-[#E8DCD1] bg-white shadow-xs space-y-4">
-          <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 pb-4 border-b border-[#E8DCD1]">
-            <div class="flex items-center gap-3.5">
-              <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-[#CF6032] to-[#B84E22] flex items-center justify-center text-white text-xl font-black shadow-sm shrink-0">
-                🐙
+      <!-- ==================== TAB 3: BACKEND WORKFLOW (READ-ONLY DOCUMENTATION) ==================== -->
+      <section id="view_pipeline" class="space-y-4 hidden max-w-[1380px] w-full mx-auto">
+        <!-- Slim Header Banner -->
+        <div class="cloud-card rounded-lg p-4 sm:p-5 border border-[#D1C7BA] bg-white shadow-[0_3px_12px_rgba(28,25,23,0.06)]">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-lg bg-[#FAF3EC] border border-[#E0D3C4] flex items-center justify-center text-base shrink-0">
+                📖
               </div>
-              <div>
-                <div class="flex items-center gap-2.5">
-                  <h3 class="text-base font-bold text-[#1C1917] tracking-tight">Reels Production Pipeline Studio</h3>
-                  <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    <span>ENGINE READY</span>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 class="text-sm font-extrabold text-[#1C1917] tracking-tight">Autonomous Backend Workflow</h3>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-[#FAF8F5] text-[#57534E] border border-[#D1C7BA]">
+                    Read-Only Reference
                   </span>
-                  <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-[#FAF8F5] text-[#78716C] border border-[#E8DCD1]">
-                    <span>⚡ Groq Cloud LPU</span>
+                  <span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    Running in Backend
                   </span>
                 </div>
-                <p class="text-xs text-[#78716C] mt-0.5">End-to-end visual workflow: ingest 1 source reel, synthesize viral AI copy, composite 9:16 vertical canvas, and distribute across 10-30 accounts in one click.</p>
+                <p class="text-xs text-[#57534E] mt-0.5">
+                  All scraping, video rules, scheduling, and Meta Graph publishing run automatically in the backend. Tap any stage below to read how it works.
+                </p>
               </div>
             </div>
-
-            <div class="flex items-center gap-2.5 self-end lg:self-auto">
-              <button onclick="fetchPipelineState(true)" class="px-3 py-1.5 bg-[#FAF8F5] hover:bg-[#F3EDE4] border border-[#E8DCD1] text-[#1C1917] font-semibold text-xs rounded-lg transition flex items-center gap-1.5 shadow-2xs">
-                <span>🔄 Sync State</span>
+            <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
+              <button type="button" onclick="switchTab('niche_pods')" class="px-2.5 py-1.5 rounded-md bg-[#FAF8F5] hover:bg-[#F3EDE4] border border-[#D1C7BA] text-[11px] font-bold text-[#1C1917] transition cursor-pointer">
+                Niche Groups →
               </button>
-              <button onclick="triggerPipelineRun()" id="executeStudioPipelineBtn" class="orange-gradient-btn px-4 py-2 text-white font-bold text-xs rounded-lg shadow-sm flex items-center gap-2 hover:opacity-95 transition">
-                <span>⚡ Run Full Pipeline Now</span>
+              <button type="button" onclick="switchTab('scheduler')" class="px-2.5 py-1.5 rounded-md bg-[#FAF8F5] hover:bg-[#F3EDE4] border border-[#D1C7BA] text-[11px] font-bold text-[#1C1917] transition cursor-pointer">
+                Schedule →
+              </button>
+              <button type="button" onclick="switchTab('settings')" class="px-2.5 py-1.5 rounded-md bg-[#FAF3EC] hover:bg-[#F3E4D6] border border-[#E0D3C4] text-[11px] font-bold text-[#9E441B] transition cursor-pointer">
+                Settings →
               </button>
             </div>
           </div>
 
-          <!-- 2. 5-STAGE INTERACTIVE WORKFLOW STEPPER -->
-          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 pt-1">
-            <!-- Stage 1 -->
-            <div id="stepCard_1" onclick="focusStudioSection('source')" class="p-3.5 rounded-xl border-2 border-[#C86237] bg-[#F7EFE9] ring-2 ring-[#C86237]/20 cursor-pointer transition shadow-2xs space-y-1">
-              <div class="flex justify-between items-center text-[10px]">
-                <span class="font-bold uppercase tracking-wider text-[#C86237]">Stage 1</span>
-                <span class="px-1.5 py-0.2 rounded font-bold text-[10px] bg-emerald-100 text-emerald-800">● Input</span>
+          <!-- Tap-to-Read 5-Stage Selector Strip -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 mt-4 pt-4 border-t border-[#E8DCD1]">
+            <button type="button" id="wfDocTab_1" onclick="selectWorkflowDocStage(1)" class="text-left p-3 rounded-lg border-2 border-[#C86237] bg-[#FAF3EC]/70 transition cursor-pointer">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[10px] font-black uppercase tracking-wider text-[#9E441B]">Stage 1</span>
+                <span class="text-[10px] font-bold text-[#57534E]">Apify</span>
               </div>
-              <div class="font-bold text-xs text-[#1C1917] flex items-center gap-1.5">
-                <span>📥</span>
-                <span>Source Ingest</span>
-              </div>
-              <div class="text-[11px] text-[#78716C] truncate" id="studioStep1Sub">@dailyfacts (Auto-Scrape)</div>
-            </div>
+              <div class="text-xs font-extrabold text-[#1C1917]">Source Ingestion</div>
+              <div class="text-[11px] text-[#78716C] mt-0.5 truncate">Batched scrape + creator bios</div>
+            </button>
 
-            <!-- Stage 2 -->
-            <div id="stepCard_2" onclick="focusStudioSection('aicopy')" class="p-3.5 rounded-xl border border-[#E8DCD1] bg-[#FAF8F5] cursor-pointer hover:border-[#C86237]/60 transition space-y-1">
-              <div class="flex justify-between items-center text-[10px]">
-                <span class="font-bold uppercase tracking-wider text-[#78716C]">Stage 2</span>
-                <span class="px-1.5 py-0.2 rounded font-bold text-[10px] bg-amber-50 text-amber-800 border border-amber-200">● AI Brain</span>
+            <button type="button" id="wfDocTab_2" onclick="selectWorkflowDocStage(2)" class="text-left p-3 rounded-lg border border-[#D1C7BA] bg-[#FAF8F5] hover:border-[#C86237]/60 transition cursor-pointer">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[10px] font-black uppercase tracking-wider text-[#78716C]">Stage 2</span>
+                <span class="text-[10px] font-bold text-[#57534E]">Media</span>
               </div>
-              <div class="font-bold text-xs text-[#1C1917] flex items-center gap-1.5">
-                <span>🧠</span>
-                <span>Visual Copy Studio</span>
-              </div>
-              <div class="text-[11px] text-[#78716C] truncate" id="studioStep2Sub">Curiosity Hook + 3-Para</div>
-            </div>
+              <div class="text-xs font-extrabold text-[#1C1917]">Niche Video Rules</div>
+              <div class="text-[11px] text-[#78716C] mt-0.5 truncate">AS-IS raw vs Cult template</div>
+            </button>
 
-            <!-- Stage 3 -->
-            <div id="stepCard_3" onclick="focusStudioSection('canvas')" class="p-3.5 rounded-xl border border-[#E8DCD1] bg-[#FAF8F5] cursor-pointer hover:border-[#C86237]/60 transition space-y-1">
-              <div class="flex justify-between items-center text-[10px]">
-                <span class="font-bold uppercase tracking-wider text-[#78716C]">Stage 3</span>
-                <span class="px-1.5 py-0.2 rounded font-bold text-[10px] bg-blue-50 text-blue-800 border border-blue-200">● 1080x1920</span>
+            <button type="button" id="wfDocTab_3" onclick="selectWorkflowDocStage(3)" class="text-left p-3 rounded-lg border border-[#D1C7BA] bg-[#FAF8F5] hover:border-[#C86237]/60 transition cursor-pointer">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[10px] font-black uppercase tracking-wider text-[#78716C]">Stage 3</span>
+                <span class="text-[10px] font-bold text-[#57534E]">Copy</span>
               </div>
-              <div class="font-bold text-xs text-[#1C1917] flex items-center gap-1.5">
-                <span>🎨</span>
-                <span>9:16 Compositor</span>
-              </div>
-              <div class="text-[11px] text-[#78716C] truncate" id="studioStep3Sub">Logo + Neon Keyword</div>
-            </div>
+              <div class="text-xs font-extrabold text-[#1C1917]">Captions &amp; Credit</div>
+              <div class="text-[11px] text-[#78716C] mt-0.5 truncate">Original caption + anti-spam</div>
+            </button>
 
-            <!-- Stage 4 -->
-            <div id="stepCard_4" onclick="focusStudioSection('fanout')" class="p-3.5 rounded-xl border border-[#E8DCD1] bg-[#FAF8F5] cursor-pointer hover:border-[#C86237]/60 transition space-y-1">
-              <div class="flex justify-between items-center text-[10px]">
-                <span class="font-bold uppercase tracking-wider text-[#78716C]">Stage 4</span>
-                <span class="px-1.5 py-0.2 rounded font-bold text-[10px] bg-purple-50 text-purple-800 border border-purple-200">● 1-to-All</span>
+            <button type="button" id="wfDocTab_4" onclick="selectWorkflowDocStage(4)" class="text-left p-3 rounded-lg border border-[#D1C7BA] bg-[#FAF8F5] hover:border-[#C86237]/60 transition cursor-pointer">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[10px] font-black uppercase tracking-wider text-[#78716C]">Stage 4</span>
+                <span class="text-[10px] font-bold text-[#57534E]">IST</span>
               </div>
-              <div class="font-bold text-xs text-[#1C1917] flex items-center gap-1.5">
-                <span>🚀</span>
-                <span>Pod Fanout Matrix</span>
-              </div>
-              <div class="text-[11px] text-[#78716C] truncate" id="studioStep4Sub">10 Pages • Parallel 3.4s</div>
-            </div>
+              <div class="text-xs font-extrabold text-[#1C1917]">Peak Scheduling</div>
+              <div class="text-[11px] text-[#78716C] mt-0.5 truncate">Up to 8 waves/day + blackout</div>
+            </button>
 
-            <!-- Stage 5 -->
-            <div id="stepCard_5" onclick="focusStudioSection('stage5')" class="p-3.5 rounded-xl border border-[#E8DCD1] bg-[#FAF8F5] cursor-pointer hover:border-[#C86237]/60 transition space-y-1">
-              <div class="flex justify-between items-center text-[10px]">
-                <span class="font-bold uppercase tracking-wider text-[#78716C]">Stage 5</span>
-                <span class="px-1.5 py-0.2 rounded font-bold text-[10px] bg-emerald-50 text-emerald-800 border border-emerald-200">● Mobile</span>
+            <button type="button" id="wfDocTab_5" onclick="selectWorkflowDocStage(5)" class="text-left p-3 rounded-lg border border-[#D1C7BA] bg-[#FAF8F5] hover:border-[#C86237]/60 transition cursor-pointer">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[10px] font-black uppercase tracking-wider text-[#78716C]">Stage 5</span>
+                <span class="text-[10px] font-bold text-[#57534E]">Meta API</span>
               </div>
-              <div class="font-bold text-xs text-[#1C1917] flex items-center gap-1.5">
-                <span>📱</span>
-                <span>Mobile 9:16 Preview</span>
-              </div>
-              <div class="text-[11px] text-[#78716C] truncate" id="studioStep5Sub">Live Phone Sync • Telegram</div>
-            </div>
+              <div class="text-xs font-extrabold text-[#1C1917]">Multi-Page Publish</div>
+              <div class="text-[11px] text-[#78716C] mt-0.5 truncate">Meta Graph v21.0 + SQLite logs</div>
+            </button>
           </div>
         </div>
 
-                <!-- ==================== STAGE 1: CONTENT SOURCE & INGESTION ENGINE ==================== -->
-        <div id="pipeView_stage1" class="cloud-card rounded-xl p-6 border border-[#E8DCD1] bg-white shadow-xs space-y-6">
-          
-          <!-- Header Bar: Title, Subtitle & Ingestion Mode Switcher -->
-          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-[#E8DCD1] pb-4">
-            <div class="flex items-center gap-2.5">
-              <div class="w-9 h-9 rounded-xl bg-[#FAF8F5] border border-[#E8DCD1] flex items-center justify-center text-lg shadow-2xs">
-                📥
-              </div>
+        <!-- Readable Stage Documentation Panels (No inputs, no mock preview, pure backend reference) -->
+        <div class="cloud-card rounded-lg p-5 border border-[#D1C7BA] bg-white shadow-[0_3px_12px_rgba(28,25,23,0.06)]">
+          <!-- Stage 1 Doc -->
+          <div id="wfDocPanel_1" class="space-y-3">
+            <div class="flex items-center justify-between border-b border-[#E8DCD1] pb-2.5">
               <div>
-                <div class="flex items-center gap-2">
-                  <h4 class="text-sm font-bold text-[#1C1917]">Stage 1: Content Source & Ingestion Engine</h4>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#EBF5EE] text-[#1E7E34] border border-[#C3E6CB]">LIVE INGESTION ACTIVE</span>
-                </div>
-                <p class="text-xs text-[#78716C] mt-0.5">Harvest top-performing viral reels from competitors or ingest direct URLs into normalized 1080x1920 9:16 master assets.</p>
+                <h4 class="text-sm font-extrabold text-[#1C1917]">Stage 1 · Batched Source Ingestion (Global Apify Engine)</h4>
+                <p class="text-xs text-[#78716C] mt-0.5">Runs automatically in <code class="font-mono text-[11px] text-[#9E441B]">scrapers/apify_harvester.py</code> &amp; <code class="font-mono text-[11px] text-[#9E441B]">agents/harvest_worker.py</code></p>
               </div>
+              <span class="text-[10px] font-bold px-2.5 py-1 rounded-md bg-[#FAF8F5] border border-[#D1C7BA] text-[#44403C]">1 Token ➔ All Niches</span>
             </div>
-            <div class="inline-flex rounded-lg border border-[#E8DCD1] p-0.5 bg-[#FAF8F5] text-xs font-semibold shrink-0">
-              <button type="button" onclick="setStudioSourceMode('scrape')" id="btnSourceModeScrape" class="px-3.5 py-1.5 rounded-md bg-white text-[#1C1917] shadow-2xs font-bold transition">Competitor Scrape</button>
-              <button type="button" onclick="setStudioSourceMode('direct')" id="btnSourceModeDirect" class="px-3.5 py-1.5 rounded-md text-[#78716C] hover:text-[#1C1917] transition">Direct Reel URL</button>
-            </div>
-          </div>
-
-          <!-- SECTION A: Source Account & Target Niche Pod Pairing (Competitor Mode) -->
-          <div id="studioScrapeControls" class="space-y-6">
-            
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-              <!-- Left: Account Input & Pod Selector -->
-              <div class="lg:col-span-6 space-y-4">
-                <div class="space-y-1.5">
-                  <div class="flex justify-between items-center">
-                    <label class="block text-xs font-bold text-[#78716C] uppercase tracking-wider">Competitor Instagram Handle</label>
-                    <span class="text-[11px] text-[#C86237] font-semibold cursor-pointer hover:underline" onclick="inspectCompetitorSource()">Inspect Live Profile 🔍</span>
-                  </div>
-                  <div class="flex gap-2">
-                    <div class="relative flex-1">
-                      <span class="absolute left-3.5 top-2.5 text-xs font-bold text-[#78716C]">@</span>
-                      <input id="studioScrapeHandleInput" type="text" value="dailyfacts" oninput="onStudioSourceChange()" 
-                        class="w-full pl-8 pr-4 py-2 bg-[#FAF8F5] border border-[#E8DCD1] rounded-lg text-xs font-semibold text-[#1C1917] focus:outline-none focus:border-[#C86237] focus:bg-white transition"
-                        placeholder="e.g. dailyfacts or physicsfun">
-                    </div>
-                    <button type="button" onclick="inspectCompetitorSource()" class="px-3.5 py-2 bg-[#FAF8F5] hover:bg-[#F3EDE4] text-[#1C1917] font-bold text-xs rounded-lg border border-[#E8DCD1] shadow-2xs transition flex items-center gap-1.5">
-                      <span>Harvest</span>
-                      <span class="text-[#C86237]">⚡</span>
-                    </button>
-                  </div>
-                  <p class="text-[11px] text-[#78716C]">Target account for high-engagement viral video harvesting and audio extraction.</p>
-                </div>
-
-                <div class="space-y-1.5">
-                  <div class="flex justify-between items-center">
-                    <label class="block text-xs font-bold text-[#78716C] uppercase tracking-wider">Target Niche Pod</label>
-                    <span class="text-[11px] text-[#78716C]" id="studioNicheTemplateBadge">Bound Template: <strong>informative_cult</strong></span>
-                  </div>
-                  <select id="studioNichePodSelect" onchange="onStudioNicheChange()" class="w-full px-3 py-2 bg-[#FAF8F5] border border-[#E8DCD1] rounded-lg text-xs font-semibold text-[#1C1917] focus:outline-none focus:border-[#C86237] focus:bg-white transition">
-                    <option value="information">💡 Information (10 Pages • informative_cult)</option>
-                    <option value="quantum">⚛️ Quantum Physics (10 Pages • informative_cult)</option>
-                    <option value="parties">🥂 Parties & Nightlife (10 Pages • nightlife_party)</option>
-                    <option value="organizing">🧹 Organizing & Home (10 Pages • organizing_home)</option>
-                    <option value="fashion">✨ Fashion Editorial (10 Pages • fashion_editorial)</option>
-                    <option value="robotics">🦾 Robotics (10 Pages • informative_cult)</option>
-                    <option value="ai">🤖 Artificial Intel (10 Pages • informative_cult)</option>
-                    <option value="space">🚀 Space & Cosmos (10 Pages • informative_cult)</option>
-                    <option value="biotech">🧬 BioTech & DNA (10 Pages • informative_cult)</option>
-                  </select>
-                  <p class="text-[11px] text-[#78716C]">Destination 10-page cluster where customized viral variants will broadcast.</p>
-                </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-[#44403C]">
+              <div class="p-3.5 rounded-lg bg-[#FAF8F5] border border-[#E8DCD1] space-y-1">
+                <div class="font-extrabold text-[#1C1917]">Single Batched Scrape</div>
+                <p class="leading-relaxed">Uses your one Global <code class="font-mono text-[11px]">APIFY_TOKEN</code> to scan every active left-side handle across all niches in a single API call (<code class="font-mono text-[11px]">3</code> posts/page, <code class="font-mono text-[11px]">2 days</code> age filter, pinned posts skipped).</p>
               </div>
-
-              <!-- Right: Live Competitor Profile Snapshot Card -->
-              <div class="lg:col-span-6">
-                <div class="h-full p-4 rounded-xl border border-[#E8DCD1] bg-[#FAF8F5] flex flex-col justify-between space-y-3">
-                  <div class="flex items-start justify-between gap-3">
-                    <div class="flex items-center gap-3">
-                      <div class="w-12 h-12 rounded-full border-2 border-[#C86237] p-0.5 bg-white shrink-0">
-                        <img id="sourceCompetitorAvatar" src="/assets/octopus_logo.png" alt="Avatar" class="w-full h-full rounded-full object-cover">
-                      </div>
-                      <div>
-                        <div class="flex items-center gap-1.5">
-                          <h5 id="sourceCompetitorName" class="text-xs font-bold text-[#1C1917]">Daily Facts & Science</h5>
-                          <span title="Verified Instagram Creator" class="text-sky-500 text-xs">✓</span>
-                        </div>
-                        <p id="sourceCompetitorHandle" class="text-[11px] text-[#78716C] font-mono">@dailyfacts</p>
-                        <div class="flex items-center gap-1.5 mt-1">
-                          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                          <span class="text-[10px] font-bold text-emerald-800">Scraping Pipeline Active</span>
-                        </div>
-                      </div>
-                    </div>
-                    <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-white text-[#C86237] border border-[#E8DCD1] shadow-2xs">Verified Source</span>
-                  </div>
-
-                  <p id="sourceCompetitorBio" class="text-[11px] text-[#57534E] leading-relaxed line-clamp-2 bg-white/70 p-2 rounded-lg border border-[#E8DCD1]/60">
-                    Mind-bending facts, human psychology, and cosmic discoveries. High-curiosity daily reels analyzed for peak retention.
-                  </p>
-
-                  <div class="grid grid-cols-3 gap-2 text-center pt-1">
-                    <div class="p-2 rounded-lg bg-white border border-[#E8DCD1] shadow-2xs">
-                      <div id="sourceCompetitorFollowers" class="text-xs font-extrabold text-[#1C1917]">2.8M</div>
-                      <div class="text-[10px] text-[#78716C] uppercase font-bold mt-0.5">Followers</div>
-                    </div>
-                    <div class="p-2 rounded-lg bg-white border border-[#E8DCD1] shadow-2xs">
-                      <div id="sourceCompetitorER" class="text-xs font-extrabold text-emerald-700">4.9%</div>
-                      <div class="text-[10px] text-[#78716C] uppercase font-bold mt-0.5">Avg Engagement</div>
-                    </div>
-                    <div class="p-2 rounded-lg bg-white border border-[#E8DCD1] shadow-2xs">
-                      <div id="sourceCompetitorReelsCount" class="text-xs font-extrabold text-[#1C1917]">1,420</div>
-                      <div class="text-[10px] text-[#78716C] uppercase font-bold mt-0.5">Reels Indexed</div>
-                    </div>
-                  </div>
-                </div>
+              <div class="p-3.5 rounded-lg bg-[#FAF8F5] border border-[#E8DCD1] space-y-1">
+                <div class="font-extrabold text-[#1C1917]">Creator Bio + Post Captions</div>
+                <p class="leading-relaxed">Scrapes each source creator's Instagram profile bio (cached 24h in <code class="font-mono text-[11px]">data/apify_profile_bio_cache.json</code> and saved to SQLite) along with each post's original caption and engagement metrics.</p>
               </div>
-            </div>
-
-            <!-- SECTION B: Smart Harvesting Filters & Thresholds -->
-            <div class="p-4 rounded-xl border border-[#E8DCD1] bg-[#FAF8F5] space-y-3.5">
-              <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-[#E8DCD1]/70 pb-2.5">
-                <div class="flex items-center gap-2">
-                  <span class="text-xs font-bold text-[#1C1917] uppercase tracking-wider">Smart Harvesting Filters & Virality Thresholds</span>
-                  <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-[#F7EFE9] text-[#9E441B] border border-[#E8DCD1]" id="sourceFilterMatchBadge">18 Matching Reels</span>
-                </div>
-                <div class="flex items-center gap-2 text-xs text-[#78716C]">
-                  <span>Sort By:</span>
-                  <select id="sourceSortFilter" onchange="onHarvestFilterChange()" class="px-2.5 py-1 bg-white border border-[#E8DCD1] rounded-md text-xs font-bold text-[#1C1917] focus:outline-none focus:border-[#C86237]">
-                    <option value="views">🔥 Highest Total Views</option>
-                    <option value="velocity">⚡ Fastest Viral Velocity</option>
-                    <option value="likes">❤️ Engagement & Likes Ratio</option>
-                    <option value="recent">⏱️ Most Recent Ingested</option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <!-- Filter: Min Views Threshold -->
-                <div class="space-y-1.5">
-                  <label class="block text-[11px] font-bold text-[#78716C] uppercase">Minimum Virality Threshold (Views)</label>
-                  <div class="flex flex-wrap gap-1.5" id="filterViewsGroup">
-                    <button type="button" onclick="setHarvestFilter('views', 'all')" data-val="all" class="filter-chip-views px-2.5 py-1 rounded-md text-xs font-semibold bg-white border border-[#E8DCD1] text-[#78716C] hover:text-[#1C1917] transition">All Views</button>
-                    <button type="button" onclick="setHarvestFilter('views', '100k')" data-val="100k" class="filter-chip-views px-2.5 py-1 rounded-md text-xs font-semibold bg-white border border-[#E8DCD1] text-[#78716C] hover:text-[#1C1917] transition">🔥 > 100K</button>
-                    <button type="button" onclick="setHarvestFilter('views', '500k')" data-val="500k" class="filter-chip-views px-2.5 py-1 rounded-md text-xs font-semibold bg-white border border-[#E8DCD1] text-[#78716C] hover:text-[#1C1917] transition">🚀 > 500K</button>
-                    <button type="button" onclick="setHarvestFilter('views', '1m')" data-val="1m" class="filter-chip-views px-2.5 py-1 rounded-md text-xs font-bold bg-[#F7EFE9] border-2 border-[#C86237] text-[#9E441B] shadow-2xs transition">⚡ > 1M+ Top 1% (Recommended)</button>
-                  </div>
-                </div>
-
-                <!-- Filter: Time Window -->
-                <div class="space-y-1.5">
-                  <label class="block text-[11px] font-bold text-[#78716C] uppercase">Harvest Time Window</label>
-                  <div class="flex flex-wrap gap-1.5" id="filterTimeGroup">
-                    <button type="button" onclick="setHarvestFilter('time', '7d')" data-val="7d" class="filter-chip-time px-2.5 py-1 rounded-md text-xs font-semibold bg-white border border-[#E8DCD1] text-[#78716C] hover:text-[#1C1917] transition">Last 7 Days</button>
-                    <button type="button" onclick="setHarvestFilter('time', '30d')" data-val="30d" class="filter-chip-time px-2.5 py-1 rounded-md text-xs font-bold bg-[#F7EFE9] border-2 border-[#C86237] text-[#9E441B] shadow-2xs transition">Last 30 Days (Recommended)</button>
-                    <button type="button" onclick="setHarvestFilter('time', '90d')" data-val="90d" class="filter-chip-time px-2.5 py-1 rounded-md text-xs font-semibold bg-white border border-[#E8DCD1] text-[#78716C] hover:text-[#1C1917] transition">Last 90 Days</button>
-                    <button type="button" onclick="setHarvestFilter('time', 'all')" data-val="all" class="filter-chip-time px-2.5 py-1 rounded-md text-xs font-semibold bg-white border border-[#E8DCD1] text-[#78716C] hover:text-[#1C1917] transition">All Time</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- SECTION C: Curated Presets & Harvested Viral Reels Selection Grid -->
-            <div class="space-y-3">
-              <!-- Presets Row -->
-              <div class="p-3.5 rounded-xl border border-[#E8DCD1] bg-[#FAF8F5] space-y-2">
-                <div class="flex justify-between items-center text-xs font-bold text-[#78716C] uppercase tracking-wider">
-                  <div class="flex items-center gap-1.5">
-                    <span>⚡ Quick Niche Presets:</span>
-                    <span class="text-[10px] text-[#78716C] font-normal">(Auto-switches handle, pod, templates & reels)</span>
-                  </div>
-                  <span class="text-[10px] text-[#C86237] font-bold">1-Click Fast Pairing</span>
-                </div>
-                <div class="flex flex-wrap items-center gap-2 text-xs">
-                  <button type="button" onclick="loadStudioPreset('dailyfacts', 'information', 'Two people can earn the exact same salary and end up living completely different lives', 'completely')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-[#F3EDE4] border border-[#E8DCD1] text-[#1C1917] font-semibold transition shadow-2xs">💡 Science & Wealth (@dailyfacts)</button>
-                  <button type="button" onclick="loadStudioPreset('physicsfun', 'quantum', 'Physicists Just Discovered That Superconductors Can Defy Gravity Under These Exact Conditions', 'gravity')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-[#F3EDE4] border border-[#E8DCD1] text-[#1C1917] font-semibold transition shadow-2xs">⚛️ Quantum Levitator (@physicsfun)</button>
-                  <button type="button" onclick="loadStudioPreset('miami.nights', 'parties', 'E11EVEN Just Dropped The Most Insane 4AM Visual Laser Experience In Club History', 'insane')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-[#F3EDE4] border border-[#E8DCD1] text-[#1C1917] font-semibold transition shadow-2xs">🥂 Luxury Nightlife (@miami.nights)</button>
-                  <button type="button" onclick="loadStudioPreset('organize.daily', 'organizing', 'Restocking The Entire Walk-In Pantry With Custom Acrylic Dispensers And Minimalist Labeling', 'restocking')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-[#F3EDE4] border border-[#E8DCD1] text-[#1C1917] font-semibold transition shadow-2xs">🧹 Home Aesthetic (@organize.daily)</button>
-                  <button type="button" onclick="loadStudioPreset('chic.rotation', 'fashion', 'The 3 Silhouette Rules That Instantly Make Any Neutral Outfit Look Expensive', 'silhouette')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-[#F3EDE4] border border-[#E8DCD1] text-[#1C1917] font-semibold transition shadow-2xs">✨ Fashion Editorial (@chic.rotation)</button>
-                  <button type="button" onclick="loadStudioPreset('engineering', 'robotics', 'New Humanoid Actuators Mimic Human Muscle Fibers With Unprecedented Agility', 'unprecedented')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-[#F3EDE4] border border-[#E8DCD1] text-[#1C1917] font-semibold transition shadow-2xs">🦾 Humanoid Robotics (@engineering)</button>
-                </div>
-              </div>
-
-              <!-- Harvested Reels Grid Header -->
-              <div class="flex justify-between items-center pt-1">
-                <div>
-                  <h5 class="text-xs font-bold text-[#1C1917] uppercase tracking-wider">Harvested Viral Reels Selection Grid</h5>
-                  <p class="text-[11px] text-[#78716C]">Select any reel below to ingest into Stage 2 copywriting and Stage 5 mobile preview rendering.</p>
-                </div>
-                <span class="text-xs text-[#78716C]"><span class="font-bold text-[#C86237]" id="harvestGridCountLabel">4</span> Reels Ingested</span>
-              </div>
-
-              <!-- Interactive Cards Grid -->
-              <div id="harvestedReelsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                <!-- Dynamically populated via renderHarvestedReelsGrid() -->
-              </div>
-            </div>
-
-          </div>
-
-          <!-- Direct URL Controls (Mode 2) -->
-          <div id="studioDirectControls" class="hidden space-y-4">
-            <div class="p-4 rounded-xl border border-[#E8DCD1] bg-[#FAF8F5] space-y-3">
-              <label class="block text-xs font-bold text-[#78716C] uppercase tracking-wider">Direct Reel / Shorts / TikTok Video Stream URL</label>
-              <div class="flex gap-2">
-                <input id="studioDirectUrlInput" type="text" placeholder="https://www.instagram.com/reel/C8q_viral_physics..." 
-                  class="flex-1 px-3.5 py-2 bg-white border border-[#E8DCD1] rounded-lg text-xs font-mono text-[#1C1917] focus:outline-none focus:border-[#C86237]">
-                <button type="button" onclick="onStudioDirectUrlIngest()" class="px-4 py-2 orange-gradient-btn text-white font-bold text-xs rounded-lg shadow-2xs transition">
-                  Inspect & Parse Stream
-                </button>
-              </div>
-              <p class="text-xs text-[#78716C]">Directly ingest raw MP4 video stream from Instagram, YouTube Shorts, or TikTok for automatic watermark stripping and 10-page cluster distribution.</p>
-            </div>
-          </div>
-
-          <!-- SECTION D: Active Asset Stream Inspector & Telemetry -->
-          <div class="p-4 rounded-xl border border-[#E8DCD1] bg-[#FAF8F5] space-y-3">
-            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-[#E8DCD1]/70 pb-2.5">
-              <div class="flex items-center gap-2">
-                <span class="text-xs font-bold text-[#1C1917] uppercase tracking-wider">Active Ingested Video Asset Inspector</span>
-                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-[#EBF5EE] text-[#1E7E34] border border-[#C3E6CB]" id="sourceTelemetryStreamStatus">● Stream Verified & Normalized</span>
-              </div>
-              <div class="flex items-center gap-2">
-                <a id="sourceActiveReelLink" href="https://instagram.com/reel/C8q_facts_01" target="_blank" class="text-[11px] font-bold text-[#C86237] hover:underline flex items-center gap-1">
-                  <span>Open Original Reel</span>
-                  <span>↗</span>
-                </a>
-                <span class="text-stone-300">|</span>
-                <button type="button" onclick="copyOriginalCaption()" class="text-[11px] font-semibold text-[#78716C] hover:text-[#1C1917] flex items-center gap-1">
-                  <span>📋</span>
-                  <span>Copy Original Caption</span>
-                </button>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
-              <!-- Mini player container -->
-              <div class="lg:col-span-4 flex items-center gap-3 p-3 rounded-lg bg-white border border-[#E8DCD1]">
-                <div class="w-16 h-24 rounded-md bg-stone-900 overflow-hidden relative shrink-0 flex items-center justify-center border border-stone-800">
-                  <video id="sourceMiniPlayer" src="https://assets.mixkit.co/videos/preview/mixkit-hands-holding-a-smartphone-with-green-screen-42795-large.mp4" 
-                    autoplay loop muted playsinline class="w-full h-full object-cover opacity-90"></video>
-                  <div class="absolute bottom-1 right-1 px-1 py-0.2 rounded bg-black/70 text-white text-[9px] font-mono" id="sourceMiniDuration">0:14</div>
-                </div>
-                <div class="space-y-1 min-w-0 flex-1">
-                  <div class="text-[10px] text-[#78716C] font-bold uppercase">Selected Active Reel</div>
-                  <div id="sourceActiveTitle" class="text-xs font-bold text-[#1C1917] truncate leading-tight">Two people can earn the exact same salary and end up living completely different lives</div>
-                  <div class="text-[11px] text-[#C86237] font-semibold flex items-center gap-1.5" id="sourceActiveMetrics">
-                    <span>🔥 1.8M Views</span>
-                    <span>•</span>
-                    <span>❤️ 142K Likes</span>
-                  </div>
-                  <div class="text-[10px] text-[#78716C] truncate" id="sourceActiveCreditHandle">Source: @dailyfacts</div>
-                </div>
-              </div>
-
-              <!-- Stream Specifications Matrix (4 Badges) -->
-              <div class="lg:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-                <div class="p-2.5 rounded-lg bg-white border border-[#E8DCD1]">
-                  <div class="text-[10px] text-[#78716C] uppercase font-bold">Resolution</div>
-                  <div class="font-bold text-[#1C1917] mt-0.5" id="sourceTelemetryRes">1080 x 1920 (9:16)</div>
-                </div>
-                <div class="p-2.5 rounded-lg bg-white border border-[#E8DCD1]">
-                  <div class="text-[10px] text-[#78716C] uppercase font-bold">Audio Channels</div>
-                  <div class="font-bold text-[#1C1917] mt-0.5">Stereo 48kHz AAC</div>
-                </div>
-                <div class="p-2.5 rounded-lg bg-white border border-[#E8DCD1]">
-                  <div class="text-[10px] text-[#78716C] uppercase font-bold">Codec / Bitrate</div>
-                  <div class="font-bold text-[#1C1917] mt-0.5">H.264 • 6,500 kbps</div>
-                </div>
-                <div class="p-2.5 rounded-lg bg-white border border-[#E8DCD1]">
-                  <div class="text-[10px] text-[#78716C] uppercase font-bold">Frame Rate / Shield</div>
-                  <div class="font-bold text-emerald-700 mt-0.5">29.97 FPS (Stable)</div>
-                </div>
+              <div class="p-3.5 rounded-lg bg-[#FAF8F5] border border-[#E8DCD1] space-y-1">
+                <div class="font-extrabold text-[#1C1917]">Zero-Cost Cache &amp; $5 Cap</div>
+                <p class="leading-relaxed">Stores CDN media URLs for 4 hours in <code class="font-mono text-[11px]">data/apify_media_cache.json</code> so downloads cost $0.00, while enforcing the $5.00/month free-tier budget cap with instant Telegram alerts.</p>
               </div>
             </div>
           </div>
 
-          <!-- Bottom Stage Navigation -->
-          <div class="flex justify-between items-center pt-2 border-t border-[#E8DCD1]">
-            <span class="text-xs text-[#78716C]">Step 1 of 5 Ready • Source Asset Ingested</span>
-            <button type="button" onclick="focusStudioSection('aicopy')" class="orange-gradient-btn px-4 py-2 text-white font-bold text-xs rounded-lg shadow-sm flex items-center gap-1.5 hover:opacity-95 transition">
-              <span>Proceed to Stage 2: Visual Copywriting Studio</span>
-              <span>➔</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- ==================== STAGE 2: AI BRAIN & VISUAL COPYWRITING STUDIO (FULL WIDTH LEFT-TO-RIGHT) ==================== -->
-        <div id="pipeView_stage2" class="cloud-card rounded-xl p-6 border border-[#E8DCD1] bg-white shadow-xs space-y-5 hidden">
-          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-[#E8DCD1] pb-4">
-            <div class="flex items-center gap-2.5">
-              <div class="w-8 h-8 rounded-lg bg-[#FAF8F5] border border-[#E8DCD1] flex items-center justify-center text-base">
-                🧠
-              </div>
+          <!-- Stage 2 Doc -->
+          <div id="wfDocPanel_2" class="hidden space-y-3">
+            <div class="flex items-center justify-between border-b border-[#E8DCD1] pb-2.5">
               <div>
-                <h4 class="text-sm font-bold text-[#1C1917]">Stage 2: AI Brain & Visual Copywriting Studio</h4>
-                <p class="text-xs text-[#78716C]">Craft high-retention curiosity hooks, glowing neon keywords, and educational captions that drive engagement.</p>
+                <h4 class="text-sm font-extrabold text-[#1C1917]">Stage 2 · Niche-Specific Video &amp; Media Processing</h4>
+                <p class="text-xs text-[#78716C] mt-0.5">Runs automatically in <code class="font-mono text-[11px] text-[#9E441B]">scrapers/content_harvester.py</code> &amp; <code class="font-mono text-[11px] text-[#9E441B]">renderers/video_compositor.py</code></p>
               </div>
+              <span class="text-[10px] font-bold px-2.5 py-1 rounded-md bg-[#FAF8F5] border border-[#D1C7BA] text-[#44403C]">Per-Niche Rules</span>
             </div>
-            <div class="flex items-center gap-2">
-              <span class="px-2.5 py-1 rounded text-xs font-bold bg-[#F7EFE9] text-[#9E441B] border border-[#E8DCD1]" id="studioBrainActiveBadge">GROQ (LLAMA-3.3-70B)</span>
-              <button type="button" onclick="regenerateBrainCopy()" id="btnStudioRegenCopy" class="text-xs font-bold text-[#9E441B] bg-[#F7EFE9] hover:bg-[#F2E5DA] border border-[#E8DCD1] px-3.5 py-1.5 rounded-lg flex items-center gap-1.5 transition">
-                <span>✨ Re-Generate Copy with AI</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Headline & Neon Highlight Word (Full Width Grid) -->
-          <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
-            <!-- Headline text -->
-            <div class="md:col-span-8 space-y-1.5">
-              <div class="flex justify-between items-center text-xs font-bold text-[#78716C]">
-                <span class="uppercase">Viral On-Screen Hook (Headline)</span>
-                <span id="headlineCharCount" class="font-mono text-[#A8A29E]">88 chars</span>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-[#44403C]">
+              <div class="p-3.5 rounded-lg bg-[#FAF8F5] border border-[#E8DCD1] space-y-1">
+                <div class="font-extrabold text-[#1C1917]">💃 Girls' Dance &amp; Parties (AS-IS)</div>
+                <p class="leading-relaxed"><strong>Pure raw passthrough.</strong> Zero text written on the video, zero top cards, zero watermarks, and zero video/audio edits. Raw file is copied cleanly from <code class="font-mono text-[11px]">storage/</code> to <code class="font-mono text-[11px]">output/</code>.</p>
               </div>
-              <textarea id="studioHeadlineInput" oninput="onStudioHeadlineInput()" rows="2" 
-                class="w-full p-3 bg-[#FAF8F5] border border-[#E8DCD1] rounded-lg text-xs font-bold text-[#1C1917] focus:outline-none focus:border-[#C86237] leading-relaxed">Two people can earn the exact same salary and end up living completely different lives</textarea>
-              <p class="text-[11px] text-[#78716C]">Primary on-screen curiosity hook composited directly onto the top card of the vertical reel.</p>
-            </div>
-
-            <!-- Highlight Word in Neon Yellow -->
-            <div class="md:col-span-4 space-y-1.5">
-              <div class="flex justify-between items-center text-xs font-bold text-[#78716C]">
-                <span class="uppercase">Highlight Keyword</span>
-                <span class="text-[10px] px-1.5 py-0.5 rounded font-black bg-[#DDF51A] text-black">#DDF51A NEON</span>
+              <div class="p-3.5 rounded-lg bg-[#FAF8F5] border border-[#E8DCD1] space-y-1">
+                <div class="font-extrabold text-[#1C1917]">💡 Cult Information (Tech Pod)</div>
+                <p class="leading-relaxed">Applies the Informative Cult template (<code class="font-mono text-[11px]">#CCFF00</code> Electric Lime on matte black), stamping each destination page's edited uppercase brand name, <code class="font-mono text-[11px]">@handle</code>, companion story, and 5-rule carousel swapper.</p>
               </div>
-              <input id="studioHighlightWordInput" type="text" value="completely" oninput="onStudioHighlightWordInput()" 
-                class="w-full px-3 py-2.5 bg-[#FAF8F5] border border-[#E8DCD1] rounded-lg text-xs font-black text-[#1C1917] focus:outline-none focus:border-[#C86237]">
-              <p class="text-[11px] text-[#78716C]">This word automatically renders in bold glowing neon-yellow over the video canvas.</p>
-            </div>
-          </div>
-
-          <!-- 3-Paragraph Caption Editor (Full Width) -->
-          <div class="space-y-3 pt-1">
-            <div class="flex justify-between items-center text-xs font-bold text-[#78716C] uppercase">
-              <span>3-Paragraph Educational Retention Caption</span>
-              <span class="text-xs font-normal text-[#A8A29E]">Structured for 90%+ Audience Watch-Through</span>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <!-- Paragraph 1 -->
-              <div class="p-3 rounded-lg border border-[#E8DCD1] bg-[#FAF8F5] space-y-1.5">
-                <div class="text-[10px] font-bold uppercase tracking-wider text-[#C86237]">Para 1: Observation Hook</div>
-                <textarea id="studioP1Input" oninput="onStudioCaptionInput()" rows="4" 
-                  class="w-full p-2.5 bg-white border border-[#E8DCD1] rounded text-xs text-[#1C1917] focus:outline-none focus:border-[#C86237] leading-relaxed">When examining financial dynamics, researchers discovered a fundamental principle: cashflow velocity and investment rate matter infinitely more than gross income.</textarea>
-              </div>
-
-              <!-- Paragraph 2 -->
-              <div class="p-3 rounded-lg border border-[#E8DCD1] bg-[#FAF8F5] space-y-1.5">
-                <div class="text-[10px] font-bold uppercase tracking-wider text-[#C86237]">Para 2: Underlying Mechanics</div>
-                <textarea id="studioP2Input" oninput="onStudioCaptionInput()" rows="4" 
-                  class="w-full p-2.5 bg-white border border-[#E8DCD1] rounded text-xs text-[#1C1917] focus:outline-none focus:border-[#C86237] leading-relaxed">Under controlled financial modeling, behavioral patterns and compounding leverage create exponential divergence within just 36 months, even with identical baseline earnings.</textarea>
-              </div>
-
-              <!-- Paragraph 3 -->
-              <div class="p-3 rounded-lg border border-[#E8DCD1] bg-[#FAF8F5] space-y-1.5">
-                <div class="text-[10px] font-bold uppercase tracking-wider text-[#C86237]">Para 3: Key Takeaway & CTA</div>
-                <textarea id="studioP3Input" oninput="onStudioCaptionInput()" rows="4" 
-                  class="w-full p-2.5 bg-white border border-[#E8DCD1] rounded text-xs text-[#1C1917] focus:outline-none focus:border-[#C86237] leading-relaxed">Understanding this distinction unlocks greater financial autonomy. Follow for daily deep-dive breakdowns and share your perspective below.</textarea>
+              <div class="p-3.5 rounded-lg bg-[#FAF8F5] border border-[#E8DCD1] space-y-1">
+                <div class="font-extrabold text-[#1C1917]">3-Tier Media Downloader</div>
+                <p class="leading-relaxed">Streams media from Tier 1 (Zero-Cost Apify CDN Cache) first, falling back to Tier 2 (<code class="font-mono text-[11px]">yt-dlp</code>) and Tier 3 (single-post Apify fetch) only if needed.</p>
               </div>
             </div>
           </div>
 
-          <!-- Metadata & Hashtags -->
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-            <div class="space-y-1">
-              <label class="block text-xs font-bold text-[#78716C] uppercase">Source Attribution Tag</label>
-              <input id="studioCreditInput" type="text" value="@dailyfacts / open archives" oninput="onStudioCreditInput()" 
-                class="w-full px-3 py-2 bg-[#FAF8F5] border border-[#E8DCD1] rounded-lg text-xs text-[#1C1917] focus:outline-none focus:border-[#C86237]">
-            </div>
-            <div class="space-y-1">
-              <label class="block text-xs font-bold text-[#78716C] uppercase">Targeted Algorithm Hashtags</label>
-              <input id="studioHashtagsInput" type="text" value="#information #science #financefacts #curiosity #didyouknow #knowledge" oninput="onStudioHashtagsInput()" 
-                class="w-full px-3 py-2 bg-[#FAF8F5] border border-[#E8DCD1] rounded-lg text-xs text-[#1C1917] focus:outline-none focus:border-[#C86237]">
-            </div>
-          </div>
-
-          <!-- Bottom Stage Navigation -->
-          <div class="flex justify-between items-center pt-2 border-t border-[#E8DCD1]">
-            <button type="button" onclick="focusStudioSection('source')" class="px-3.5 py-2 rounded-lg border border-[#E8DCD1] bg-[#FAF8F5] hover:bg-[#F3EDE4] text-[#1C1917] font-semibold text-xs transition">
-              <span>⬅ Back to Stage 1: Source Ingest</span>
-            </button>
-            <div class="flex items-center gap-2">
-              <button type="button" onclick="focusStudioSection('stage5')" class="px-3.5 py-2 rounded-lg border border-[#C86237]/40 bg-[#F7EFE9] text-[#9E441B] font-bold text-xs hover:bg-[#F2E5DA] transition">
-                <span>📱 Jump to Mobile Preview (Stage 5)</span>
-              </button>
-              <button type="button" onclick="focusStudioSection('canvas')" class="orange-gradient-btn px-4 py-2 text-white font-bold text-xs rounded-lg shadow-sm flex items-center gap-1.5 hover:opacity-95 transition">
-                <span>Proceed to Stage 3: 9:16 Compositor</span>
-                <span>➔</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- ==================== STAGE 3: 9:16 VIDEO COMPOSITOR (FULL WIDTH LEFT-TO-RIGHT) ==================== -->
-        <div id="pipeView_stage3" class="cloud-card rounded-xl p-6 border border-[#E8DCD1] bg-white shadow-xs space-y-5 hidden">
-          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-[#E8DCD1] pb-4">
-            <div class="flex items-center gap-2.5">
-              <div class="w-8 h-8 rounded-lg bg-[#FAF8F5] border border-[#E8DCD1] flex items-center justify-center text-base">
-                🎨
-              </div>
+          <!-- Stage 3 Doc -->
+          <div id="wfDocPanel_3" class="hidden space-y-3">
+            <div class="flex items-center justify-between border-b border-[#E8DCD1] pb-2.5">
               <div>
-                <h4 class="text-sm font-bold text-[#1C1917]">Stage 3: 9:16 Video Compositor & Aesthetic Engine</h4>
-                <p class="text-xs text-[#78716C]">High-speed hardware-accelerated canvas compositing with custom account logos and verified badges.</p>
+                <h4 class="text-sm font-extrabold text-[#1C1917]">Stage 3 · Captions, Attribution &amp; Anti-Spam Engine</h4>
+                <p class="text-xs text-[#78716C] mt-0.5">Runs automatically in <code class="font-mono text-[11px] text-[#9E441B]">processors/ai_enricher.py</code> &amp; <code class="font-mono text-[11px] text-[#9E441B]">publisher/octopus_fanout.py</code></p>
               </div>
+              <span class="text-[10px] font-bold px-2.5 py-1 rounded-md bg-[#FAF8F5] border border-[#D1C7BA] text-[#44403C]">Per-Page Unique Copy</span>
             </div>
-            <span class="px-2.5 py-1 rounded text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200">NVENC / CPU AUTO</span>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-            <div class="p-4 rounded-xl border border-[#E8DCD1] bg-[#FAF8F5] space-y-2">
-              <div class="font-bold text-[#1C1917] flex items-center gap-2">
-                <span>📐</span>
-                <span>Aspect & Dimension Matrix</span>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-[#44403C]">
+              <div class="p-3.5 rounded-lg bg-[#FAF8F5] border border-[#E8DCD1] space-y-1">
+                <div class="font-extrabold text-[#1C1917]">Raw Niche Captions</div>
+                <p class="leading-relaxed">For <code class="font-mono text-[11px]">girls_dance</code>, preserves the scraped original post caption cleanly with creator credit—without ever placing text onto the video frame.</p>
               </div>
-              <p class="text-[#78716C]">Converts arbitrary source ratios (1:1, 4:3, 16:9) into compliant 1080x1920 Instagram Reel dimensions with blurred pillarbox backdrop.</p>
-              <div class="pt-2 text-[11px] font-mono font-bold text-emerald-700">● 1080 x 1920 Fixed Canvas</div>
-            </div>
-
-            <div class="p-4 rounded-xl border border-[#E8DCD1] bg-[#FAF8F5] space-y-2">
-              <div class="font-bold text-[#1C1917] flex items-center gap-2">
-                <span>🏷️</span>
-                <span>Dynamic Account Identity</span>
+              <div class="p-3.5 rounded-lg bg-[#FAF8F5] border border-[#E8DCD1] space-y-1">
+                <div class="font-extrabold text-[#1C1917]">Branded Niche Copywriting</div>
+                <p class="leading-relaxed">For informative and editorial niches, writes clean, non-spammy captions with dynamic per-page CTAs (<code class="font-mono text-[11px]">@{handle}</code>) and niche hashtag pools.</p>
               </div>
-              <p class="text-[#78716C]">Infers each destination page's custom profile avatar, blue verified badge, and handle overlay dynamically without re-encoding the background video.</p>
-              <div class="pt-2 text-[11px] font-mono font-bold text-[#C86237]">● 10 Unique Brandings</div>
-            </div>
-
-            <div class="p-4 rounded-xl border border-[#E8DCD1] bg-[#FAF8F5] space-y-2">
-              <div class="font-bold text-[#1C1917] flex items-center gap-2">
-                <span>✨</span>
-                <span>Cult Aesthetic Overlay</span>
+              <div class="p-3.5 rounded-lg bg-[#FAF8F5] border border-[#E8DCD1] space-y-1">
+                <div class="font-extrabold text-[#1C1917]">Deduplication Guard</div>
+                <p class="leading-relaxed">Tracks every processed shortcode and permalink in SQLite (<code class="font-mono text-[11px]">storage/octopus_agent.db</code>) so the same source reel is never reposted twice.</p>
               </div>
-              <p class="text-[#78716C]">Renders high-contrast bold typography with glowing neon-yellow keyword highlight (#DDF51A), giving high retention and instant visual clarity.</p>
-              <div class="pt-2 text-[11px] font-mono font-bold text-purple-700">● Glowing Neon Keyword</div>
             </div>
           </div>
 
-          <!-- Bottom Stage Navigation -->
-          <div class="flex justify-between items-center pt-2 border-t border-[#E8DCD1]">
-            <button type="button" onclick="focusStudioSection('aicopy')" class="px-3.5 py-2 rounded-lg border border-[#E8DCD1] bg-[#FAF8F5] hover:bg-[#F3EDE4] text-[#1C1917] font-semibold text-xs transition">
-              <span>⬅ Back to Stage 2: Visual Copywriting</span>
-            </button>
-            <button type="button" onclick="focusStudioSection('fanout')" class="orange-gradient-btn px-4 py-2 text-white font-bold text-xs rounded-lg shadow-sm flex items-center gap-1.5 hover:opacity-95 transition">
-              <span>Proceed to Stage 4: Pod Fanout Matrix</span>
-              <span>➔</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- ==================== STAGE 4: MULTI-ACCOUNT POD FANOUT (FULL WIDTH LEFT-TO-RIGHT) ==================== -->
-        <div id="pipeView_stage4" class="cloud-card rounded-xl p-6 border border-[#E8DCD1] bg-white shadow-xs space-y-5 hidden">
-          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-[#E8DCD1] pb-4">
-            <div class="flex items-center gap-2.5">
-              <div class="w-8 h-8 rounded-lg bg-[#FAF8F5] border border-[#E8DCD1] flex items-center justify-center text-base">
-                🚀
-              </div>
+          <!-- Stage 4 Doc -->
+          <div id="wfDocPanel_4" class="hidden space-y-3">
+            <div class="flex items-center justify-between border-b border-[#E8DCD1] pb-2.5">
               <div>
-                <h4 class="text-sm font-bold text-[#1C1917]">Stage 4: Multi-Account Pod Fanout Matrix</h4>
-                <p class="text-xs text-[#78716C]">Simultaneous 1-to-All distribution matrix: broadcast 1 verified master reel to 10 destination pages in 3.4 seconds.</p>
+                <h4 class="text-sm font-extrabold text-[#1C1917]">Stage 4 · IST Peak-Time Scheduler &amp; Blackout Gate</h4>
+                <p class="text-xs text-[#78716C] mt-0.5">Runs automatically in <code class="font-mono text-[11px] text-[#9E441B]">scheduler/peak_scheduler.py</code> (Timezone: <code class="font-mono text-[11px]">Asia/Kolkata</code>)</p>
               </div>
+              <span class="text-[10px] font-bold px-2.5 py-1 rounded-md bg-[#FAF8F5] border border-[#D1C7BA] text-[#44403C]">Up to 8 Posts/Day</span>
             </div>
-            <div class="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-md border border-emerald-200">
-              ● 10 Destination Pages Connected
-            </div>
-          </div>
-
-          <!-- Fanout Accounts Grid Preview -->
-          <div class="space-y-3">
-            <div class="flex justify-between items-center text-xs font-bold text-[#78716C] uppercase">
-              <span>Target Pod Accounts (Active Cluster):</span>
-              <span class="text-[#C86237]">Parallel Concurrency: 10 Workers</span>
-            </div>
-
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-xs">
-              <div class="p-3 rounded-lg border border-[#E8DCD1] bg-[#FAF8F5] space-y-1.5">
-                <div class="flex items-center gap-2">
-                  <div class="w-6 h-6 rounded-full bg-[#00b4d8] text-white flex items-center justify-center text-[10px] font-bold">1</div>
-                  <span class="font-bold text-[#1C1917] truncate">@info.daily</span>
-                </div>
-                <div class="text-[10px] text-emerald-700 font-semibold">● Ready (0x981F4B)</div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-[#44403C]">
+              <div class="p-3.5 rounded-lg bg-[#FAF8F5] border border-[#E8DCD1] space-y-1">
+                <div class="font-extrabold text-[#1C1917]">Anti-Ban IST Windows</div>
+                <p class="leading-relaxed">Dispatches scheduled waves across optimal Indian peak hours (<code class="font-mono text-[11px]">07:30</code> to <code class="font-mono text-[11px]">23:15 IST</code>) with minimum spacing between consecutive posts.</p>
               </div>
-              <div class="p-3 rounded-lg border border-[#E8DCD1] bg-[#FAF8F5] space-y-1.5">
-                <div class="flex items-center gap-2">
-                  <div class="w-6 h-6 rounded-full bg-[#00b4d8] text-white flex items-center justify-center text-[10px] font-bold">2</div>
-                  <span class="font-bold text-[#1C1917] truncate">@curious.minds</span>
-                </div>
-                <div class="text-[10px] text-emerald-700 font-semibold">● Ready (0x442E8A)</div>
+              <div class="p-3.5 rounded-lg bg-[#FAF8F5] border border-[#E8DCD1] space-y-1">
+                <div class="font-extrabold text-[#1C1917]">T-30m Media Prep</div>
+                <p class="leading-relaxed">Automatically selects the highest-scoring unposted candidate 30 minutes before each wave, downloads/prepares the asset, and stages it for exact-time delivery.</p>
               </div>
-              <div class="p-3 rounded-lg border border-[#E8DCD1] bg-[#FAF8F5] space-y-1.5">
-                <div class="flex items-center gap-2">
-                  <div class="w-6 h-6 rounded-full bg-[#00b4d8] text-white flex items-center justify-center text-[10px] font-bold">3</div>
-                  <span class="font-bold text-[#1C1917] truncate">@daily.knowledge</span>
-                </div>
-                <div class="text-[10px] text-emerald-700 font-semibold">● Ready (0x19A7BC)</div>
-              </div>
-              <div class="p-3 rounded-lg border border-[#E8DCD1] bg-[#FAF8F5] space-y-1.5">
-                <div class="flex items-center gap-2">
-                  <div class="w-6 h-6 rounded-full bg-[#00b4d8] text-white flex items-center justify-center text-[10px] font-bold">4</div>
-                  <span class="font-bold text-[#1C1917] truncate">@deep.facts</span>
-                </div>
-                <div class="text-[10px] text-emerald-700 font-semibold">● Ready (0x38F01D)</div>
-              </div>
-              <div class="p-3 rounded-lg border border-[#E8DCD1] bg-[#FAF8F5] space-y-1.5">
-                <div class="flex items-center gap-2">
-                  <div class="w-6 h-6 rounded-full bg-[#00b4d8] text-white flex items-center justify-center text-[10px] font-bold">5</div>
-                  <span class="font-bold text-[#1C1917] truncate">@mind.uncovered</span>
-                </div>
-                <div class="text-[10px] text-emerald-700 font-semibold">● Ready (0x7C924E)</div>
+              <div class="p-3.5 rounded-lg bg-[#FAF8F5] border border-[#E8DCD1] space-y-1">
+                <div class="font-extrabold text-[#1C1917]">Night Blackout Protection</div>
+                <p class="leading-relaxed">Tech Pod enforces the <code class="font-mono text-[11px]">21:30–08:30 IST</code> blackout pre-scan gate so Apify credits and Meta API calls are never wasted during off-hours.</p>
               </div>
             </div>
           </div>
 
-          <!-- Bottom Stage Navigation -->
-          <div class="flex justify-between items-center pt-2 border-t border-[#E8DCD1]">
-            <button type="button" onclick="focusStudioSection('canvas')" class="px-3.5 py-2 rounded-lg border border-[#E8DCD1] bg-[#FAF8F5] hover:bg-[#F3EDE4] text-[#1C1917] font-semibold text-xs transition">
-              <span>⬅ Back to Stage 3: Compositor</span>
-            </button>
-            <button type="button" onclick="focusStudioSection('stage5')" class="orange-gradient-btn px-4 py-2 text-white font-bold text-xs rounded-lg shadow-sm flex items-center gap-1.5 hover:opacity-95 transition">
-              <span>Proceed to Stage 5: Mobile 9:16 Preview & Approval</span>
-              <span>➔</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- ==================== STAGE 5: MOBILE 9:16 PREVIEW & TELEGRAM APPROVAL ==================== -->
-        <div id="pipeView_stage5" class="cloud-card rounded-xl p-6 border border-[#E8DCD1] bg-white shadow-xs space-y-6 hidden">
-          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-[#E8DCD1] pb-4">
-            <div class="flex items-center gap-2.5">
-              <div class="w-8 h-8 rounded-lg bg-[#FAF8F5] border border-[#E8DCD1] flex items-center justify-center text-base">
-                📱
-              </div>
+          <!-- Stage 5 Doc -->
+          <div id="wfDocPanel_5" class="hidden space-y-3">
+            <div class="flex items-center justify-between border-b border-[#E8DCD1] pb-2.5">
               <div>
-                <h4 class="text-sm font-bold text-[#1C1917]">Stage 5: Mobile 9:16 Preview Studio & Telegram Approval</h4>
-                <p class="text-xs text-[#78716C]">Review the finished reel on the real-world smartphone simulator, test individual account branding, or push to Telegram.</p>
+                <h4 class="text-sm font-extrabold text-[#1C1917]">Stage 5 · Meta Graph API Multi-Page Distribution &amp; Storage</h4>
+                <p class="text-xs text-[#78716C] mt-0.5">Runs automatically in <code class="font-mono text-[11px] text-[#9E441B]">publisher/meta_graph_api.py</code> &amp; <code class="font-mono text-[11px] text-[#9E441B]">publisher/octopus_fanout.py</code></p>
+              </div>
+              <span class="text-[10px] font-bold px-2.5 py-1 rounded-md bg-[#FAF8F5] border border-[#D1C7BA] text-[#44403C]">Meta Graph v21.0</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-[#44403C]">
+              <div class="p-3.5 rounded-lg bg-[#FAF8F5] border border-[#E8DCD1] space-y-1">
+                <div class="font-extrabold text-[#1C1917]">Official Meta Publishing</div>
+                <p class="leading-relaxed">Publishes Reels, Companion Stories, and Batch-4 Carousels via official Meta Graph API <code class="font-mono text-[11px]">v21.0</code> across every active destination account connected to that niche.</p>
+              </div>
+              <div class="p-3.5 rounded-lg bg-[#FAF8F5] border border-[#E8DCD1] space-y-1">
+                <div class="font-extrabold text-[#1C1917]">Local File Storage</div>
+                <p class="leading-relaxed">Raw scraped media is saved in <code class="font-mono text-[11px]">storage/</code>, ready-to-publish reels in <code class="font-mono text-[11px]">output/</code>, caches in <code class="font-mono text-[11px]">data/</code>, and live delivery records in <code class="font-mono text-[11px]">storage/octopus_agent.db</code>.</p>
+              </div>
+              <div class="p-3.5 rounded-lg bg-[#FAF8F5] border border-[#E8DCD1] space-y-1">
+                <div class="font-extrabold text-[#1C1917]">Live Telemetry &amp; Alerts</div>
+                <p class="leading-relaxed">Only verified live publications are logged to Overview and Analytics. Telegram bot alerts fire automatically on expired tokens or Apify budget caps.</p>
               </div>
             </div>
-            <div class="flex items-center gap-2">
-              <button type="button" onclick="focusStudioSection('aicopy')" class="px-3 py-1.5 rounded-lg border border-[#E8DCD1] bg-[#FAF8F5] text-xs font-semibold text-[#1C1917] hover:bg-[#F3EDE4] transition">
-                ✏️ Edit Copy & Hook
-              </button>
-              <span class="px-2.5 py-1 rounded text-xs font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                REAL-TIME SYNC
-              </span>
-            </div>
-          </div>
-
-          <!-- 2-COLUMN STAGE 5 LAYOUT: LEFT CONTROLS + RIGHT MOBILE MOCKUP -->
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            
-            <!-- LEFT COLUMN (6 COLS): TELEGRAM APPROVAL & DISPATCH CONTROLS -->
-            <div class="lg:col-span-6 space-y-5">
-              
-              <!-- Telegram Mobile Approval Deck -->
-              <div class="p-5 rounded-xl border border-[#E8DCD1] bg-[#FAF8F5] space-y-4">
-                <div class="flex justify-between items-center border-b border-[#E8DCD1] pb-3">
-                  <div class="flex items-center gap-2.5">
-                    <div class="w-7 h-7 rounded-lg bg-[#2AABEE]/10 flex items-center justify-center text-[#2AABEE] shrink-0 border border-[#2AABEE]/20">
-                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 00-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.75-.55 2.92-1.27 4.86-2.11 5.83-2.52 2.77-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .37z"/>
-                      </svg>
-                    </div>
-                    <div>
-                      <h4 class="text-xs font-bold text-[#1C1917] uppercase tracking-wider">Telegram Mobile 1-Tap Approval</h4>
-                      <p class="text-[11px] text-[#78716C]">Review and approve straight from your mobile phone</p>
-                    </div>
-                  </div>
-                  <div class="flex items-center gap-1.5">
-                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    <span class="text-[10px] font-bold text-emerald-700" id="studioTgBotStatusPill">@OctopusAgentBot Active</span>
-                  </div>
-                </div>
-
-                <div class="space-y-3 text-xs">
-                  <div class="p-3 rounded-lg border border-[#E8DCD1] bg-white space-y-1">
-                    <label class="flex items-center gap-2 cursor-pointer">
-                      <input id="chkRequireTgApproval" type="checkbox" checked class="rounded text-[#C86237]">
-                      <span class="text-xs font-bold text-[#1C1917]">Require Telegram 1-Tap Mobile Approval</span>
-                    </label>
-                    <p class="text-[10px] text-[#78716C]">Sends video clip, headline, and full caption to your private Telegram chat with [Approve & Fanout] and [Regenerate] buttons before publishing.</p>
-                  </div>
-
-                  <div class="p-3 rounded-lg border border-[#E8DCD1] bg-white space-y-1">
-                    <div class="text-[10px] font-bold text-[#78716C] uppercase">Destination Fanout Matrix</div>
-                    <div class="text-xs font-bold text-[#1C1917]" id="studioPodCountLabel">10 Destination Pages Connected</div>
-                    <p class="text-[10px] text-emerald-700 font-semibold">● Parallel 3.4s Broadcast Engine Ready</p>
-                  </div>
-                </div>
-
-                <!-- Action Buttons -->
-                <div class="flex flex-col sm:flex-row gap-2 pt-2 border-t border-[#E8DCD1]">
-                  <button type="button" onclick="sendStudioToTelegram()" id="btnSendStudioTg" class="flex-1 px-4 py-2.5 rounded-lg border border-[#2AABEE]/40 bg-[#2AABEE]/10 hover:bg-[#2AABEE]/20 text-[#0088cc] font-bold text-xs flex items-center justify-center gap-2 transition shadow-2xs">
-                    <span>📲 Send Preview to Telegram</span>
-                  </button>
-                  <button type="button" onclick="triggerPipelineRun()" class="px-4 py-2.5 rounded-lg border border-[#E8DCD1] bg-white hover:bg-[#F3EDE4] text-[#1C1917] font-semibold text-xs transition">
-                    ⚡ Test Dry-Run
-                  </button>
-                  <button type="button" onclick="broadcastPipelineNow()" class="orange-gradient-btn px-5 py-2.5 rounded-lg text-white font-bold text-xs shadow-sm transition">
-                    🚀 Broadcast to All Pages
-                  </button>
-                </div>
-              </div>
-
-              <!-- Anti-Shadowban Multi-Account Shield Deck -->
-              <div class="p-4 rounded-xl border border-[#E8DCD1] bg-[#FAF8F5] space-y-3">
-                <div class="flex justify-between items-center border-b border-[#E8DCD1] pb-2.5">
-                  <div class="flex items-center gap-2">
-                    <div class="w-6 h-6 rounded-md bg-[#C86237]/10 flex items-center justify-center text-[#C86237] text-xs font-bold border border-[#C86237]/20">
-                      🛡️
-                    </div>
-                    <div>
-                      <h4 class="text-xs font-bold text-[#1C1917] uppercase tracking-wider">Anti-Shadowban Engine</h4>
-                      <p class="text-[10px] text-[#78716C]">Protects 10–20 accounts from Meta duplicate detection</p>
-                    </div>
-                  </div>
-                  <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-[#EBF5EE] text-[#1E7E34] border border-[#C3E6CB]">● 4 Layers Active</span>
-                </div>
-
-                <div class="grid grid-cols-2 gap-2 text-xs">
-                  <div class="p-2.5 rounded-lg bg-white border border-[#E8DCD1]">
-                    <div class="text-[10px] text-[#78716C] uppercase font-bold flex items-center gap-1">
-                      <span>🎬</span>
-                      <span>Video Mutation</span>
-                    </div>
-                    <div class="font-bold text-[#1C1917] mt-0.5 text-[11px]">Unique Perceptual Hash</div>
-                    <p class="text-[10px] text-[#78716C]">Color EQ, crop & noise dither</p>
-                  </div>
-
-                  <div class="p-2.5 rounded-lg bg-white border border-[#E8DCD1]">
-                    <div class="text-[10px] text-[#78716C] uppercase font-bold flex items-center gap-1">
-                      <span>📝</span>
-                      <span>Caption Mutation</span>
-                    </div>
-                    <div class="font-bold text-[#1C1917] mt-0.5 text-[11px]">Subtle Niche Variations</div>
-                    <p class="text-[10px] text-[#78716C]">Varied hooks & dynamic CTAs</p>
-                  </div>
-
-                  <div class="p-2.5 rounded-lg bg-white border border-[#E8DCD1]">
-                    <div class="text-[10px] text-[#78716C] uppercase font-bold flex items-center gap-1">
-                      <span>🏷️</span>
-                      <span>Hashtag Tiering</span>
-                    </div>
-                    <div class="font-bold text-[#1C1917] mt-0.5 text-[11px]">Zero Duplicate Sets</div>
-                    <p class="text-[10px] text-[#78716C]">High, Mid & Micro shuffled</p>
-                  </div>
-
-                  <div class="p-2.5 rounded-lg bg-white border border-[#E8DCD1]">
-                    <div class="text-[10px] text-[#78716C] uppercase font-bold flex items-center gap-1">
-                      <span>⏱️</span>
-                      <span>Staggered Jitter</span>
-                    </div>
-                    <div class="font-bold text-emerald-700 mt-0.5 text-[11px]">⚡ Balanced: 30-45s Gaps</div>
-                    <p class="text-[10px] text-[#78716C]">~5-8 mins total for 20 accounts</p>
-                  </div>
-                </div>
-
-                <!-- Preview Variants Button -->
-                <div class="pt-1">
-                  <button type="button" onclick="toggleAntiShadowbanModal()" class="w-full py-1.5 px-3 rounded-lg bg-white hover:bg-[#F3EDE4] border border-[#E8DCD1] text-xs font-bold text-[#1C1917] flex items-center justify-center gap-1.5 transition shadow-2xs">
-                    <span>🔍 View Anti-Shadowban Per-Account Variant Matrix</span>
-                  </button>
-                </div>
-              </div>
-
-              <!-- Pre-Flight Deployment Checklist -->
-              <div class="p-4 rounded-xl border border-[#E8DCD1] bg-white space-y-2.5">
-                <div class="text-xs font-bold text-[#1C1917] uppercase tracking-wider">Production Pre-Flight Checklist</div>
-                <div class="space-y-1.5 text-xs">
-                  <div class="flex items-center justify-between text-[#78716C]">
-                    <span class="flex items-center gap-1.5"><span>✅</span> 1080x1920 Vertical HD Canvas</span>
-                    <span class="font-mono text-emerald-700 font-bold">100%</span>
-                  </div>
-                  <div class="flex items-center justify-between text-[#78716C]">
-                    <span class="flex items-center gap-1.5"><span>✅</span> Viral Hook with Neon Highlight</span>
-                    <span class="font-mono text-emerald-700 font-bold">Active</span>
-                  </div>
-                  <div class="flex items-center justify-between text-[#78716C]">
-                    <span class="flex items-center gap-1.5"><span>✅</span> 3-Paragraph Educational Caption</span>
-                    <span class="font-mono text-emerald-700 font-bold">Generated</span>
-                  </div>
-                  <div class="flex items-center justify-between text-[#78716C]">
-                    <span class="flex items-center gap-1.5"><span>✅</span> Dynamic Page Branding & Logo</span>
-                    <span class="font-mono text-emerald-700 font-bold">Ready</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- RIGHT COLUMN (6 COLS): REALISTIC 9:16 SMARTPHONE MOCKUP -->
-            <div class="lg:col-span-6 space-y-4">
-              <div class="flex justify-between items-center text-xs font-bold text-[#78716C] uppercase">
-                <span>Interactive 9:16 Smartphone Simulator:</span>
-                <span class="text-[#C86237]">Live Video Rendering</span>
-              </div>
-
-              <!-- Phone Bezel Container -->
-              <div class="relative mx-auto w-full max-w-[340px] aspect-[9/16] bg-black rounded-[36px] p-3 shadow-2xl border-4 border-[#292524] overflow-hidden select-none flex flex-col justify-between">
-                
-                <!-- Phone Top Island / Speaker -->
-                <div class="absolute top-2 left-1/2 -translate-x-1/2 w-24 h-4 bg-[#1C1917] rounded-full z-30 flex items-center justify-center">
-                  <div class="w-3 h-3 rounded-full bg-[#292524] mr-2"></div>
-                  <div class="w-8 h-1 rounded-full bg-[#292524]"></div>
-                </div>
-
-                <!-- Video Background Layer -->
-                <div class="absolute inset-0 z-0 bg-[#0A0A0A] overflow-hidden flex items-center justify-center">
-                  <video id="studioPreviewVideo" autoplay loop muted playsinline class="w-full h-full object-cover opacity-85">
-                    <source src="/output/sample_quantum_reel.mp4" type="video/mp4">
-                  </video>
-                  <!-- Gradient Vignette -->
-                  <div class="absolute inset-0 bg-gradient-to-b from-black/80 via-transparent to-black/90 pointer-events-none"></div>
-                </div>
-
-                <!-- TOP REEL OVERLAY: BRAND PROFILE & VERIFIED BADGE -->
-                <div class="relative z-20 pt-7 px-3 space-y-3">
-                  <!-- Account Badge -->
-                  <div class="flex items-center gap-2.5">
-                    <div class="relative w-9 h-9 rounded-full ring-2 ring-[#00b4d8] p-0.5 bg-black overflow-hidden shrink-0 shadow-sm">
-                      <img id="mockupProfileLogo" src="/assets/octopus_logo.png" alt="Profile" class="w-full h-full object-cover rounded-full">
-                    </div>
-                    <div class="leading-tight">
-                      <div class="flex items-center gap-1">
-                        <span id="mockupDisplayName" class="text-xs font-bold text-white tracking-tight">UncoverQuantum</span>
-                        <span class="w-3.5 h-3.5 rounded-full bg-[#00b4d8] text-white flex items-center justify-center text-[8px] font-bold">✓</span>
-                      </div>
-                      <span id="mockupHandle" class="text-[10px] text-gray-300 font-mono">@uncover.quantum</span>
-                    </div>
-                  </div>
-
-                  <!-- ON-SCREEN HEADLINE WITH NEON YELLOW KEYWORD -->
-                  <div class="pt-1">
-                    <h2 id="mockupHeadline" class="text-sm sm:text-base font-extrabold text-white leading-snug drop-shadow-md">
-                      Two people can earn the exact same salary and end up living <span class="bg-[#DDF51A] text-black px-1 rounded font-black">completely</span> different lives
-                    </h2>
-                  </div>
-                </div>
-
-                <!-- RIGHT REEL ACTION ICONS RAIL -->
-                <div class="absolute right-3 bottom-28 z-20 flex flex-col items-center gap-4 text-white text-[10px] font-bold">
-                  <div class="flex flex-col items-center gap-0.5">
-                    <span class="text-lg">❤️</span>
-                    <span>48.2k</span>
-                  </div>
-                  <div class="flex flex-col items-center gap-0.5">
-                    <span class="text-lg">💬</span>
-                    <span>912</span>
-                  </div>
-                  <div class="flex flex-col items-center gap-0.5">
-                    <span class="text-lg">✈️</span>
-                    <span>14.8k</span>
-                  </div>
-                  <div class="w-6 h-6 rounded-full border border-white/60 p-0.5 animate-spin">
-                    <div class="w-full h-full rounded-full bg-[#CF6032]"></div>
-                  </div>
-                </div>
-
-                <!-- BOTTOM REEL OVERLAY: CAPTION & ATTRIBUTION PILL -->
-                <div class="relative z-20 pb-4 px-3 space-y-2 max-w-[85%]">
-                  <!-- Source Attribution Pill -->
-                  <div>
-                    <span id="mockupCreditPill" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-black/60 text-[#38bdf8] border border-[#38bdf8]/40 backdrop-blur-xs">
-                      <span>🔬 Source:</span>
-                      <span id="mockupCreditHandle">@dailyfacts</span>
-                    </span>
-                  </div>
-
-                  <!-- Caption Preview -->
-                  <div class="space-y-1">
-                    <p id="mockupCaptionSnippet" class="text-[11px] text-gray-100 leading-tight line-clamp-3 drop-shadow">
-                      When examining financial dynamics, researchers discovered a fundamental principle: cashflow velocity and investment rate matter infinitely more than gross income...
-                    </p>
-                    <div id="mockupHashtags" class="text-[9px] text-[#38bdf8] font-medium truncate">
-                      #information #science #financefacts #curiosity
-                    </div>
-                  </div>
-                </div>
-
-              </div>
-
-              <!-- MULTI-PAGE PREVIEW SELECTOR BAR (SWITCH BRANDING) -->
-              <div class="pt-2 border-t border-[#E8DCD1] space-y-1.5">
-                <div class="flex justify-between items-center text-[10px] font-bold uppercase text-[#78716C]">
-                  <span>Preview Other Destination Pages in Pod:</span>
-                  <span class="text-[#C86237]">Click to Switch Branding</span>
-                </div>
-                <div id="studioPageSwitcherPills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
-                  <!-- Injected by JS: Page Chips -->
-                </div>
-              </div>
-            </div>
-
-          </div>
-
-          <!-- Bottom Stage Navigation -->
-          <div class="flex justify-between items-center pt-2 border-t border-[#E8DCD1]">
-            <button type="button" onclick="focusStudioSection('fanout')" class="px-3.5 py-2 rounded-lg border border-[#E8DCD1] bg-[#FAF8F5] hover:bg-[#F3EDE4] text-[#1C1917] font-semibold text-xs transition">
-              <span>⬅ Back to Stage 4: Pod Fanout</span>
-            </button>
-            <button type="button" onclick="broadcastPipelineNow()" class="orange-gradient-btn px-5 py-2 text-white font-bold text-xs rounded-lg shadow-sm flex items-center gap-1.5 hover:opacity-95 transition">
-              <span>🚀 Execute Final Multi-Page Broadcast</span>
-            </button>
           </div>
         </div>
 
+        <!-- Compact 3-Step Operator Guide -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="cloud-card rounded-lg p-3.5 border border-[#D1C7BA] bg-white flex items-start gap-3">
+            <span class="w-6 h-6 rounded-md bg-[#FAF3EC] border border-[#E0D3C4] text-[#9E441B] text-xs font-black flex items-center justify-center shrink-0">1</span>
+            <div class="text-xs">
+              <div class="font-extrabold text-[#1C1917]">Connect Global Apify Token</div>
+              <p class="text-[#57534E] mt-0.5">Save your single <code class="font-mono text-[11px]">APIFY_TOKEN</code> in <strong>Settings</strong> to enable scraping across all niches.</p>
+            </div>
+          </div>
+          <div class="cloud-card rounded-lg p-3.5 border border-[#D1C7BA] bg-white flex items-start gap-3">
+            <span class="w-6 h-6 rounded-md bg-[#FAF3EC] border border-[#E0D3C4] text-[#9E441B] text-xs font-black flex items-center justify-center shrink-0">2</span>
+            <div class="text-xs">
+              <div class="font-extrabold text-[#1C1917]">Add Sources &amp; Pages in Niche Groups</div>
+              <p class="text-[#57534E] mt-0.5">Add left-side source handles and right-side Instagram accounts with Meta tokens per niche.</p>
+            </div>
+          </div>
+          <div class="cloud-card rounded-lg p-3.5 border border-[#D1C7BA] bg-white flex items-start gap-3">
+            <span class="w-6 h-6 rounded-md bg-[#FAF3EC] border border-[#E0D3C4] text-[#9E441B] text-xs font-black flex items-center justify-center shrink-0">3</span>
+            <div class="text-xs">
+              <div class="font-extrabold text-[#1C1917]">Set Posting Windows in Schedule</div>
+              <p class="text-[#57534E] mt-0.5">Pick your daily IST slots (up to 8/day). Everything else executes hands-free in the backend.</p>
+            </div>
+          </div>
+        </div>
       </section>
+
       <!-- ==================== TAB 4: ACCOUNTS MATRIX ==================== -->
       <section id="view_accounts" class="space-y-6 hidden">
         <div class="cloud-card rounded-lg p-5 space-y-4 border border-[#D1C7BA] bg-white shadow-[0_3px_12px_rgba(28,25,23,0.07),0_1px_3px_rgba(28,25,23,0.05)]">
@@ -11166,6 +10504,22 @@ ${escapeHtml(item.bio_caption || '')}
       }
     }
 
-</script>
+
+    function selectWorkflowDocStage(stageNum) {
+      for (let i = 1; i <= 5; i++) {
+        const tab = document.getElementById(`wfDocTab_${i}`);
+        const panel = document.getElementById(`wfDocPanel_${i}`);
+        if (panel) panel.classList.toggle("hidden", i !== stageNum);
+        if (tab) {
+          if (i === stageNum) {
+            tab.className = "text-left p-3 rounded-lg border-2 border-[#C86237] bg-[#FAF3EC]/70 transition cursor-pointer";
+          } else {
+            tab.className = "text-left p-3 rounded-lg border border-[#D1C7BA] bg-[#FAF8F5] hover:border-[#C86237]/60 transition cursor-pointer";
+          }
+        }
+      }
+    }
+
+  </script>
 </body>
 </html>
