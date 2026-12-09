@@ -149,10 +149,11 @@ class NicheRequest(BaseModel):
     id: str
     name: str
     description: Optional[str] = ""
-    brand_color: Optional[str] = "#ea580c"
+    brand_color: Optional[str] = "#C86237"
     avatar_icon: Optional[str] = "💡"
     default_hashtags: Optional[str] = ""
     cta_text: Optional[str] = ""
+    template_id: Optional[str] = "girls_raw"
 
 class BulkNicheAccountsRequest(BaseModel):
     accounts: List[Dict[str, Any]]
@@ -266,12 +267,18 @@ def list_niches():
 @app.post("/api/niches")
 def create_niche(req: NicheRequest):
     create_or_update_niche(req.dict())
+    if req.template_id:
+        try:
+            set_niche_template(req.id, req.template_id)
+        except Exception as e:
+            logger.warning(f"Failed setting template_id for niche {req.id}: {e}")
     armed = {}
     try:
+        swarm_coordinator.refresh_agents()
         armed = get_peak_scheduler().ensure_niche_armed(req.id, trigger_immediate_harvest=False)
     except Exception as e:
         logger.warning(f"Auto-arm on niche create skipped: {e}")
-    return {"status": "success", "message": f"Saved niche {req.name} & armed 8/day scheduler", "armed": armed}
+    return {"status": "success", "message": f"Saved niche {req.name} & armed scheduler", "armed": armed}
 
 @app.delete("/api/niches/{niche_id}")
 def remove_niche(niche_id: str):
