@@ -87,12 +87,17 @@ class HarvestWorker:
         cluster = get_niche_cluster(niche_id)
         sources = [s for s in cluster.get("sources", []) if s.get("source_type") == "instagram_handle"]
 
-        # Primary Omni Flagship Backbone: Single-Run Batched Apify Engine (when APIFY_TOKEN is configured)
+        # Primary Omni Flagship Backbone: Single-Run Batched Apify Engine across ALL active left-side sources
         from scrapers.apify_harvester import ApifyBatchedHarvester
         apify = ApifyBatchedHarvester()
         if sources and apify.is_configured:
-            handles = [(s.get("source_value") or "").strip().lstrip("@").lower() for s in sources]
-            handles = [h for h in handles if h][: self.max_sources_per_cycle]
+            handles = []
+            seen_h = set()
+            for s in sources:
+                h = (s.get("source_value") or "").strip().lstrip("@").lower()
+                if h and h not in seen_h:
+                    seen_h.add(h)
+                    handles.append(h)
             scan = apify.scan_handles_batched(handles)
             found: List[Dict[str, Any]] = []
             for it in scan.get("items", []):

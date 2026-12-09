@@ -51,6 +51,17 @@ class NichePodAgent:
         self.last_run_time = None
         self.last_stats = {}
 
+    def refresh_cluster(self) -> None:
+        """Reloads latest left-side sources and right-side destination pages directly from SQLite."""
+        self.cluster = get_niche_cluster(self.niche_id, allow_placeholders=True)
+        self.niche_meta = self.cluster.get("niche") or {"id": self.niche_id, "name": self.niche_id.capitalize()}
+        self.name = self.niche_meta.get("name", self.niche_id.capitalize())
+        self.brand_color = self.niche_meta.get("brand_color", "#CCFF00" if self.niche_id == "ai_tech" else "#ea580c")
+        self.avatar_icon = self.niche_meta.get("avatar_icon", "📁")
+        self.accounts = self.cluster.get("accounts", [])
+        self.sources = self.cluster.get("sources", [])
+        self.automation_config = self.cluster.get("automation_config", {})
+
     def scan_sources_concurrently(self, max_threads: int = 5) -> List[Dict[str, Any]]:
         """
         Scans all 20-30 source handles in this niche pod concurrently using a thread pool.

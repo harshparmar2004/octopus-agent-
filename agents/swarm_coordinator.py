@@ -29,8 +29,7 @@ class OctopusSwarmCoordinator:
             if n_id not in self.active_agents:
                 self.active_agents[n_id] = NichePodAgent(niche_id=n_id)
             else:
-                # Refresh metadata
-                self.active_agents[n_id].cluster = self.active_agents[n_id].cluster
+                self.active_agents[n_id].refresh_cluster()
         return self.active_agents
 
     def get_swarm_status(self) -> Dict[str, Any]:

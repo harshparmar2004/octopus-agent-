@@ -287,10 +287,11 @@ def bulk_add_niche_accounts(niche_id: str, req: BulkNicheAccountsRequest):
 def bulk_add_niche_sources(niche_id: str, req: BulkNicheSourcesRequest):
     count = bulk_add_sources_to_niche(niche_id, req.sources)
     try:
+        swarm_coordinator.refresh_agents()
         get_peak_scheduler().ensure_niche_armed(niche_id, trigger_immediate_harvest=True)
     except Exception as e:
         logger.warning(f"Auto-harvest on bulk sources skipped: {e}")
-    return {"status": "success", "count": count, "message": f"Added {count} sources to niche {niche_id} and triggered background scraping"}
+    return {"status": "success", "count": count, "message": f"Added {count} sources to niche {niche_id} and triggered scraping across all active source pages"}
 
 @app.post("/api/niches/{niche_id}/automation-config")
 def update_niche_automation_config(niche_id: str, req: PodAutomationConfigRequest):
@@ -481,6 +482,7 @@ def create_source(req: SourceRequest):
         auto_publish=req.auto_publish or 1
     )
     try:
+        swarm_coordinator.refresh_agents()
         get_peak_scheduler().ensure_niche_armed(req.category, trigger_immediate_harvest=True)
     except Exception as e:
         logger.warning(f"Auto-harvest on source add skipped: {e}")
