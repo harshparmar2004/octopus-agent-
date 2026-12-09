@@ -3313,6 +3313,47 @@
           <div id="llmTestResult" class="hidden p-3 rounded-md text-xs font-semibold"></div>
         </div>
 
+        <!-- Section 0: Global Apify Batched Scraping Engine (1 Token -> All Niches & All Source Pages) -->
+        <div class="cloud-card rounded-lg p-5 space-y-4">
+          <div class="border-b border-[#E8DCD1] pb-3 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-base">⚡</span>
+                <h3 class="text-sm font-bold text-[#1C1917]">Global Apify Scraping Engine (1 Token ➔ All Niches &amp; All Source Pages)</h3>
+                <span id="apifyStatusBadge" class="text-[10px] px-2 py-0.5 rounded bg-amber-50 text-amber-700 font-bold border border-amber-200">● Checking...</span>
+              </div>
+              <p class="text-xs text-[#78716C] mt-0.5">One Apify API token scrapes all active left-side source pages across every niche in a single batched call (3 posts/page, 2-day window, zero-cost CDN cache, $5/mo free-tier cap).</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" onclick="testApifyTokenUI()" class="px-3 py-1.5 bg-[#FAF8F5] hover:bg-[#F3EDE4] border border-[#E8DCD1] text-xs font-bold text-[#1C1917] rounded-md transition">
+                🔍 Test Token
+              </button>
+              <button type="button" onclick="saveApifySettingsUI()" class="orange-gradient-btn px-4 py-1.5 text-white font-bold text-xs rounded-md shadow-sm">
+                Save Apify Token
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+            <div class="md:col-span-6">
+              <label class="block text-[10px] font-bold text-[#78716C] uppercase tracking-wider mb-1">Global Apify API Token (APIFY_TOKEN)</label>
+              <input id="apifyTokenInput" type="password" placeholder="apify_api_..." class="w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-md px-3 py-1.5 text-xs font-mono text-[#1C1917] focus:outline-none focus:border-[#C86237]">
+            </div>
+            <div class="md:col-span-2">
+              <label class="block text-[10px] font-bold text-[#78716C] uppercase tracking-wider mb-1">Posts / Page</label>
+              <input id="apifyResultsLimitInput" type="number" min="1" max="10" value="3" class="w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-md px-3 py-1.5 text-xs font-mono font-bold text-[#1C1917]">
+            </div>
+            <div class="md:col-span-2">
+              <label class="block text-[10px] font-bold text-[#78716C] uppercase tracking-wider mb-1">Age Filter</label>
+              <input id="apifyNewerThanInput" type="text" value="2 days" class="w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-md px-3 py-1.5 text-xs font-mono text-[#1C1917]">
+            </div>
+            <div class="md:col-span-2">
+              <div id="apifyBudgetReadout" class="bg-[#FAF8F5] border border-[#E8DCD1] rounded-md px-3 py-1.5 text-[11px] font-mono text-[#1C1917]">$0.00 / $5.00</div>
+            </div>
+          </div>
+          <div id="apifyTestResult" class="hidden p-2.5 rounded-md text-xs font-semibold"></div>
+        </div>
+
         <!-- Section A: Meta Graph API 1-Click Login & Permanent Token Connector -->
         <div class="cloud-card rounded-lg p-6 space-y-5">
           <div class="border-b border-[#E8DCD1] pb-3 flex flex-wrap justify-between items-center gap-2">
@@ -3932,6 +3973,9 @@
 
       if (tabKey === 'scheduler') {
         loadSchedulerView();
+      }
+      if (tabKey === 'settings') {
+        loadApifySettingsUI();
       }
 
       if (tabKey === 'analytics') {
@@ -7163,6 +7207,87 @@
         toggleCustomNicheInput();
       } catch (e) {
         console.error("Error populating niche dropdown:", e);
+      }
+    }
+
+    async function loadApifySettingsUI() {
+      try {
+        const res = await fetch("/api/settings/apify");
+        const data = await res.json();
+        const badge = document.getElementById("apifyStatusBadge");
+        const budgetEl = document.getElementById("apifyBudgetReadout");
+        const limEl = document.getElementById("apifyResultsLimitInput");
+        const ageEl = document.getElementById("apifyNewerThanInput");
+        if (limEl && data.results_limit) limEl.value = data.results_limit;
+        if (ageEl && data.newer_than) ageEl.value = data.newer_than;
+        if (budgetEl && data.budget) {
+          budgetEl.innerText = `$${Number(data.budget.estimated_usd || 0).toFixed(2)} / $${Number(data.budget.monthly_cap_usd || 5).toFixed(2)}`;
+        }
+        if (badge) {
+          if (data.configured) {
+            badge.className = "text-[10px] px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold border border-emerald-200";
+            badge.innerText = "● Apify Active (All Niches)";
+          } else {
+            badge.className = "text-[10px] px-2 py-0.5 rounded bg-amber-50 text-amber-700 font-bold border border-amber-200";
+            badge.innerText = "● Token Required";
+          }
+        }
+      } catch (e) {
+        console.error("Error loading Apify settings:", e);
+      }
+    }
+
+    async function saveApifySettingsUI() {
+      const tok = (document.getElementById("apifyTokenInput")?.value || "").trim();
+      const lim = parseInt(document.getElementById("apifyResultsLimitInput")?.value || "3", 10);
+      const age = (document.getElementById("apifyNewerThanInput")?.value || "2 days").trim();
+      const box = document.getElementById("apifyTestResult");
+      if (!tok) return alert("Please paste your Apify API token first.");
+      try {
+        const res = await fetch("/api/settings/apify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ apify_token: tok, results_limit: lim, newer_than: age })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Failed to save Apify token");
+        if (box) {
+          box.className = "p-2.5 rounded-md text-xs font-semibold bg-emerald-50 border border-emerald-200 text-emerald-800 block";
+          box.innerText = "✅ " + (data.message || "Apify token saved across all niches & source pages!");
+        }
+        loadApifySettingsUI();
+      } catch (e) {
+        if (box) {
+          box.className = "p-2.5 rounded-md text-xs font-semibold bg-rose-50 border border-rose-200 text-rose-800 block";
+          box.innerText = "❌ " + e.message;
+        }
+      }
+    }
+
+    async function testApifyTokenUI() {
+      const tok = (document.getElementById("apifyTokenInput")?.value || "").trim();
+      const box = document.getElementById("apifyTestResult");
+      if (box) {
+        box.className = "p-2.5 rounded-md text-xs font-semibold bg-[#FAF8F5] border border-[#E8DCD1] text-[#78716C] block";
+        box.innerText = "Checking Apify API token...";
+      }
+      try {
+        const res = await fetch("/api/settings/apify/test", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ apify_token: tok })
+        });
+        const data = await res.json();
+        if (data.valid) {
+          box.className = "p-2.5 rounded-md text-xs font-semibold bg-emerald-50 border border-emerald-200 text-emerald-800 block";
+          box.innerText = `✅ Valid Apify Token! Account: ${data.username || "Verified"} (Plan: ${data.plan || "FREE"})`;
+        } else {
+          box.className = "p-2.5 rounded-md text-xs font-semibold bg-rose-50 border border-rose-200 text-rose-800 block";
+          box.innerText = `❌ ${data.error || "Invalid Apify token"}`;
+        }
+      } catch (e) {
+        box.className = "p-2.5 rounded-md text-xs font-semibold bg-rose-50 border border-rose-200 text-rose-800 block";
+        box.innerText = "❌ Network error testing Apify token.";
       }
     }
 

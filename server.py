@@ -1796,6 +1796,80 @@ class TechPodOmniPublishRequest(BaseModel):
     export_pdf_carousel: bool = True
     publish_companion_story: bool = True
 
+class ApifySettingsRequest(BaseModel):
+    apify_token: str
+    results_limit: Optional[int] = 3
+    newer_than: Optional[str] = "2 days"
+
+@app.get("/api/settings/apify")
+def get_apify_settings():
+    from scrapers.apify_harvester import ApifyBatchedHarvester
+    h = ApifyBatchedHarvester()
+    return {
+        "status": "success",
+        "configured": h.is_configured,
+        "results_limit": h.results_limit,
+        "newer_than": h.newer_than,
+        "skip_pinned": h.skip_pinned,
+        "budget": h.budget.status(),
+        "cdn_cache": h.cache.stats(),
+    }
+
+@app.post("/api/settings/apify")
+def save_apify_settings(req: ApifySettingsRequest):
+    tok = (req.apify_token or "").strip()
+    if not tok:
+        raise HTTPException(status_code=400, detail="APIFY_TOKEN cannot be empty.")
+    # Persist to .env cleanly
+    env_path = settings.BASE_DIR / ".env"
+    lines = env_path.read_text(encoding="utf-8").splitlines() if env_path.exists() else []
+    updates = {
+        "APIFY_TOKEN": tok,
+        "APIFY_RESULTS_PER_PAGE": str(int(req.results_limit or 3)),
+        "APIFY_NEWER_THAN": str(req.newer_than or "2 days"),
+    }
+    written = set()
+    new_lines = []
+    for ln in lines:
+        matched = False
+        for k, v in updates.items():
+            if ln.strip().startswith(f"{k}="):
+                new_lines.append(f'{k}="{v}"' if " " in v else f"{k}={v}")
+                written.add(k)
+                matched = True
+                break
+        if not matched:
+            new_lines.append(ln)
+    for k, v in updates.items():
+        if k not in written:
+            new_lines.append(f'{k}="{v}"' if " " in v else f"{k}={v}")
+    env_path.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
+
+    # Apply live in-process immediately (zero restart needed)
+    os.environ["APIFY_TOKEN"] = tok
+    os.environ["APIFY_RESULTS_PER_PAGE"] = updates["APIFY_RESULTS_PER_PAGE"]
+    os.environ["APIFY_NEWER_THAN"] = updates["APIFY_NEWER_THAN"]
+    settings.APIFY_TOKEN = tok
+    settings.APIFY_RESULTS_PER_PAGE = int(updates["APIFY_RESULTS_PER_PAGE"])
+    settings.APIFY_NEWER_THAN = updates["APIFY_NEWER_THAN"]
+
+    return {"status": "success", "message": "Global Apify token saved and active across all niches & left-side source pages."}
+
+@app.post("/api/settings/apify/test")
+def test_apify_token(req: Optional[ApifySettingsRequest] = None):
+    import requests as _req
+    tok = (req.apify_token.strip() if (req and req.apify_token) else settings.APIFY_TOKEN).strip()
+    if not tok:
+        return {"valid": False, "error": "No Apify token provided or configured."}
+    try:
+        r = _req.get("https://api.apify.com/v2/users/me", params={"token": tok}, timeout=12)
+        if r.status_code == 200:
+            user = r.json().get("data", {})
+            return {"valid": True, "username": user.get("username"), "plan": user.get("plan", {}).get("id", "FREE")}
+        return {"valid": False, "error": f"HTTP {r.status_code}: Apify rejected token."}
+    except Exception as exc:
+        return {"valid": False, "error": str(exc)}
+
 @app.get("/api/tech-pod/omni-status")
 def get_tech_pod_omni_status():
     from scrapers.apify_harvester import ApifyBatchedHarvester

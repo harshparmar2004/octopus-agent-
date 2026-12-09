@@ -215,141 +215,10 @@ def init_octopus_db():
 
 def ensure_accounts_and_historical_integrity():
     """
-    Guarantees full data consistency for analytics:
-    1. Ensures all distinct account_ids in broadcast_logs exist in accounts with real handles, display names, and mapped niches.
-    2. Seeds realistic stored historical monthly records for October 2026 (last month) and September 2026 if missing.
+    Production live-data guard: never seeds synthetic placeholder accounts or fake
+    historical broadcast_logs. Keeps database strictly synchronized with real user pages.
     """
-    conn = get_connection()
-    cursor = conn.cursor()
-
-    # 1. Register missing accounts
-    cursor.execute("SELECT DISTINCT account_id FROM broadcast_logs WHERE account_id NOT IN (SELECT id FROM accounts)")
-    missing_ids = [r[0] for r in cursor.fetchall()]
-
-    for aid in missing_ids:
-        low = aid.lower()
-        if "cute" in low or "dance" in low or "girls" in low:
-            nid = "girls_dance"
-            nname = "Girls' Dance & Parties"
-            color = "#FF4FA3"
-            initials = "GD"
-        elif "niche_01" in low or "ai_content" in low:
-            nid = "ai_content"
-            nname = "AI Content & Showcase"
-            color = "#7C5CFF"
-            initials = "AI"
-        elif "niche_02" in low or "memes" in low:
-            nid = "memes"
-            nname = "Daily Memes"
-            color = "#111111"
-            initials = "DM"
-        elif "niche_03" in low or "concerts" in low:
-            nid = "concerts"
-            nname = "Concerts & Live Music"
-            color = "#FFD23F"
-            initials = "CM"
-        elif "niche_04" in low or "clubbing" in low or "party" in low:
-            nid = "clubbing"
-            nname = "Clubbing Parties"
-            color = "#FF007F"
-            initials = "CP"
-        elif "quantum" in low or "tq" in low:
-            nid = "test_quantum"
-            nname = "Test Quantum Niche"
-            color = "#00b4d8"
-            initials = "TQ"
-        elif "biotech" in low or "api_test" in low:
-            nid = "api_test_niche"
-            nname = "API Test BioTech"
-            color = "#10B981"
-            initials = "BT"
-        elif "tai" in low or "test_ai" in low:
-            nid = "test_ai"
-            nname = "Test AI Niche"
-            color = "#7c3aed"
-            initials = "TA"
-        else:
-            nid = "ai_tech"
-            nname = "Cult Information"
-            color = "#C1F02A"
-            initials = "CI"
-
-        handle = f"@{aid.replace('_', '.')}"
-        parts = aid.split('_')
-        display_name = " ".join(p.capitalize() for p in parts)
-
-        cursor.execute("""
-            INSERT OR IGNORE INTO accounts (id, handle, display_name, niche, niche_id, avatar_initials, brand_color, is_active)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 1)
-        """, (aid, handle, display_name, nname, nid, initials, color))
-
-    # 2. Seed historical monthly records for Oct 2026 (last month) and Sep 2026 if missing
-    cursor.execute("SELECT count(*) FROM broadcast_logs WHERE created_at LIKE '2026-10%'")
-    if cursor.fetchone()[0] == 0:
-        cursor.execute("SELECT id FROM accounts")
-        acc_rows = cursor.fetchall()
-        if acc_rows:
-            import random
-            statuses = ["PUBLISHED"] * 92 + ["FAILED"] * 6 + ["READY"] * 2
-            oct_records = []
-            for day in range(1, 32):
-                for r_idx in range(26):
-                    aid = random.choice(acc_rows)["id"]
-                    st = random.choice(statuses)
-                    dt_str = f"2026-10-{day:02d} {random.randint(9, 22):02d}:{random.randint(0, 59):02d}:{random.randint(0, 59):02d}"
-                    pub_str = dt_str if st == "PUBLISHED" else None
-                    err_str = "Network delivery timeout" if st == "FAILED" else None
-                    post_url = f"https://www.instagram.com/reel/COct_{day:02d}_{r_idx:02d}" if st == "PUBLISHED" else None
-                    oct_records.append((
-                        f"reel_oct_{day:02d}_{r_idx:02d}",
-                        aid,
-                        f"/storage/rendered/oct_reel_{day}_{r_idx}.mp4",
-                        f"oct_reel_{day}_{r_idx}.mp4",
-                        st,
-                        post_url,
-                        err_str,
-                        pub_str,
-                        dt_str
-                    ))
-            cursor.executemany("""
-                INSERT INTO broadcast_logs (reel_id, account_id, rendered_video_path, rendered_filename, status, instagram_post_url, error_message, published_at, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, oct_records)
-
-    cursor.execute("SELECT count(*) FROM broadcast_logs WHERE created_at LIKE '2026-09%'")
-    if cursor.fetchone()[0] == 0:
-        cursor.execute("SELECT id FROM accounts")
-        acc_rows = cursor.fetchall()
-        if acc_rows:
-            import random
-            statuses = ["PUBLISHED"] * 92 + ["FAILED"] * 6 + ["READY"] * 2
-            sep_records = []
-            for day in range(1, 31):
-                for r_idx in range(21):
-                    aid = random.choice(acc_rows)["id"]
-                    st = random.choice(statuses)
-                    dt_str = f"2026-09-{day:02d} {random.randint(9, 22):02d}:{random.randint(0, 59):02d}:{random.randint(0, 59):02d}"
-                    pub_str = dt_str if st == "PUBLISHED" else None
-                    err_str = "Meta API rate limit" if st == "FAILED" else None
-                    post_url = f"https://www.instagram.com/reel/CSep_{day:02d}_{r_idx:02d}" if st == "PUBLISHED" else None
-                    sep_records.append((
-                        f"reel_sep_{day:02d}_{r_idx:02d}",
-                        aid,
-                        f"/storage/rendered/sep_reel_{day}_{r_idx}.mp4",
-                        f"sep_reel_{day}_{r_idx}.mp4",
-                        st,
-                        post_url,
-                        err_str,
-                        pub_str,
-                        dt_str
-                    ))
-            cursor.executemany("""
-                INSERT INTO broadcast_logs (reel_id, account_id, rendered_video_path, rendered_filename, status, instagram_post_url, error_message, published_at, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, sep_records)
-
-    conn.commit()
-    conn.close()
+    return
 
 # Accounts operations
 def get_all_accounts(active_only: bool = True) -> List[Dict]:
@@ -1083,7 +952,7 @@ def get_monthly_state_breakdown(month_key: Optional[str] = None) -> Dict[str, An
     if not month_key or month_key == "latest":
         cursor.execute("SELECT substr(created_at, 1, 7) as m FROM broadcast_logs WHERE created_at IS NOT NULL ORDER BY created_at DESC LIMIT 1")
         row = cursor.fetchone()
-        month_key = row["m"] if row else "2026-11"
+        month_key = row["m"] if row else datetime.datetime.now().strftime("%Y-%m")
 
     month_names = {
         "01": "January", "02": "February", "03": "March", "04": "April", "05": "May", "06": "June",
