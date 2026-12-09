@@ -166,3 +166,67 @@ def test_niche_pod_agent_and_harvest_worker_use_apify_for_any_niche(tmp_path, mo
         assert len(get_niche_cluster(niche_id)["sources"]) == 0
     finally:
         _cleanup_test_niche(niche_id)
+
+
+def test_girls_dance_niche_posts_raw_video_as_is_with_zero_text_or_edits(tmp_path):
+    """Girls' Dance & Parties must post the scraped video 100% untouched AS-IS (zero overlays, zero text, zero FFmpeg edits)."""
+    from config import ChannelProfile
+    from renderers.niche_templates import get_template_for_niche
+    from renderers.video_compositor import VideoCompositor
+    from publisher.octopus_fanout import OctopusFanoutEngine
+
+    for key in ("girls_dance", "Girls' Dance & Parties", "girls_party", "girls", "dance"):
+        tpl = get_template_for_niche(key)
+        assert tpl.id == "girls_raw", f"Expected girls_raw for {key}, got {tpl.id}"
+        assert tpl.render_profile == "raw_passthrough"
+
+    raw_bytes = b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom_TEST_GIRLS_DANCE_RAW_VIDEO_PAYLOAD"
+    raw_file = tmp_path / "source_dance_clip.mp4"
+    raw_file.write_bytes(raw_bytes)
+
+    compositor = VideoCompositor(output_dir=tmp_path)
+    ch = ChannelProfile(
+        handle="@cute.aarohi.007",
+        display_name="Cute Aarohi",
+        niche="Girls' Dance & Parties",
+        logo_filename="",
+        subreddits=[],
+        default_hashtags=[],
+        cta_link="",
+    )
+
+    with patch("renderers.video_compositor.subprocess.run") as mock_ffmpeg:
+        out1 = compositor.build_reel(
+            raw_video_path=str(raw_file),
+            hook_text="SHOULD NEVER BE WRITTEN ON VIDEO",
+            channel=ch,
+            output_filename="out_build_reel.mp4",
+            credit_handle="somecreator",
+        )
+        out2 = compositor.build_viral_dance_reel(
+            raw_video_path=str(raw_file),
+            hook_text="SHOULD NEVER BE WRITTEN ON VIDEO",
+            channel=ch,
+            output_filename="out_viral_dance.mp4",
+            credit_handle="somecreator",
+        )
+        fanout = OctopusFanoutEngine()
+        fanout.compositor = compositor
+        out3 = fanout.generate_account_customized_reel(
+            raw_video_path=str(raw_file),
+            hook_text="SHOULD NEVER BE WRITTEN ON VIDEO",
+            account={
+                "id": "cute_aarohi_007",
+                "handle": "@cute.aarohi.007",
+                "display_name": "Cute Aarohi",
+                "niche": "Girls' Dance & Parties",
+                "niche_id": "girls_dance",
+            },
+            task_id="test_dance_raw",
+        )
+        mock_ffmpeg.assert_not_called()
+
+    for out_path in (out1, out2, out3):
+        assert out_path and Path(out_path).exists()
+        assert Path(out_path).read_bytes() == raw_bytes
+

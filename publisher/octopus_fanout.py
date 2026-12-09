@@ -58,32 +58,32 @@ class OctopusFanoutEngine:
         template = get_template_for_niche(niche_key)
         output_filename = f"{task_id}_{account['id']}.mp4"
 
-        # Viral transformation for dance & entertainment niches (bypasses duplicate hash penalty, adds micro-zoom, vibrance, audio dither & sleek floating hook)
+        # Pure AS-IS passthrough for Girls' Dance & Parties — zero on-video text, overlays, or edits
         if (
             getattr(template, "id", "") == "girls_raw"
-            or getattr(template, "render_profile", "") == "raw_full_bleed"
+            or getattr(template, "render_profile", "") in ("raw_passthrough", "raw_full_bleed")
             or niche_key in ("girls_dance", "girls", "girls_party")
         ):
             channel_profile = ChannelProfile(
                 handle=account["handle"],
                 display_name=account["display_name"],
-                niche=account["niche"],
-                logo_filename=f"logo_{account['id']}.png",
+                niche=account.get("niche_id") or account["niche"],
+                logo_filename="",
                 subreddits=[],
                 default_hashtags=[],
                 cta_link=""
             )
-            transformed_path = self.compositor.build_viral_dance_reel(
+            passthrough_path = self.compositor.build_viral_dance_reel(
                 raw_video_path=raw_video_path,
-                hook_text=hook_text,
+                hook_text="",
                 channel=channel_profile,
                 output_filename=output_filename,
-                credit_handle=account.get("handle"),
+                credit_handle=None,
                 account_index=account_index,
                 template=template
             )
-            logger.info(f"Applied viral transformation for {account.get('handle')} ({output_filename}) with GPU acceleration & iPhone metadata.")
-            return transformed_path
+            logger.info(f"Girls' Dance raw AS-IS passthrough for {account.get('handle')} ({output_filename}) — zero text or edits.")
+            return passthrough_path
 
         channel_profile = ChannelProfile(
             handle=account["handle"],
@@ -608,7 +608,13 @@ class OctopusFanoutEngine:
             formula=hook_style or auto_cfg.get("hook_style", "curiosity")
         )
 
-        final_hook = (custom_headline.strip() if custom_headline and custom_headline.strip() else enriched["hook_text"])
+        is_raw_passthrough_niche = (
+            getattr(get_template_for_niche(niche_id), "render_profile", "") in ("raw_passthrough", "raw_full_bleed")
+            or getattr(get_template_for_niche(niche_id), "id", "") == "girls_raw"
+        )
+        final_hook = "" if is_raw_passthrough_niche else (
+            custom_headline.strip() if custom_headline and custom_headline.strip() else enriched["hook_text"]
+        )
 
         # Base caption without account-specific CTA (CTA is interpolated per-account in broadcast_to_all_accounts)
         if ai_caption_mode == "exact_cta" and original_caption:

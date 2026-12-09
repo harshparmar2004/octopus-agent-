@@ -24,11 +24,12 @@ class NicheTemplate(BaseModel):
     audio_ducking: bool = True
     speed_factor: float = 1.0
     # Visual treatment strategy:
-    #   'full_template'  - branded frame/card (clubbing, informative tech)
-    #   'light_brand'    - full-bleed video + corner handle + optional short top hook (AI showcase)
-    #   'meme_native'    - white caption bar on top + small handle (memes)
-    #   'concert_tag'    - full-bleed video + lower-third ARTIST • CITY • VENUE + filmer credit
-    #   'raw_watermark'  - full-bleed raw video + semi-transparent micro watermark only
+    #   'full_template'   - branded frame/card (clubbing, informative tech)
+    #   'light_brand'     - full-bleed video + corner handle + optional short top hook (AI showcase)
+    #   'meme_native'     - white caption bar on top + small handle (memes)
+    #   'concert_tag'     - full-bleed video + lower-third ARTIST • CITY • VENUE + filmer credit
+    #   'raw_watermark'   - full-bleed raw video + semi-transparent micro watermark only
+    #   'raw_passthrough' - 100% untouched original video posted AS-IS (zero text, zero watermark, zero edits)
     render_profile: str = "full_template"
     requires_permission: bool = False  # Rights gate: block publish until creator permission is granted
 
@@ -393,7 +394,7 @@ TEMPLATE_GIRLS_RAW = NicheTemplate(
     sample_headline="",
     sample_highlight="",
     audio_ducking=False,
-    render_profile="raw_full_bleed",
+    render_profile="raw_passthrough",
     requires_permission=True,
 )
 
@@ -492,7 +493,7 @@ NICHE_TO_TEMPLATE_MAP: Dict[str, str] = {
     "live_music": "concert_tag",
     "girls_dance": "girls_raw",
     "girls_dance_party": "girls_raw",
-    "girls_party": "girls_party_neon",
+    "girls_party": "girls_raw",
     "girls_nightlife": "girls_raw",
     "girls_pages": "girls_raw",
     "girls": "girls_raw",
@@ -531,7 +532,6 @@ NICHE_TO_TEMPLATE_MAP: Dict[str, str] = {
     # 4. Fashion / Beauty / Luxury
     "fashion": "fashion_editorial",
     "beauty": "fashion_editorial",
-    "girls": "fashion_editorial",
     "lifestyle": "fashion_editorial",
     "luxury": "fashion_editorial",
     "skincare": "fashion_editorial",
@@ -569,8 +569,16 @@ NICHE_TO_TEMPLATE_MAP: Dict[str, str] = {
 }
 
 def get_template_for_niche(niche_id: str) -> NicheTemplate:
-    """Resolves the best matching template for a given niche identifier."""
-    clean_niche = niche_id.lower().strip().replace(" ", "_").replace("-", "_")
+    """Resolves the best matching template for a given niche identifier or display name."""
+    raw = (niche_id or "").lower().strip()
+    clean_niche = raw.replace("'", "").replace("&", "").replace(" ", "_").replace("-", "_")
+    while "__" in clean_niche:
+        clean_niche = clean_niche.replace("__", "_")
+    clean_niche = clean_niche.strip("_")
+    if clean_niche in ("girls_dance", "girls_dance_parties", "girls_dance_party", "girls_party", "girls", "dance") or (
+        "girls" in clean_niche and ("dance" in clean_niche or "part" in clean_niche)
+    ):
+        return DEFAULT_TEMPLATES.get("girls_raw", TEMPLATE_GIRLS_RAW)
     template_id = NICHE_TO_TEMPLATE_MAP.get(clean_niche, "informative_cult")
     return DEFAULT_TEMPLATES.get(template_id, TEMPLATE_INFORMATIVE)
 

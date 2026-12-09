@@ -1,3 +1,4 @@
+import shutil
 import uuid
 import logging
 import platform
@@ -176,6 +177,23 @@ class VideoCompositor:
         if not input_path.exists():
             logger.error(f"Input video not found: {raw_video_path}")
             return None
+
+        # Resolve template up-front so raw_passthrough niches (e.g. girls_dance)
+        # bypass ALL cropping, text hooks, overlays, watermarks, and FFmpeg edits.
+        if template is None:
+            if template_id:
+                template = get_template_by_id(template_id)
+            if template is None:
+                niche_val = getattr(channel, "niche", "information") or "information"
+                template = get_template_for_niche(niche_val)
+
+        profile = getattr(template, "render_profile", "full_template")
+        if profile in ("raw_passthrough", "raw_full_bleed") or getattr(template, "id", "") == "girls_raw":
+            output_path = self.output_dir / output_filename
+            if input_path.resolve() != output_path.resolve():
+                shutil.copy2(str(input_path), str(output_path))
+            logger.info(f"Raw AS-IS passthrough (zero text/overlays/edits): {output_path.name}")
+            return str(output_path)
 
         # 0. Active middle video extraction / bounds detection
         effective_crop = crop_box
@@ -668,13 +686,8 @@ class VideoCompositor:
         template: Optional[NicheTemplate] = None
     ) -> Optional[str]:
         """
-        Transforms raw dance/entertainment video into an algorithmically unique, viral-ready Reel:
-        1. 1.02x Micro-Zoom & Center Crop: Alters all pixel coordinates and motion vectors (defeats duplicate perceptual hash)
-        2. Color & Vibrance Curve: +3% contrast, +6% saturation, 0.99 gamma (rich party/stage lighting)
-        3. Audio Resampling & Micro-Pitch Dither: 48kHz resample with 0.15% pitch shift (bypasses audio fingerprinting while keeping music pristine)
-        4. Modern Floating Frosted Hook: High-retention curiosity hook in safe top area (no clunky black cards)
-        5. Apple iPhone 15 Pro Max Metadata Injection: Strips scraper headers and writes genuine iOS camera metadata
-        6. Hardware NVENC GPU Acceleration: Renders in ~2 seconds
+        Pure AS-IS raw video passthrough for Girls' Dance & Parties niches.
+        Does NOT write any text, hook, logo, watermark, crop, color filter, or audio edit onto the video.
         """
         input_path = Path(raw_video_path)
         if not input_path.exists():
@@ -682,95 +695,13 @@ class VideoCompositor:
             return None
 
         output_path = self.output_dir / output_filename
-        overlay_png = self.output_dir / f"temp_viral_overlay_{input_path.stem}_{account_index}.png"
-
         try:
-            # 1. Render modern floating hook overlay
-            self.card_renderer.render_viral_floating_hook(
-                hook_text=hook_text,
-                channel=channel,
-                output_path=overlay_png,
-                credit_handle=credit_handle,
-                template=template
-            )
-
-            # 2. Dynamic per-account mathematical video mutation:
-            # - Temporal Truncation & Micro-Speed Warping (Breaks Meta TMK Temporal Hashing)
-            trim_start = round(0.15 + (account_index % 4) * 0.12, 3)
-            speed_factor = round(1.000 + ((account_index % 5) - 2) * 0.006, 4)
-
-            # - Zoom factor ranges 1.020x to 1.042x (crop fraction 0.98 down to 0.96)
-            zoom_factor = round(0.98 - (account_index % 5) * 0.005, 4)
-            # - Shift crop center slightly per account
-            x_offset = round(0.01 + ((account_index * 3) % 7) * 0.002, 4)
-            y_offset = round(0.01 + ((account_index * 2) % 5) * 0.002, 4)
-
-            # - Unique color grading matrix per account
-            contrast = round(1.02 + ((account_index * 2) % 6) * 0.008, 4)
-            saturation = round(1.04 + ((account_index * 3) % 7) * 0.008, 4)
-            brightness = round(-0.01 + ((account_index * 4) % 5) * 0.005, 4)
-            gamma = round(0.985 + ((account_index * 5) % 6) * 0.005, 4)
-
-            filter_complex = (
-                f"[0:v]trim=start={trim_start},setpts=(PTS-STARTPTS)/{speed_factor},"
-                f"crop=in_w*{zoom_factor}:in_h*{zoom_factor}:in_w*{x_offset}:in_h*{y_offset},"
-                f"scale=1080:1920:force_original_aspect_ratio=increase,"
-                f"crop=1080:1920,setsar=1,"
-                f"eq=contrast={contrast}:brightness={brightness}:saturation={saturation}:gamma={gamma},"
-                f"noise=c0s=1:c0f=u[base];"
-                f"[base][1:v]overlay=0:0:shortest=1[outv]"
-            )
-
-            # 3. Dynamic per-account audio tempo, pitch dithering & 48kHz resampling
-            pitch_rate = 44100 + ((account_index % 7) - 3) * 35
-            audio_filter = (
-                f"atrim=start={trim_start},asetpts=PTS-STARTPTS,"
-                f"atempo={speed_factor},aresample=48000,asetrate={pitch_rate},aresample=48000"
-            )
-
-            # 4. Permanent Pinned Mobile Device Profile & Realistic Past Creation Timestamp
-            account_handle = getattr(channel, "handle", "") or credit_handle or ""
-            meta_args = AntiShadowbanEngine.get_metadata_args(account_handle, account_index)
-
-            cmd = [
-                "ffmpeg", "-y",
-                "-i", str(input_path),
-                "-loop", "1", "-i", str(overlay_png),
-                "-filter_complex", filter_complex,
-                "-map", "[outv]", "-map", "0:a?",
-                "-filter:a", audio_filter,
-                "-c:a", "aac", "-b:a", "192k",
-                "-pix_fmt", "yuv420p",
-                "-movflags", "+use_metadata_tags+faststart",
-                "-shortest"
-            ] + self._vcodec_args() + meta_args + [str(output_path)]
-
-            logger.info(f"Rendering viral transformed reel with GPU NVENC: {output_filename}")
-            res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=60)
-            if res.returncode != 0 or not output_path.exists():
-                logger.warning(f"FFmpeg viral transform with audio filter returned {res.returncode}, trying fallback: {res.stderr[:200]}")
-                cmd_fallback = [
-                    "ffmpeg", "-y",
-                    "-i", str(input_path),
-                    "-loop", "1", "-i", str(overlay_png),
-                    "-filter_complex", filter_complex,
-                    "-map", "[outv]", "-map", "0:a?",
-                    "-c:a", "aac", "-b:a", "192k",
-                    "-pix_fmt", "yuv420p",
-                    "-movflags", "+use_metadata_tags+faststart",
-                    "-shortest"
-                ] + self._vcodec_args() + meta_args + [str(output_path)]
-                subprocess.run(cmd_fallback, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
-
-            return str(output_path) if output_path.exists() else str(input_path)
+            if input_path.resolve() != output_path.resolve():
+                shutil.copy2(str(input_path), str(output_path))
+            logger.info(f"Girls' Dance pure AS-IS passthrough (zero overlays/text/edits): {output_filename}")
+            return str(output_path)
         except Exception as e:
-            logger.error(f"build_viral_dance_reel error: {e}")
+            logger.error(f"build_viral_dance_reel passthrough error: {e}")
             return str(input_path)
-        finally:
-            if overlay_png.exists():
-                try:
-                    overlay_png.unlink()
-                except Exception:
-                    pass
 
 
