@@ -289,7 +289,7 @@
           <span>↻</span> Refresh
         </button>
 
-        <button onclick="switchTab('ingest')" class="h-8 px-3.5 bg-[#D97B3F] hover:bg-[#C86237] text-white font-semibold text-xs rounded-[6px] shadow-2xs flex items-center gap-1.5 transition focus:outline-hidden focus:ring-2 focus:ring-[#D97B3F]">
+        <button onclick="switchTab('ingest')" class="h-8 px-3.5 bg-[#D97B3F] hover:bg-[#C86237] text-white font-semibold text-xs rounded-[6px] shadow-2xs flex items-center gap-1.5 whitespace-nowrap shrink-0 transition focus:outline-hidden focus:ring-2 focus:ring-[#D97B3F]">
           <span>⚡</span> New Reel Fanout
         </button>
       </div>
@@ -748,7 +748,7 @@
                     Monthly Activity Archive Bar (Last 4 Periods)
                   </h3>
                   <span id="monthlyBarActiveSummary" class="text-[11px] font-black px-2.5 py-0.5 rounded-md bg-[#FAF3EC] text-[#9E441B] border border-[#E0D3C4] shadow-2xs font-mono">
-                    ● Active: November 2026 (1,310 Published • 91.2%)
+                    ● Live: December 2026 (0 Published)
                   </span>
                 </div>
                 <p class="text-[11px] text-[#44403C] font-medium mt-0.5">
@@ -758,8 +758,8 @@
             </div>
 
             <div class="flex items-center gap-2 self-start sm:self-auto shrink-0">
-              <div class="hidden md:flex items-center gap-1 text-[10px] font-extrabold text-[#44403C] bg-[#FAF8F5] border border-[#D1C7BA] px-2.5 py-1 rounded-md">
-                <span>Nov</span><span>•</span><span>Oct</span><span>•</span><span>Sep</span><span>•</span><span>All</span>
+              <div id="monthlyBarPeriodStrip" class="hidden md:flex items-center gap-1 text-[10px] font-extrabold text-[#44403C] bg-[#FAF8F5] border border-[#D1C7BA] px-2.5 py-1 rounded-md">
+                <span>Dec</span><span>•</span><span>Live</span><span>•</span><span>All</span>
               </div>
               <span id="monthlyArchiveToggleLabel" class="px-3 py-1.5 rounded-md bg-[#FAF8F5] group-hover:bg-[#FAF3EC] border border-[#D1C7BA] group-hover:border-[#C86237] text-[#1C1917] group-hover:text-[#C86237] text-xs font-extrabold flex items-center gap-1.5 shadow-2xs transition-all">
                 <span id="monthlyArchiveToggleText">Slide Down Activity</span>
@@ -794,7 +794,7 @@
                 <span class="text-xs sm:text-sm font-extrabold text-[#1C1917] flex items-center gap-1.5">
                   <span>📊</span> Monthly Performance KPI Summary
                 </span>
-                <span id="monthlyStateActiveBadge" class="text-[11px] font-black px-2.5 py-0.5 bg-[#FAF3EC] text-[#9E441B] border border-[#E0D3C4] rounded-md shadow-2xs">November 2026</span>
+                <span id="monthlyStateActiveBadge" class="text-[11px] font-black px-2.5 py-0.5 bg-[#FAF3EC] text-[#9E441B] border border-[#E0D3C4] rounded-md shadow-2xs">December 2026</span>
               </div>
               <p class="text-[11px] text-[#44403C] font-medium mt-0.5">Core monthly metrics: Reels Published, Active Accounts, Active Niches, and Broadcast Attempts for the selected period.</p>
             </div>
@@ -803,9 +803,7 @@
             <div class="flex items-center gap-2 shrink-0">
               <label class="text-[10px] font-extrabold text-[#292524] uppercase tracking-wider whitespace-nowrap">Period:</label>
               <select id="monthlyStateSelector" onchange="onMonthlyStatePeriodChange()" class="h-8.5 bg-[#FAF8F5] border border-[#D1C7BA] rounded-md px-3 text-xs font-bold text-[#1C1917] focus:outline-hidden focus:border-[#C86237] focus:ring-1 focus:ring-[#C86237]/30 transition cursor-pointer shadow-2xs">
-                <option value="2026-11">November 2026 (Current)</option>
-                <option value="2026-10">October 2026 (Last Month)</option>
-                <option value="2026-09">September 2026</option>
+                <option value="2026-12">December 2026 (Current)</option>
                 <option value="all">All Stored Records</option>
               </select>
             </div>
@@ -1203,10 +1201,10 @@
             </div>
             <div class="min-w-0">
               <div class="flex items-center gap-2">
-                <h2 id="podTitle" class="text-base font-black text-[#1C1917] tracking-tight truncate">Information &amp; Infotainment</h2>
-                <span id="podIdBadge" class="hidden">ID: information</span>
+                <h2 id="podTitle" class="text-base font-black text-[#1C1917] tracking-tight truncate">Cult Information</h2>
+                <span id="podIdBadge" class="hidden">ID: ai_tech</span>
               </div>
-              <p id="podDesc" class="text-xs text-[#57534E] font-medium truncate mt-0.5">Viral educational facts, curious knowledge &amp; deep phenomena</p>
+              <p id="podDesc" class="text-xs text-[#57534E] font-medium truncate mt-0.5">Tech, AI &amp; breaking news pod (Informative Cult Electric Lime template)</p>
             </div>
           </div>
 
@@ -1214,12 +1212,12 @@
           <div class="inline-flex items-center divide-x divide-[#E2D9CC] rounded-xl bg-white/95 border border-[#D1C7BA] shadow-[0_2px_8px_rgba(28,25,23,0.05)] overflow-hidden shrink-0">
             <div class="px-4 py-2 flex items-center gap-2.5">
               <span class="w-2 h-2 rounded-full bg-[#C86237] shrink-0"></span>
-              <span id="podSrcCount" class="text-lg font-black text-[#C86237] font-mono leading-none">7</span>
+              <span id="podSrcCount" class="text-lg font-black text-[#C86237] font-mono leading-none">0</span>
               <span class="text-[11px] font-bold text-[#44403C] whitespace-nowrap">Sources</span>
             </div>
             <div class="px-4 py-2 flex items-center gap-2.5 bg-[#FAF8F5]/60">
               <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-              <span id="podDestCount" class="text-lg font-black text-[#1C1917] font-mono leading-none">10</span>
+              <span id="podDestCount" class="text-lg font-black text-[#1C1917] font-mono leading-none">0</span>
               <span class="text-[11px] font-bold text-[#44403C] whitespace-nowrap">Connected Pages</span>
             </div>
           </div>
@@ -1457,14 +1455,14 @@
           <!-- Column 3: Destination Pages (4 cols) -->
           <div class="lg:col-span-4 flex flex-col">
             <div class="cloud-card rounded-lg p-4 space-y-3 flex flex-col h-[705px]">
-              <div class="flex justify-between items-start border-b border-[#E6E0D6] pb-2 flex-shrink-0">
-                <div>
-                  <h4 class="text-[11px] font-black uppercase text-[#1C1917] tracking-wider flex items-center gap-1">
-                    <span>👥</span> 3. Connected Pages (<span id="podPageCountHeader">10</span>)
+              <div class="flex justify-between items-start gap-2 border-b border-[#E6E0D6] pb-2 flex-shrink-0 flex-wrap">
+                <div class="min-w-0">
+                  <h4 class="text-[11px] font-black uppercase text-[#1C1917] tracking-wider flex items-center gap-1 whitespace-nowrap">
+                    <span>👥</span> 3. Connected Pages (<span id="podPageCountHeader">0</span>)
                   </h4>
                   <p class="text-[10px] text-[#78716C]">Receiving accounts</p>
                 </div>
-                <div class="flex items-center gap-1 text-[11px] font-bold whitespace-nowrap">
+                <div class="flex items-center gap-1 text-[10px] font-bold whitespace-nowrap shrink-0">
                   <button onclick="openBulkAddAccountsModal()" class="text-[#C86237] hover:underline px-1 py-0.5 cursor-pointer">+ Bulk</button>
                   <span class="text-[#D6CEBF]">|</span>
                   <button onclick="openAddAccountModal()" class="text-[#1C1917] hover:underline px-1 py-0.5 cursor-pointer">+ Single</button>
@@ -3348,6 +3346,7 @@
               <input id="apifyNewerThanInput" type="text" value="2 days" class="w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-md px-3 py-1.5 text-xs font-mono text-[#1C1917]">
             </div>
             <div class="md:col-span-2">
+              <label class="block text-[10px] font-bold text-[#78716C] uppercase tracking-wider mb-1">Monthly Budget</label>
               <div id="apifyBudgetReadout" class="bg-[#FAF8F5] border border-[#E8DCD1] rounded-md px-3 py-1.5 text-[11px] font-mono text-[#1C1917]">$0.00 / $5.00</div>
             </div>
           </div>
@@ -3852,7 +3851,7 @@
     let globalAccounts = [];
     let globalSources = [];
     let globalNiches = [];
-    let currentNicheId = "information";
+    let currentNicheId = "ai_tech";
     let currentCluster = null;
     let discoveredAccountsCache = [];
     var currentSchedulerNiche = "__ALL__";
@@ -4485,6 +4484,11 @@
 
       if (!monthly || !monthly.length) {
         container.innerHTML = `<div class="text-xs text-[#78716C] p-3 text-center">No monthly records found yet.</div>`;
+        const badgeEl = document.getElementById("monthlyBarActiveSummary");
+        if (badgeEl) {
+          const curMonth = new Date().toLocaleString("en-US", { month: "long", year: "numeric" });
+          badgeEl.innerText = `● Live: ${curMonth} (0 Published)`;
+        }
         return;
       }
 
