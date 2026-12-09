@@ -5641,6 +5641,7 @@
               <span class="text-sm shrink-0">📸</span>
               <div class="min-w-0">
                 <div class="font-bold text-xs text-[#1C1917] truncate">@${s.source_value}</div>
+                ${s.source_bio ? `<div class="text-[10px] text-[#57534E] truncate" title="${String(s.source_bio).replace(/"/g, '&quot;')}">${s.source_bio}</div>` : ''}
                 <div class="text-[10px] text-[#78716C] truncate">Last: ${s.last_scraped_post_id ? s.last_scraped_post_id.slice(0, 10) : 'Pending scan'}</div>
               </div>
             </div>

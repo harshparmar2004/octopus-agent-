@@ -617,7 +617,14 @@ class OctopusFanoutEngine:
         )
 
         # Base caption without account-specific CTA (CTA is interpolated per-account in broadcast_to_all_accounts)
-        if ai_caption_mode == "exact_cta" and original_caption:
+        if is_raw_passthrough_niche:
+            # For Girls' Dance: keep scraped original post caption cleanly; NEVER write text onto the video
+            base_caption = (
+                f"{original_caption}\n\nCredit: @{clean_handle}"
+                if original_caption
+                else f"Credit: @{clean_handle}"
+            )
+        elif ai_caption_mode == "exact_cta" and original_caption:
             base_caption = f"{original_caption}\n\nCredit: @{clean_handle}"
         else:
             base_caption = f"{enriched['full_caption']}\n\nCredit: @{clean_handle}"

@@ -114,7 +114,10 @@ def init_octopus_db():
         ("target_account_id", "TEXT"),
         ("auto_publish", "INTEGER DEFAULT 1"),
         ("last_scraped_post_id", "TEXT"),
-        ("niche_id", "TEXT")
+        ("niche_id", "TEXT"),
+        ("source_bio", "TEXT DEFAULT ''"),
+        ("source_full_name", "TEXT DEFAULT ''"),
+        ("source_followers", "INTEGER DEFAULT 0"),
     ]:
         try:
             cursor.execute(f"ALTER TABLE monitored_sources ADD COLUMN {col} {col_type}")
@@ -760,6 +763,30 @@ def clear_niche_sources(niche_id: str) -> int:
     conn.commit()
     conn.close()
     return deleted
+
+
+def update_source_profile_bio(handle: str, bio: str, full_name: str = "", followers: int = 0) -> int:
+    """Persists scraped Instagram profile bio metadata onto matching monitored_sources rows."""
+    clean = (handle or "").strip().lstrip("@").lower()
+    if not clean:
+        return 0
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        UPDATE monitored_sources
+           SET source_bio = ?,
+               source_full_name = CASE WHEN ? != '' THEN ? ELSE source_full_name END,
+               source_followers = CASE WHEN ? > 0 THEN ? ELSE source_followers END,
+               last_checked_at = CURRENT_TIMESTAMP
+         WHERE LOWER(REPLACE(source_value, '@', '')) = ?
+        """,
+        (bio or "", full_name or "", full_name or "", int(followers or 0), int(followers or 0), clean),
+    )
+    updated = cursor.rowcount
+    conn.commit()
+    conn.close()
+    return updated
 
 
 

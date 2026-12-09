@@ -485,20 +485,33 @@ class PeakTimeScheduler:
         ch = ChannelProfile(handle=primary.get("handle"), display_name=primary.get("display_name", name), niche=niche_id,
                             logo_filename=f"logo_{primary.get('id', niche_id)}.png", subreddits=[],
                             default_hashtags=tags_list, cta_link="")
+        from renderers.niche_templates import get_template_for_niche
+        niche_tpl = get_template_for_niche(niche_id)
+        is_raw_passthrough = (
+            getattr(niche_tpl, "render_profile", "") in ("raw_passthrough", "raw_full_bleed")
+            or getattr(niche_tpl, "id", "") == "girls_raw"
+        )
         orig_title = dl.get("title") or (candidate.get("caption") or "")[:60]
         orig_desc = dl.get("description") or candidate.get("caption") or ""
-        hook_formula = auto_cfg.get("hook_style") or "curiosity"
-        enriched = AIEnricher().generate_hook_and_caption(orig_title, orig_desc, ch, formula=hook_formula)
-        hook = (auto_cfg.get("custom_headline") or "").strip() or enriched.get("hook_text", orig_title)
         credit = candidate.get("source_handle", "")
         cta_tpl = auto_cfg.get("cta_template") or niche.get("cta_text") or f"Follow for daily {name}!"
         cta_rendered = cta_tpl.replace("@{handle}", primary.get("handle", "")).replace("{handle}", primary.get("handle", "").lstrip("@")).replace("@{destination_account}", primary.get("handle", ""))
-        hashtags_block = str(raw_tags).strip() or enriched.get("hashtags", "")
         include_attr = auto_cfg.get("include_attribution", True)
         credit_line = f"\n\nCredit: @{credit}" if (include_attr and credit) else ""
-        full_caption = (f"{hook}\n\n{enriched.get('full_caption', '')}\n\n"
-                        f"{cta_rendered}\n\n"
-                        f"{hashtags_block}{credit_line}").strip()
+
+        if is_raw_passthrough:
+            # Pure AS-IS video passthrough (zero text written onto video); preserve scraped post caption
+            hook = ""
+            hashtags_block = str(raw_tags).strip()
+            full_caption = "\n\n".join(p for p in (orig_desc.strip(), cta_rendered.strip(), hashtags_block) if p) + credit_line
+        else:
+            hook_formula = auto_cfg.get("hook_style") or "curiosity"
+            enriched = AIEnricher().generate_hook_and_caption(orig_title, orig_desc, ch, formula=hook_formula)
+            hook = (auto_cfg.get("custom_headline") or "").strip() or enriched.get("hook_text", orig_title)
+            hashtags_block = str(raw_tags).strip() or enriched.get("hashtags", "")
+            full_caption = (f"{hook}\n\n{enriched.get('full_caption', '')}\n\n"
+                            f"{cta_rendered}\n\n"
+                            f"{hashtags_block}{credit_line}").strip()
         rendered_name = f"{task_id}.mp4"
         rendered = VideoCompositor().build_reel(raw_video_path=dl["filepath"], hook_text=hook, channel=ch,
                                                 output_filename=rendered_name, credit_handle=credit if include_attr else None)

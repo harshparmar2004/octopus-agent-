@@ -230,3 +230,66 @@ def test_girls_dance_niche_posts_raw_video_as_is_with_zero_text_or_edits(tmp_pat
         assert out_path and Path(out_path).exists()
         assert Path(out_path).read_bytes() == raw_bytes
 
+
+def test_apify_scrapes_and_persists_creator_bio_alongside_posts(tmp_path, monkeypatch):
+    """Apify scrapes creator profile bios (resultsType=details), caches them 24h, and saves to monitored_sources.source_bio."""
+    init_octopus_db()
+    niche_id = f"test_bio_{uuid.uuid4().hex[:5]}"
+    monkeypatch.setattr(settings, "APIFY_TOKEN", "apify_api_test_bio_token_123456")
+
+    try:
+        create_or_update_niche({"id": niche_id, "name": "Test Bio Niche", "description": "Test"})
+        bulk_add_sources_to_niche(niche_id, ["@dancer_real_handle"])
+
+        from scrapers.apify_harvester import (
+            ApifyBatchedHarvester,
+            ApifyMediaCDNCache,
+            ApifyProfileBioCache,
+            ApifyBudgetTracker,
+        )
+
+        harvester = ApifyBatchedHarvester(
+            token=settings.APIFY_TOKEN,
+            cache=ApifyMediaCDNCache(cache_path=tmp_path / "media_cache.json"),
+            budget=ApifyBudgetTracker(state_path=tmp_path / "bio_budget.json", monthly_cap_usd=5.0),
+        )
+        harvester.bio_cache = ApifyProfileBioCache(cache_path=tmp_path / "bio_cache.json")
+
+        calls = []
+
+        def fake_post(url, params=None, json=None, timeout=None):
+            calls.append(json)
+            resp = MagicMock()
+            resp.status_code = 200
+            if json.get("resultsType") == "details":
+                resp.json.return_value = [{
+                    "username": "dancer_real_handle",
+                    "fullName": "Aarohi Dance Official",
+                    "biography": "Mumbai dancer • Bookings: hello@example.com",
+                    "followersCount": 145000,
+                    "verified": False,
+                }]
+            else:
+                resp.json.return_value = _fake_apify_items(["dancer_real_handle"])
+            return resp
+
+        with patch("scrapers.apify_harvester.requests.post", side_effect=fake_post):
+            scan1 = harvester.scan_handles_batched(["dancer_real_handle"], include_profile_bios=True)
+            assert scan1["status"] == "success"
+            assert len(calls) == 2  # 1 posts call + 1 details/bio call
+            assert scan1["profiles_bios"]["dancer_real_handle"]["biography"] == "Mumbai dancer • Bookings: hello@example.com"
+            assert scan1["items"][0]["ownerBio"] == "Mumbai dancer • Bookings: hello@example.com"
+
+            # Persisted directly on monitored_sources row in SQLite
+            srcs = get_niche_cluster(niche_id)["sources"]
+            assert srcs[0]["source_bio"] == "Mumbai dancer • Bookings: hello@example.com"
+            assert srcs[0]["source_followers"] == 145000
+
+            # Second scan uses 24h bio cache — ZERO extra Apify details calls!
+            scan2 = harvester.scan_handles_batched(["dancer_real_handle"], include_profile_bios=True)
+            assert len(calls) == 3  # Only 1 new posts call; bio served from 24h cache
+            assert scan2["items"][0]["ownerBio"] == "Mumbai dancer • Bookings: hello@example.com"
+    finally:
+        _cleanup_test_niche(niche_id)
+
+

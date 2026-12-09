@@ -31,6 +31,58 @@ APIFY_COST_PER_ITEM_USD = APIFY_RATE_PER_1000_USD / 1000.0
 DEFAULT_FREE_TIER_USD = 5.00
 DEFAULT_FREE_TIER_MAX_ITEMS = int(DEFAULT_FREE_TIER_USD / APIFY_COST_PER_ITEM_USD)  # 1,851 items/mo
 DEFAULT_CACHE_TTL_SECONDS = 4 * 3600  # 4 hours
+DEFAULT_BIO_CACHE_TTL_SECONDS = 24 * 3600  # 24 hours for creator profile bios
+
+
+class ApifyProfileBioCache:
+    """Zero-cost 24-hour JSON cache of scraped creator Instagram profile bios keyed by username."""
+
+    def __init__(self, cache_path: Optional[Path] = None, ttl_seconds: int = DEFAULT_BIO_CACHE_TTL_SECONDS):
+        self.cache_path = Path(cache_path or (settings.DATA_DIR / "apify_profile_bio_cache.json"))
+        self.ttl_seconds = ttl_seconds
+        self._lock = threading.RLock()
+        self.cache_path.parent.mkdir(parents=True, exist_ok=True)
+
+    def _load(self) -> Dict[str, Any]:
+        if not self.cache_path.exists():
+            return {}
+        try:
+            data = json.loads(self.cache_path.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else {}
+        except Exception:
+            return {}
+
+    def _save(self, data: Dict[str, Any]) -> None:
+        self.cache_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.cache_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        tmp.replace(self.cache_path)
+
+    def get(self, handle: str) -> Optional[Dict[str, Any]]:
+        key = (handle or "").strip().lstrip("@").lower()
+        if not key:
+            return None
+        now = time.time()
+        with self._lock:
+            entry = self._load().get(key)
+            if not entry or (now - float(entry.get("cached_at", 0))) >= self.ttl_seconds:
+                return None
+            return entry
+
+    def put_profiles(self, profiles: Dict[str, Dict[str, Any]]) -> int:
+        now = time.time()
+        with self._lock:
+            data = self._load()
+            data = {k: v for k, v in data.items() if (now - float(v.get("cached_at", 0))) < self.ttl_seconds}
+            stored = 0
+            for handle, info in profiles.items():
+                key = (handle or "").strip().lstrip("@").lower()
+                if not key:
+                    continue
+                data[key] = {**info, "username": key, "cached_at": now}
+                stored += 1
+            self._save(data)
+            return stored
 
 
 def _extract_username_from_url(url: str) -> str:
@@ -215,6 +267,7 @@ class ApifyBatchedHarvester:
         self.newer_than = str(newer_than if newer_than is not None else settings.APIFY_NEWER_THAN)
         self.skip_pinned = bool(skip_pinned if skip_pinned is not None else settings.APIFY_SKIP_PINNED)
         self.cache = cache or ApifyMediaCDNCache(ttl_seconds=settings.APIFY_CACHE_TTL_HOURS * 3600)
+        self.bio_cache = ApifyProfileBioCache()
         self.budget = budget or ApifyBudgetTracker(monthly_cap_usd=settings.APIFY_FREE_TIER_USD)
         self._telegram = telegram
 
@@ -314,10 +367,14 @@ class ApifyBatchedHarvester:
             "post_type": post_type,
             "media_type": "CAROUSEL_ALBUM" if post_type == "Sidecar" else ("VIDEO" if post_type == "Video" else "IMAGE"),
             "ownerUsername": owner,
+            "ownerFullName": str(raw.get("ownerFullName") or raw.get("fullName") or ""),
+            "ownerBio": str(raw.get("biography") or raw.get("ownerBio") or ""),
             "author": owner,
             "url": url,
             "permalink": url,
             "caption": str(raw.get("caption") or ""),
+            "hashtags": raw.get("hashtags") or [],
+            "mentions": raw.get("mentions") or [],
             "timestamp": str(raw.get("timestamp") or ""),
             "displayUrl": str(raw.get("displayUrl") or ""),
             "videoUrl": str(raw.get("videoUrl") or ""),
@@ -331,12 +388,91 @@ class ApifyBatchedHarvester:
             "source_type": "apify_batched",
         }
 
+    def scrape_profiles_bio_batched(self, handles: List[str]) -> Dict[str, Dict[str, Any]]:
+        """
+        Scrapes Instagram profile bios (`biography`, `fullName`, `followersCount`, `externalUrl`)
+        in ONE batched Apify `resultsType="details"` call for handles not already in the 24h bio cache,
+        and persists them to SQLite `monitored_sources`.
+        """
+        clean_handles = list(dict.fromkeys(
+            (str(h).strip().lstrip("@").lower()) for h in handles if str(h).strip()
+        ))
+        if not clean_handles:
+            return {}
+
+        resolved: Dict[str, Dict[str, Any]] = {}
+        missing: List[str] = []
+        for h in clean_handles:
+            cached = self.bio_cache.get(h)
+            if cached:
+                resolved[h] = cached
+            else:
+                missing.append(h)
+
+        if not missing or not self.is_configured:
+            return resolved
+
+        if not self.budget.can_spend(expected_items=len(missing)):
+            return resolved
+
+        payload = {
+            "directUrls": [f"https://www.instagram.com/{h}/" for h in missing],
+            "resultsType": "details",
+            "resultsLimit": 1,
+        }
+        url = f"{APIFY_SYNC_ENDPOINT}?token={self.token}&timeout=95"
+        try:
+            res = requests.post(url, json=payload, timeout=115)
+            if res.status_code != 200:
+                logger.warning(f"Apify profile bio scrape returned HTTP {res.status_code}")
+                return resolved
+            raw_profiles = res.json()
+            if not isinstance(raw_profiles, list):
+                return resolved
+
+            fresh: Dict[str, Dict[str, Any]] = {}
+            for p in raw_profiles:
+                if not isinstance(p, dict) or p.get("error"):
+                    continue
+                uname = str(p.get("username") or _extract_username_from_url(p.get("url") or p.get("inputUrl") or "")).strip().lstrip("@").lower()
+                if not uname:
+                    continue
+                info = {
+                    "username": uname,
+                    "fullName": str(p.get("fullName") or ""),
+                    "biography": str(p.get("biography") or ""),
+                    "followersCount": int(p.get("followersCount") or 0),
+                    "externalUrl": str(p.get("externalUrl") or ""),
+                    "isVerified": bool(p.get("verified") or p.get("isVerified") or False),
+                }
+                fresh[uname] = info
+                resolved[uname] = info
+                try:
+                    from storage.db import update_source_profile_bio
+                    update_source_profile_bio(
+                        uname,
+                        bio=info["biography"],
+                        full_name=info["fullName"],
+                        followers=info["followersCount"],
+                    )
+                except Exception as db_exc:
+                    logger.debug(f"Could not persist bio for @{uname}: {db_exc}")
+
+            if fresh:
+                self.bio_cache.put_profiles(fresh)
+                self.budget.record_usage(len(fresh))
+        except Exception as exc:
+            logger.warning(f"Apify profile bio batch scrape error: {exc}")
+
+        return resolved
+
     def scan_handles_batched(
         self,
         handles: List[str],
         results_limit: Optional[int] = None,
         newer_than: Optional[str] = None,
         skip_pinned: Optional[bool] = None,
+        include_profile_bios: bool = True,
     ) -> Dict[str, Any]:
         """
         Fires ONE single-run batched Apify API request across all handles,
@@ -407,9 +543,20 @@ class ApifyBatchedHarvester:
         budget_status = self.budget.record_usage(len(normalized))
         cost_usd = round(len(normalized) * APIFY_COST_PER_ITEM_USD, 4)
 
+        profiles_bios: Dict[str, Dict[str, Any]] = {}
+        if include_profile_bios and hasattr(self, "bio_cache") and self.bio_cache is not None:
+            profiles_bios = self.scrape_profiles_bio_batched(handles)
+            for item in normalized:
+                p_info = profiles_bios.get(item.get("ownerUsername", "").lower())
+                if p_info:
+                    item["ownerBio"] = p_info.get("biography", "") or item.get("ownerBio", "")
+                    item["ownerFullName"] = p_info.get("fullName", "") or item.get("ownerFullName", "")
+                    item["ownerFollowers"] = p_info.get("followersCount", 0)
+            budget_status = self.budget.status()
+
         logger.info(
             f"Apify batched scan finished: {len(payload['directUrls'])} handles -> "
-            f"{len(normalized)} items (${cost_usd:.4f}, cached={cached_count})."
+            f"{len(normalized)} items, {len(profiles_bios)} profile bio(s) (${cost_usd:.4f}, cached={cached_count})."
         )
         return {
             "status": "success",
@@ -420,6 +567,7 @@ class ApifyBatchedHarvester:
             "budget": budget_status,
             "grouped": grouped,
             "items": normalized,
+            "profiles_bios": profiles_bios,
         }
 
     def fetch_single_post(self, post_url: str) -> Optional[Dict[str, Any]]:
