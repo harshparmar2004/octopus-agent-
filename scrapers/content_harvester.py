@@ -119,3 +119,122 @@ class ContentHarvester:
         except Exception as e:
             logger.error(f"Failed to download video from {source_url}: {e}")
             return None
+
+    def _stream_cdn_file(self, url: str, dest: Path, timeout: int = 30) -> Optional[Path]:
+        try:
+            with requests.get(url, headers=self.headers, stream=True, timeout=timeout) as r:
+                r.raise_for_status()
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                with open(dest, "wb") as f:
+                    for chunk in r.iter_content(chunk_size=65536):
+                        if chunk:
+                            f.write(chunk)
+            if dest.exists() and dest.stat().st_size > 1024:
+                return dest
+        except Exception as exc:
+            logger.warning(f"CDN stream download failed ({url[:60]}...): {exc}")
+        return None
+
+    def download_media_3tier(
+        self,
+        source_url: str,
+        custom_id: Optional[str] = None,
+        apify_harvester=None,
+    ) -> Optional[Dict]:
+        """
+        3-Tier Omni Media Downloader supporting Reels, Photos, and Multi-Slide Carousels:
+          Tier 1 ($0.00, ~2s): Zero-Cost Apify Media CDN Cache (parallel slide stream)
+          Tier 2: Multi-platform yt-dlp (Instagram, YouTube Shorts, Reddit, TikTok)
+          Tier 3: Cloud-Safe Apify Single-Post Fallback (resultsLimit=1, $0.0027)
+        """
+        from concurrent.futures import ThreadPoolExecutor
+        from scrapers.apify_harvester import ApifyBatchedHarvester, extract_shortcode_from_url
+
+        harvester = apify_harvester or ApifyBatchedHarvester()
+        cid = custom_id or extract_shortcode_from_url(source_url) or f"media_{abs(hash(source_url)) % 100000}"
+
+        def _materialize_from_item(item: Dict, tier_label: str) -> Optional[Dict]:
+            post_type = item.get("post_type", "Image")
+            if post_type == "Sidecar" and item.get("slides"):
+                slides_meta = item["slides"]
+
+                def _dl_slide(idx_slide):
+                    idx, s = idx_slide
+                    s_type = s.get("type", "image")
+                    ext = ".mp4" if s_type == "video" else ".jpg"
+                    dest = self.download_dir / f"{cid}_slide_{idx + 1:02d}{ext}"
+                    saved = self._stream_cdn_file(s.get("url", ""), dest)
+                    if saved:
+                        return {"index": idx, "type": s_type, "filepath": str(saved), "url": s.get("url", "")}
+                    return None
+
+                with ThreadPoolExecutor(max_workers=min(4, len(slides_meta))) as ex:
+                    results = list(ex.map(_dl_slide, enumerate(slides_meta)))
+                downloaded_slides = [r for r in results if r]
+                if downloaded_slides:
+                    return {
+                        "media_kind": "carousel",
+                        "tier": tier_label,
+                        "shortCode": item.get("shortCode", cid),
+                        "slides": downloaded_slides,
+                        "filepath": downloaded_slides[0]["filepath"],
+                        "title": (item.get("caption") or "")[:80],
+                        "description": item.get("caption") or "",
+                        "author": item.get("ownerUsername", ""),
+                        "source_url": source_url,
+                    }
+            elif post_type == "Video" and item.get("videoUrl"):
+                dest = self.download_dir / f"{cid}_raw.mp4"
+                saved = self._stream_cdn_file(item["videoUrl"], dest)
+                if saved:
+                    return {
+                        "media_kind": "reel",
+                        "tier": tier_label,
+                        "shortCode": item.get("shortCode", cid),
+                        "filepath": str(saved),
+                        "cover_url": item.get("displayUrl", ""),
+                        "title": (item.get("caption") or "")[:80],
+                        "description": item.get("caption") or "",
+                        "author": item.get("ownerUsername", ""),
+                        "source_url": source_url,
+                    }
+            elif item.get("displayUrl"):
+                dest = self.download_dir / f"{cid}_raw.jpg"
+                saved = self._stream_cdn_file(item["displayUrl"], dest)
+                if saved:
+                    return {
+                        "media_kind": "photo",
+                        "tier": tier_label,
+                        "shortCode": item.get("shortCode", cid),
+                        "filepath": str(saved),
+                        "slides": [{"index": 0, "type": "image", "filepath": str(saved), "url": item["displayUrl"]}],
+                        "title": (item.get("caption") or "")[:80],
+                        "description": item.get("caption") or "",
+                        "author": item.get("ownerUsername", ""),
+                        "source_url": source_url,
+                    }
+            return None
+
+        # Tier 1: Zero-Cost Apify CDN Cache
+        cached = harvester.cache.get(source_url)
+        if cached:
+            res = _materialize_from_item(cached, "tier1_cdn_cache")
+            if res:
+                return res
+
+        # Tier 2: yt-dlp (standard video download)
+        yt_res = self.download_video(source_url, custom_id=cid)
+        if yt_res and yt_res.get("filepath"):
+            yt_res["media_kind"] = "reel"
+            yt_res["tier"] = "tier2_ytdlp"
+            return yt_res
+
+        # Tier 3: Cloud-Safe Apify Single-Post Fallback ($0.0027)
+        if "instagram.com" in source_url and harvester.is_configured:
+            single = harvester.fetch_single_post(source_url)
+            if single:
+                res = _materialize_from_item(single, "tier3_apify_single")
+                if res:
+                    return res
+
+        return None

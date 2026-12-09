@@ -86,7 +86,47 @@ class HarvestWorker:
         start = time.time()
         cluster = get_niche_cluster(niche_id)
         sources = [s for s in cluster.get("sources", []) if s.get("source_type") == "instagram_handle"]
-        # Pick any live Meta-authenticated account in this niche (or any niche) for official Business Discovery API
+
+        # Primary Omni Flagship Backbone: Single-Run Batched Apify Engine (when APIFY_TOKEN is configured)
+        from scrapers.apify_harvester import ApifyBatchedHarvester
+        apify = ApifyBatchedHarvester()
+        if sources and apify.is_configured:
+            handles = [(s.get("source_value") or "").strip().lstrip("@").lower() for s in sources]
+            handles = [h for h in handles if h][: self.max_sources_per_cycle]
+            scan = apify.scan_handles_batched(handles)
+            found: List[Dict[str, Any]] = []
+            for it in scan.get("items", []):
+                if is_source_already_scraped(it["url"]):
+                    continue
+                ts = from_iso(it.get("timestamp"))
+                found.append({
+                    "niche_id": niche_id,
+                    "source_handle": it.get("ownerUsername", ""),
+                    "shortcode": it["shortCode"],
+                    "permalink": it["url"],
+                    "caption": it.get("caption", ""),
+                    "posted_at": to_iso(ts) if ts else None,
+                    "like_count": it.get("likesCount"),
+                    "comments_count": it.get("commentsCount"),
+                    "view_count": it.get("videoViewCount"),
+                    "media_type": it.get("media_type", "VIDEO"),
+                })
+            for c in found:
+                upsert_candidate(c)
+            scored = self.scorer.score_niche(niche_id) if score else 0
+            report = {
+                "niche_id": niche_id,
+                "engine": "apify_batched",
+                "sources_scanned": len(handles),
+                "candidates_seen": len(found),
+                "candidates_scored": scored,
+                "apify_cost_usd": scan.get("cost_usd", 0.0),
+                "duration_seconds": round(time.time() - start, 2),
+            }
+            logger.info(f"[{niche_id}] Apify Batched Harvest: {report}")
+            return report
+
+        # Fallback: Official Meta Business Discovery API using live connected account token
         auth_accounts = cluster.get("accounts") or []
         if not auth_accounts:
             from storage.db import get_all_accounts

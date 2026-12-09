@@ -129,3 +129,95 @@ class OctopusSwarmCoordinator:
             self.telegram.send_text_message(msg)
 
         return swarm_report
+
+    def run_batched_apify_discovery(
+        self,
+        niche_ids: Optional[List[str]] = None,
+        enforce_pre_scan_gate: bool = True,
+        results_limit: Optional[int] = None,
+        newer_than: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """
+        Coordinator-Level Single-Run Batched Apify Engine (Omni Blueprint Section 3):
+        1. Collects sources ONLY from eligible Niche Pods passing the Pre-Scan Gate.
+        2. Fires ONE single batched Apify API request (resultsLimit=3, 2 days, skipPinnedPosts=True).
+        3. Normalizes & routes posts (Reels + Carousels + Photos) back to each pod's Candidate Pool.
+        """
+        from scrapers.apify_harvester import ApifyBatchedHarvester
+        from storage.scheduler_db import from_iso, to_iso, upsert_candidate
+        from scheduler.peak_scheduler import check_ist_pre_scan_gate
+
+        self.refresh_agents()
+        harvester = ApifyBatchedHarvester()
+        target_ids = niche_ids or list(self.active_agents.keys())
+
+        handle_to_niches: Dict[str, List[str]] = {}
+        eligible_pods: List[str] = []
+        skipped_pods: Dict[str, str] = {}
+
+        for nid in target_ids:
+            agent = self.active_agents.get(nid)
+            if not agent:
+                continue
+            if enforce_pre_scan_gate:
+                gate = check_ist_pre_scan_gate(account=None, niche_id=nid)
+                if not gate.get("eligible"):
+                    skipped_pods[nid] = gate.get("reason", "Pre-scan gate closed")
+                    continue
+            ig_handles = [
+                (s.get("source_value") or "").strip().lstrip("@").lower()
+                for s in agent.sources
+                if s.get("source_type") == "instagram_handle" and s.get("is_active", 1)
+            ]
+            ig_handles = [h for h in ig_handles if h]
+            if not ig_handles:
+                skipped_pods[nid] = "No active Instagram sources"
+                continue
+            eligible_pods.append(nid)
+            for h in ig_handles:
+                handle_to_niches.setdefault(h, []).append(nid)
+
+        if not handle_to_niches:
+            return {
+                "status": "skipped",
+                "eligible_pods": eligible_pods,
+                "skipped_pods": skipped_pods,
+                "items_routed": 0,
+                "cost_usd": 0.0,
+            }
+
+        scan = harvester.scan_handles_batched(
+            list(handle_to_niches.keys()),
+            results_limit=results_limit,
+            newer_than=newer_than,
+        )
+        routed_per_niche: Dict[str, int] = {nid: 0 for nid in eligible_pods}
+        for owner, items in (scan.get("grouped") or {}).items():
+            for nid in handle_to_niches.get(owner, []):
+                for it in items:
+                    ts = from_iso(it.get("timestamp"))
+                    upsert_candidate({
+                        "niche_id": nid,
+                        "source_handle": owner,
+                        "shortcode": it["shortCode"],
+                        "permalink": it["url"],
+                        "caption": it.get("caption", ""),
+                        "posted_at": to_iso(ts) if ts else None,
+                        "like_count": it.get("likesCount"),
+                        "comments_count": it.get("commentsCount"),
+                        "view_count": it.get("videoViewCount"),
+                        "media_type": it.get("media_type", "VIDEO"),
+                    })
+                    routed_per_niche[nid] = routed_per_niche.get(nid, 0) + 1
+
+        return {
+            "status": scan.get("status", "success"),
+            "eligible_pods": eligible_pods,
+            "skipped_pods": skipped_pods,
+            "handles_batched": len(handle_to_niches),
+            "items_routed": sum(routed_per_niche.values()),
+            "routed_per_niche": routed_per_niche,
+            "cost_usd": scan.get("cost_usd", 0.0),
+            "budget": scan.get("budget", harvester.budget.status()),
+            "cache": harvester.cache.stats(),
+        }

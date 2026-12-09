@@ -16,9 +16,15 @@ class ChannelProfile:
     subreddits: List[str] = field(default_factory=list)
     default_hashtags: List[str] = field(default_factory=list)
     cta_link: str = ""
-    brand_color: str = "#f97316"
+    brand_color: str = "#CCFF00"
     avatar_initials: str = "OC"
     profile_pic_url: Optional[str] = None
+    middle_brand_name: str = ""
+    logo_path: Optional[str] = None
+
+    def __post_init__(self):
+        if not self.middle_brand_name:
+            self.middle_brand_name = (self.display_name or self.handle.lstrip("@")).strip().upper()
 
 CHANNELS: Dict[str, ChannelProfile] = {
     "quantum": ChannelProfile(
@@ -53,6 +59,7 @@ CHANNELS: Dict[str, ChannelProfile] = {
 class Settings:
     BASE_DIR = BASE_DIR
     STORAGE_DIR = BASE_DIR / "storage"
+    DATA_DIR = BASE_DIR / "data"
     OUTPUT_DIR = BASE_DIR / "output"
     ASSETS_DIR = BASE_DIR / "assets"
     
@@ -83,7 +90,13 @@ class Settings:
     TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
     TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
     
-    # Proxy & Scraper Settings (Optional for High-Scale 500+ Account Instagram Scraping)
+    # Proxy & Scraper Settings (Apify Flagship Batched Engine + Free-Tier Controls)
+    APIFY_TOKEN = os.getenv("APIFY_TOKEN", "")
+    APIFY_RESULTS_PER_PAGE = int(os.getenv("APIFY_RESULTS_PER_PAGE", "3"))
+    APIFY_NEWER_THAN = os.getenv("APIFY_NEWER_THAN", "2 days")
+    APIFY_SKIP_PINNED = os.getenv("APIFY_SKIP_PINNED", "true").lower() in ("1", "true", "yes")
+    APIFY_FREE_TIER_USD = float(os.getenv("APIFY_FREE_TIER_USD", "5.0"))
+    APIFY_CACHE_TTL_HOURS = int(os.getenv("APIFY_CACHE_TTL_HOURS", "4"))
     SCRAPER_PROXY = os.getenv("SCRAPER_PROXY", "")
     INSTAGRAM_COOKIES_FILE = os.getenv("INSTAGRAM_COOKIES_FILE", "")
     INSTAGRAM_SESSION_ID = os.getenv("INSTAGRAM_SESSION_ID", "")

@@ -39,6 +39,129 @@ class AIEnricher:
             "trace": trace
         }
 
+    @staticmethod
+    def sanitize_source_caption(raw_text: str) -> str:
+        """
+        Omni Blueprint Section 7.1:
+        Strips leading glued competitor handles (e.g. 'evolving.aiI cannot...'),
+        @mentions, 'link in bio', newsletter/follow pleas, and engagement-bait CTAs.
+        """
+        if not raw_text:
+            return ""
+        text = str(raw_text).strip()
+        # Strip leading glued competitor handle like "evolving.aiI cannot..." or "technologyThe new..."
+        text = re.sub(r"^[a-z0-9._]{3,30}(?=[A-Z])", "", text).strip()
+        # Strip explicit @mentions
+        text = re.sub(r"@[A-Za-z0-9._]+", "", text)
+        # Remove lines containing promo / spam CTAs
+        spam_patterns = [
+            r"link\s+in\s+bio",
+            r"\bnewsletter\b",
+            r"follow\s+(us|now|for\s+more)",
+            r"drop\s+your\s+thoughts\s+below",
+            r"save\s+this\s+(reel|post)",
+            r"comment\s+.{0,25}\s+below",
+            r"never\s+come\s+across\s+this\s+page\s+again",
+            r"we\s+share\s+major\s+updates",
+            r"turn\s+on\s+post\s+notifications",
+        ]
+        clean_lines = []
+        for line in text.splitlines():
+            low = line.lower().strip()
+            if not low:
+                clean_lines.append("")
+                continue
+            if any(re.search(p, low) for p in spam_patterns):
+                continue
+            # Strip raw hashtag walls from competitor captions
+            if low.count("#") >= 3 and len(re.sub(r"#\w+", "", low).strip()) < 15:
+                continue
+            clean_lines.append(line.strip())
+        cleaned = re.sub(r"\n{3,}", "\n\n", "\n".join(clean_lines)).strip()
+        return cleaned
+
+    @staticmethod
+    def build_anti_spam_caption(
+        body_text: str,
+        account_handle: str,
+        niche_id: str = "ai_tech",
+        story_key: str = "",
+        topic_tags: Optional[List[str]] = None,
+    ) -> str:
+        """
+        Omni Blueprint Section 7 (Per-Niche Anti-Spam Copywriting Engine):
+          - Sanitizes competitor handles/mentions/spam CTAs
+          - Rotates across 4 natural niche-tailored follow lines hashed per post + account handle
+          - Max 5 hashtags total: 1 destination brand tag (#{clean_handle}) + 3-4 story-specific topic tags
+          - Safely clamps <= 2,150 chars preserving the trailing hashtag line
+        """
+        import hashlib
+
+        handle = account_handle.strip()
+        if not handle.startswith("@"):
+            handle = f"@{handle}"
+        clean_brand_tag = "#" + re.sub(r"[^a-z0-9]", "", handle.lstrip("@").lower())
+
+        clean_body = AIEnricher.sanitize_source_caption(body_text)
+        if not clean_body:
+            clean_body = "Breakthrough developments reshaping how modern technology works."
+
+        follow_rotations = {
+            "ai_tech": [
+                f"💡 Follow {handle} for daily mind-blowing tech, science, untold phenomena & deep knowledge.",
+                f"⚡ Follow {handle} to stay ahead on frontier AI, engineering breakthroughs & deep tech.",
+                f"🧠 Follow {handle} for concise daily briefings on artificial intelligence & future technology.",
+                f"🔬 Follow {handle} for verified deep-tech discoveries, AI research & emerging innovations.",
+            ],
+            "default": [
+                f"✨ Follow {handle} for curated daily insights and breakthroughs.",
+                f"⚡ Follow {handle} to stay ahead with high-signal daily updates.",
+                f"💡 Follow {handle} for daily deep dives and standout stories.",
+                f"🚀 Follow {handle} for fresh daily discoveries you won't want to miss.",
+            ],
+        }
+        pool = follow_rotations.get(niche_id, follow_rotations["default"])
+        seed = int(hashlib.sha256(f"{story_key}|{handle}|{clean_body[:40]}".encode("utf-8")).hexdigest()[:8], 16)
+        follow_line = pool[seed % len(pool)]
+
+        # Extract 3-4 fresh story-specific topic tags (max 5 total including 1 brand tag)
+        stop_words = {
+            "about", "after", "again", "against", "because", "before", "being", "between",
+            "could", "daily", "every", "first", "follow", "found", "great", "their", "there",
+            "these", "thing", "think", "those", "through", "today", "under", "using", "where",
+            "which", "while", "world", "would", "years", "people", "makes", "never",
+        }
+        chosen_tags: List[str] = [clean_brand_tag]
+        seen_tags = {clean_brand_tag.lower()}
+
+        candidate_tags: List[str] = []
+        if topic_tags:
+            candidate_tags.extend(topic_tags)
+        # Mine entities/keywords from clean_body
+        words = re.findall(r"\b[A-Za-z][A-Za-z0-9]{3,18}\b", clean_body)
+        for w in words:
+            wl = w.lower()
+            if wl not in stop_words:
+                candidate_tags.append(f"#{wl}")
+        # Niche fallback topic tags
+        candidate_tags.extend(["#ai", "#technology", "#futuretech", "#innovation"])
+
+        for tag in candidate_tags:
+            t_clean = "#" + re.sub(r"[^a-z0-9]", "", str(tag).lstrip("#").lower())
+            if len(t_clean) < 3 or t_clean in seen_tags:
+                continue
+            seen_tags.add(t_clean)
+            chosen_tags.append(t_clean)
+            if len(chosen_tags) >= 5:
+                break
+
+        hashtag_line = " ".join(chosen_tags[:5])
+        footer = f"\n\n{follow_line}\n\n{hashtag_line}"
+        max_body = max(100, 2150 - len(footer))
+        if len(clean_body) > max_body:
+            clean_body = clean_body[: max_body - 1].rstrip() + "…"
+        return f"{clean_body}{footer}"
+
     def _call_gemini(self, title: str, description: str, channel: ChannelProfile) -> Dict[str, Any]:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={self.api_key}"
         

@@ -109,8 +109,12 @@ class AccountRequest(BaseModel):
     ig_user_id: Optional[str] = ""
     access_token: Optional[str] = ""
     avatar_initials: Optional[str] = "OC"
-    brand_color: Optional[str] = "#f97316"
+    brand_color: Optional[str] = "#CCFF00"
     profile_pic_url: Optional[str] = None
+    middle_brand_name: Optional[str] = None
+    logo_path: Optional[str] = None
+    daily_quota: Optional[int] = 4
+    min_spacing_minutes: Optional[int] = 180
     is_active: Optional[int] = 1
 
 class BulkAccountsRequest(BaseModel):
@@ -1768,6 +1772,88 @@ def api_vision_batch_reskin_network(req: VisionBatchNetworkRequest):
         "status": "success",
         "batch": result
     }
+
+# ==============================================================================
+# OMNI FLAGSHIP TECH NICHE POD ENDPOINTS (Apify + Informative Cult + PDF/Story)
+# ==============================================================================
+class TechPodApifyScanRequest(BaseModel):
+    niche_ids: Optional[List[str]] = None
+    enforce_pre_scan_gate: bool = True
+    results_limit: int = 3
+    newer_than: str = "2 days"
+
+class TechPodOmniPublishRequest(BaseModel):
+    niche_id: str = "ai_tech"
+    raw_video_path: Optional[str] = None
+    slide_paths: Optional[List[str]] = None
+    hook_text: str = ""
+    base_caption: str = ""
+    account_ids: Optional[List[str]] = None
+    dry_run: bool = True
+    enforce_ist_gate: bool = True
+    export_pdf_carousel: bool = True
+    publish_companion_story: bool = True
+
+@app.get("/api/tech-pod/omni-status")
+def get_tech_pod_omni_status():
+    from scrapers.apify_harvester import ApifyBatchedHarvester
+    from scheduler.peak_scheduler import check_ist_pre_scan_gate
+    from renderers.niche_templates import get_template_for_niche
+
+    harvester = ApifyBatchedHarvester()
+    cluster = get_niche_cluster("ai_tech", allow_placeholders=True)
+    tpl = get_template_for_niche("ai_tech")
+    gate = check_ist_pre_scan_gate(account=None, niche_id="ai_tech")
+    return {
+        "status": "success",
+        "niche_id": "ai_tech",
+        "template": {
+            "id": tpl.id,
+            "highlight_color": tpl.highlight_color,
+            "card_background": tpl.card_background,
+            "render_profile": tpl.render_profile,
+        },
+        "apify": {
+            "configured": harvester.is_configured,
+            "results_limit": harvester.results_limit,
+            "newer_than": harvester.newer_than,
+            "skip_pinned": harvester.skip_pinned,
+            "budget": harvester.budget.status(),
+            "cdn_cache": harvester.cache.stats(),
+        },
+        "ist_gate": gate,
+        "sources_count": len(cluster.get("sources", [])),
+        "accounts_count": len(cluster.get("accounts", [])),
+    }
+
+@app.post("/api/tech-pod/apify-scan")
+def run_tech_pod_apify_scan(req: TechPodApifyScanRequest):
+    target_niches = req.niche_ids or ["ai_tech"]
+    res = swarm_coordinator.run_batched_apify_discovery(
+        niche_ids=target_niches,
+        enforce_pre_scan_gate=req.enforce_pre_scan_gate,
+        results_limit=req.results_limit,
+        newer_than=req.newer_than,
+    )
+    return {"status": "success", "scan": res}
+
+@app.post("/api/tech-pod/omni-publish")
+def run_tech_pod_omni_publish(req: TechPodOmniPublishRequest):
+    res = fanout_engine.execute_tech_pod_omni_publish(
+        niche_id=req.niche_id,
+        raw_video_path=req.raw_video_path,
+        slide_paths=req.slide_paths,
+        hook_text=req.hook_text,
+        base_caption=req.base_caption,
+        account_ids=req.account_ids,
+        dry_run=req.dry_run,
+        enforce_ist_gate=req.enforce_ist_gate,
+        export_pdf_carousel=req.export_pdf_carousel,
+        publish_companion_story=req.publish_companion_story,
+    )
+    if not res.get("success"):
+        raise HTTPException(status_code=400, detail=res.get("error", "Omni Tech Pod publish failed"))
+    return {"status": "success", "omni_publish": res}
 
 @app.get("/", response_class=HTMLResponse)
 def dashboard_ui():

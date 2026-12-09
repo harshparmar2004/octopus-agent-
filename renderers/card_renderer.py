@@ -29,30 +29,36 @@ class CardRenderer:
             self.font_serif_path = "C:/Windows/Fonts/timesbd.ttf"
 
     def _find_logo_path(self, channel: ChannelProfile) -> Optional[Path]:
-        """Looks for specific or master logo in assets and assets/logos directory."""
+        """
+        Strict per-account logo resolution (Zero-Leak Isolation Rule):
+        Only returns a logo belonging to THIS destination account — never leaks another
+        account's avatar (e.g. logo_cult_badge.png) onto unrelated pages.
+        """
         candidates = []
+        explicit_logo = getattr(channel, "logo_path", None)
+        if explicit_logo:
+            candidates.append(Path(explicit_logo))
         if getattr(channel, "logo_filename", None):
             candidates.append(self.assets_dir / channel.logo_filename)
             candidates.append(self.assets_dir / "logos" / channel.logo_filename)
-        
-        # Check by handle or display name
-        h_clean = channel.handle.lstrip("@").replace("octopus.", "").replace(".", "_")
+
+        # Match strictly by this account's own handle or display name
+        h_clean = channel.handle.lstrip("@").replace("octopus.", "").replace(".", "_").lower()
+        d_clean = (channel.display_name or "").lower().replace(" ", "_")
         candidates.append(self.assets_dir / f"logo_{h_clean}.png")
         candidates.append(self.assets_dir / "logos" / f"logo_{h_clean}.png")
-        candidates.append(self.assets_dir / f"logo_{channel.display_name.lower().replace(' ', '_')}.png")
-        candidates.append(self.assets_dir / "logos" / f"logo_{channel.display_name.lower().replace(' ', '_')}.png")
-        
-        # Cult Information branding
-        niche_val = getattr(channel, "niche", "").lower()
-        if "cult" in h_clean or "cult" in niche_val or "info" in niche_val or "ai_tech" in niche_val:
+        if d_clean:
+            candidates.append(self.assets_dir / f"logo_{d_clean}.png")
+            candidates.append(self.assets_dir / "logos" / f"logo_{d_clean}.png")
+
+        # Only resolve cult badge when THIS account itself is a Cult Information page
+        if "cult" in h_clean or "cult" in d_clean:
             candidates.append(self.assets_dir / "logos" / "logo_cult_badge.png")
             candidates.append(self.assets_dir / "logo_cult_badge.png")
             candidates.append(self.assets_dir / "logos" / "logo_cult_information.png")
 
-        candidates.append(self.assets_dir / "logo.png")
-        
         for cand in candidates:
-            if cand.exists():
+            if cand and cand.exists() and cand.is_file():
                 return cand
         return None
 
@@ -225,15 +231,15 @@ class CardRenderer:
         canvas = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
         draw = ImageDraw.Draw(canvas)
 
-        highlight_color = getattr(template, "highlight_color", "#C1F02A") or "#C1F02A"
+        highlight_color = getattr(template, "highlight_color", "#CCFF00") or "#CCFF00"
         if isinstance(highlight_color, str) and highlight_color.startswith("#"):
             hc_hex = highlight_color.lstrip("#")
             if len(hc_hex) == 6:
                 neon_color = tuple(int(hc_hex[i:i+2], 16) for i in (0, 2, 4)) + (255,)
             else:
-                neon_color = (193, 240, 42, 255)
+                neon_color = (204, 255, 0, 255)
         else:
-            neon_color = (193, 240, 42, 255)
+            neon_color = (204, 255, 0, 255)
 
         white_color = (255, 255, 255, 255)
 
@@ -281,23 +287,48 @@ class CardRenderer:
         header_h = max(440, y_text + headline_total_h + 30)
         draw.rectangle([0, 0, 1080, header_h], fill=(0, 0, 0, 255))
 
-        # 4. Centered Header Row: [Circular Badge] + @handle + [Verified Badge]
+        # 4. Centered Per-Account Header Row: [Unique Logo / Monogram] + MIDDLE BRAND NAME + @handle + [Verified Badge]
         badge_size = 76
         logo_path = self._find_logo_path(channel)
-        if not logo_path or not logo_path.exists():
-            logo_path = self.assets_dir / "logos" / "logo_cult_badge.png"
 
         badge_img = None
         if logo_path and logo_path.exists():
             try:
                 raw_badge = Image.open(logo_path).convert("RGBA")
                 badge_img = raw_badge.resize((badge_size, badge_size), Image.Resampling.LANCZOS)
+                mask = Image.new("L", (badge_size, badge_size), 0)
+                ImageDraw.Draw(mask).ellipse((0, 0, badge_size, badge_size), fill=255)
+                circ = Image.new("RGBA", (badge_size, badge_size), (0, 0, 0, 0))
+                circ.paste(badge_img, (0, 0), mask)
+                badge_img = circ
             except Exception:
                 badge_img = None
 
-        raw_handle = getattr(channel, "handle", "@cult_information") or "@cult_information"
+        raw_handle = getattr(channel, "handle", "") or "@tech.hub"
         handle_text = raw_handle if raw_handle.startswith("@") else f"@{raw_handle}"
-        
+        middle_brand = (
+            getattr(channel, "middle_brand_name", "")
+            or getattr(channel, "display_name", "")
+            or handle_text.lstrip("@")
+        ).strip().upper()
+        words = [w for w in middle_brand.replace("_", " ").replace(".", " ").split() if w]
+        acct_initials = (getattr(channel, "avatar_initials", "") or "").strip().upper()
+        if not acct_initials or acct_initials == "OC":
+            acct_initials = ("".join(w[0] for w in words[:2]) or middle_brand[:2] or "AI").upper()
+
+        # Render Top-Center Uppercase Middle Brand Name Crown Strip (Unique Per Destination Page)
+        try:
+            crown_font = ImageFont.truetype(self.font_black_path, 22)
+        except Exception:
+            crown_font = handle_font
+        cb = draw.textbbox((0, 0), middle_brand, font=crown_font)
+        cw, ch = cb[2] - cb[0], cb[3] - cb[1]
+        crown_y = max(36, row_y - 46)
+        crown_x = (1080 - cw) // 2
+        draw.line([(110, crown_y + ch // 2), (crown_x - 22, crown_y + ch // 2)], fill=neon_color, width=2)
+        draw.line([(crown_x + cw + 22, crown_y + ch // 2), (970, crown_y + ch // 2)], fill=neon_color, width=2)
+        draw.text((crown_x, crown_y), middle_brand, font=crown_font, fill=neon_color)
+
         h_bbox = draw.textbbox((0, 0), handle_text, font=handle_font)
         handle_w = h_bbox[2] - h_bbox[0]
         handle_h = h_bbox[3] - h_bbox[1]
@@ -309,12 +340,20 @@ class CardRenderer:
         total_row_w = badge_size + gap1 + handle_w + gap2 + verified_size
         start_x = (1080 - total_row_w) // 2
 
-        # Render Badge
+        # Render Account Logo or Dynamic Monogram Initials (ZERO hardcoded 'CULT' leaks)
         if badge_img:
             canvas.paste(badge_img, (start_x, row_y), badge_img)
+            draw.ellipse([start_x, row_y, start_x + badge_size, row_y + badge_size], outline=neon_color, width=3)
         else:
-            draw.ellipse([start_x, row_y, start_x + badge_size, row_y + badge_size], fill=(0, 0, 0, 255), outline=neon_color, width=4)
-            draw.text((start_x + 16, row_y + 20), "CULT", font=handle_font, fill=neon_color)
+            draw.ellipse([start_x, row_y, start_x + badge_size, row_y + badge_size], fill=(10, 10, 10, 255), outline=neon_color, width=4)
+            ib = draw.textbbox((0, 0), acct_initials, font=handle_font)
+            iw, ih = ib[2] - ib[0], ib[3] - ib[1]
+            draw.text(
+                (start_x + (badge_size - iw) // 2, row_y + (badge_size - ih) // 2 - ib[1] // 2),
+                acct_initials,
+                font=handle_font,
+                fill=neon_color,
+            )
 
         # Render Handle Text
         handle_x = start_x + badge_size + gap1
@@ -1124,6 +1163,136 @@ class CardRenderer:
                     text_y += line_h
 
         img.save(output_path, "PNG")
+        return output_path
+
+    def render_companion_story(
+        self,
+        media_image_path: Path,
+        channel: ChannelProfile,
+        output_path: Path,
+        template: Optional[NicheTemplate] = None,
+    ) -> Path:
+        """
+        Omni Blueprint Section 6.5: Concurrent Companion Story (1080x1920).
+        Gapless multi-ratio geometry (9:16, 4:5, 1:1, 16:9) + diffused template.highlight_color
+        Electric Lime (#CCFF00) aura + destination account header badge & uppercase middle_brand_name
+        (zero caption field).
+        """
+        tpl = template or get_template_for_niche(getattr(channel, "niche", "ai_tech") or "ai_tech")
+        accent = self._hex_to_rgb(getattr(tpl, "highlight_color", "#CCFF00"), (204, 255, 0))
+        canvas_w, canvas_h = 1080, 1920
+        canvas = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 255))
+
+        # 1. Diffused accent aura behind centered card
+        aura = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
+        adraw = ImageDraw.Draw(aura)
+        adraw.ellipse([80, 320, 1000, 1520], fill=accent + (52,))
+        aura = aura.filter(ImageFilter.GaussianBlur(radius=110))
+        canvas = Image.alpha_composite(canvas, aura)
+
+        # 2. Gapless multi-ratio media placement (9:16, 4:5, 1:1, 16:9)
+        if media_image_path and Path(media_image_path).exists():
+            with Image.open(media_image_path) as src_im:
+                src_rgb = src_im.convert("RGBA")
+                sw, sh = src_rgb.size
+                ratio = sw / max(1, sh)
+                if ratio <= 0.65:
+                    # 9:16 native: fill edge-to-edge cleanly
+                    scale = max(canvas_w / sw, canvas_h / sh)
+                    nw, nh = int(sw * scale), int(sh * scale)
+                    fitted = src_rgb.resize((nw, nh), Image.Resampling.LANCZOS)
+                    left = (nw - canvas_w) // 2
+                    top = (nh - canvas_h) // 2
+                    canvas.paste(fitted.crop((left, top, left + canvas_w, top + canvas_h)), (0, 0))
+                else:
+                    # 4:5, 1:1, or 16:9: crisp framed card centered with accent border
+                    target_w = 960
+                    target_h = min(1320, max(540, int(target_w / max(0.5, ratio))))
+                    fitted = src_rgb.resize((target_w, target_h), Image.Resampling.LANCZOS)
+                    fx = (canvas_w - target_w) // 2
+                    fy = (canvas_h - target_h) // 2 + 40
+                    # Accent frame glow
+                    draw_bg = ImageDraw.Draw(canvas)
+                    draw_bg.rounded_rectangle(
+                        [fx - 4, fy - 4, fx + target_w + 4, fy + target_h + 4],
+                        radius=28,
+                        outline=accent + (235,),
+                        width=4,
+                    )
+                    mask = Image.new("L", (target_w, target_h), 0)
+                    ImageDraw.Draw(mask).rounded_rectangle([0, 0, target_w, target_h], radius=24, fill=255)
+                    canvas.paste(fitted, (fx, fy), mask)
+
+        # 3. Destination Account Header Badge (Top Safe Area — zero caption field)
+        draw = ImageDraw.Draw(canvas)
+        handle = self._clean_handle(channel)
+        middle_brand = (
+            getattr(channel, "middle_brand_name", "")
+            or getattr(channel, "display_name", "")
+            or handle.lstrip("@")
+        ).strip().upper()
+        words = [w for w in middle_brand.split() if w]
+        initials = (getattr(channel, "avatar_initials", "") or "").strip().upper()
+        if not initials or initials == "OC":
+            initials = ("".join(w[0] for w in words[:2]) or middle_brand[:2] or "AI").upper()
+
+        f_brand = self._font(self.font_black_path, 28)
+        f_handle = self._font(self.font_bold_path, 22)
+        bw = draw.textlength(middle_brand, font=f_brand)
+        hw = draw.textlength(handle, font=f_handle)
+        pill_w = min(920, int(max(bw, hw)) + 140)
+        pill_h = 92
+        px0 = (canvas_w - pill_w) // 2
+        py0 = 128
+
+        draw.rounded_rectangle(
+            [px0, py0, px0 + pill_w, py0 + pill_h],
+            radius=46,
+            fill=(0, 0, 0, 220),
+            outline=accent + (245,),
+            width=3,
+        )
+
+        # Circular logo or dynamic monogram inside Story badge
+        logo_p = self._find_logo_path(channel)
+        av_size = 64
+        ax, ay = px0 + 18, py0 + (pill_h - av_size) // 2
+        if logo_p and logo_p.exists():
+            try:
+                li = Image.open(logo_p).convert("RGBA").resize((av_size, av_size), Image.Resampling.LANCZOS)
+                lm = Image.new("L", (av_size, av_size), 0)
+                ImageDraw.Draw(lm).ellipse((0, 0, av_size, av_size), fill=255)
+                canvas.paste(li, (ax, ay), lm)
+                draw.ellipse([ax, ay, ax + av_size, ay + av_size], outline=accent + (255,), width=2)
+            except Exception:
+                logo_p = None
+        if not logo_p:
+            draw.ellipse([ax, ay, ax + av_size, ay + av_size], fill=(12, 12, 12, 255), outline=accent + (255,), width=3)
+            f_init = self._font(self.font_black_path, 26)
+            draw.text((ax + av_size // 2, ay + av_size // 2), initials, font=f_init, fill=accent + (255,), anchor="mm")
+
+        tx = ax + av_size + 18
+        draw.text((tx, py0 + 18), middle_brand, font=f_brand, fill=accent + (255,))
+        draw.text((tx, py0 + 52), handle, font=f_handle, fill=(255, 255, 255, 235))
+
+        # Bottom subtle swipe-up/feed cue pill
+        f_cta = self._font(self.font_bold_path, 24)
+        cta_txt = f"NEW POST LIVE ON {handle}"
+        ctw = draw.textlength(cta_txt, font=f_cta)
+        cx0 = (canvas_w - int(ctw) - 56) // 2
+        cy0 = canvas_h - 210
+        draw.rounded_rectangle(
+            [cx0, cy0, cx0 + int(ctw) + 56, cy0 + 56],
+            radius=28,
+            fill=(0, 0, 0, 210),
+            outline=accent + (235,),
+            width=2,
+        )
+        draw.text((canvas_w // 2, cy0 + 28), cta_txt, font=f_cta, fill=(255, 255, 255, 245), anchor="mm")
+
+        output_path = Path(output_path)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        canvas.convert("RGB").save(output_path, format="JPEG", quality=93, optimize=True)
         return output_path
 
 

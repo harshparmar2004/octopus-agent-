@@ -87,11 +87,15 @@ class OctopusFanoutEngine:
         channel_profile = ChannelProfile(
             handle=account["handle"],
             display_name=account["display_name"],
-            niche=account["niche"],
+            niche=account.get("niche_id") or account["niche"],
             logo_filename=f"logo_{account['id']}.png",
             subreddits=[],
             default_hashtags=[],
-            cta_link="bit.ly/free-ai-newsletter"
+            cta_link="",
+            brand_color=account.get("brand_color") or getattr(template, "highlight_color", "#CCFF00"),
+            avatar_initials=account.get("avatar_initials") or "AI",
+            middle_brand_name=account.get("middle_brand_name") or str(account["display_name"]).upper(),
+            logo_path=account.get("logo_path"),
         )
         
         rendered_path = self.compositor.build_reel(
@@ -616,4 +620,202 @@ class OctopusFanoutEngine:
         broadcast_res["source_mode"] = source_mode
         broadcast_res["cta_template"] = effective_cta
         return broadcast_res
+
+    def execute_tech_pod_omni_publish(
+        self,
+        niche_id: str = "ai_tech",
+        raw_video_path: Optional[str] = None,
+        slide_paths: Optional[List[str]] = None,
+        hook_text: str = "",
+        base_caption: str = "",
+        account_ids: Optional[List[str]] = None,
+        dry_run: bool = True,
+        enforce_ist_gate: bool = True,
+        export_pdf_carousel: bool = True,
+        publish_companion_story: bool = True,
+    ) -> Dict[str, Any]:
+        """
+        Omni Flagship Blueprint End-to-End Tech Niche Pod Output Pipeline:
+        For EACH destination account in the Tech Niche Pod (ai_tech):
+          1. Enforces IST Peak Windows, Night Blackout (21:30-08:30 IST), 3h spacing & 4/day quota
+          2. Hardcodes Informative Cult template (Electric Lime #CCFF00 on matte black #000000)
+          3. Renders unique per-account branded Reel + 5-Rule Swapped Carousel & Swipeable PDF
+             + Concurrent 1080x1920 Companion Story using THAT account's own uppercase
+             middle_brand_name, @handle, and logo/monogram (zero brand leaks!)
+          4. Generates Anti-Spam caption (<= 5 hashtags, sanitized handles, rotated follow line)
+          5. Publishes Feed (Reel &/or Batch-4 Carousel) + Companion Story concurrently via
+             Meta Graph API v21.0 and sends an audible Telegram summary.
+        """
+        from renderers.carousel_brand_swapper import CarouselBrandSwapper
+        from scheduler.peak_scheduler import check_ist_pre_scan_gate
+
+        cluster = get_niche_cluster(niche_id, allow_placeholders=dry_run)
+        accounts = cluster.get("accounts", [])
+        if account_ids:
+            id_set = set(account_ids)
+            accounts = [a for a in accounts if a["id"] in id_set]
+        if not accounts:
+            return {"success": False, "error": f"No eligible destination accounts in {niche_id}.", "results": []}
+
+        template = get_template_for_niche("ai_tech")
+        swapper = CarouselBrandSwapper()
+        task_id = f"omni_{niche_id}_{uuid.uuid4().hex[:6]}"
+
+        insert_or_update_reel({
+            "id": task_id,
+            "source_url": raw_video_path or (slide_paths[0] if slide_paths else "omni_tech_pod"),
+            "original_title": hook_text or "Omni Tech Pod Dispatch",
+            "hook_text": hook_text,
+            "caption": base_caption,
+            "raw_video_path": raw_video_path or "",
+            "rendered_video_path": "",
+            "rendered_filename": "",
+            "status": "BROADCASTING",
+        })
+
+        account_results = []
+        skipped_accounts = []
+
+        for idx, acc in enumerate(accounts):
+            if enforce_ist_gate:
+                gate = check_ist_pre_scan_gate(account=acc, niche_id=niche_id, live_meta_check=not dry_run)
+                if not gate.get("eligible"):
+                    skipped_accounts.append({"account_id": acc["id"], "handle": acc["handle"], "reason": gate["reason"]})
+                    continue
+
+            middle_name = (acc.get("middle_brand_name") or acc.get("display_name") or acc["handle"].lstrip("@")).strip().upper()
+            channel_profile = ChannelProfile(
+                handle=acc["handle"],
+                display_name=acc["display_name"],
+                niche="ai_tech",
+                logo_filename=f"logo_{acc['id']}.png",
+                brand_color=template.highlight_color,
+                avatar_initials=acc.get("avatar_initials") or "AI",
+                middle_brand_name=middle_name,
+                logo_path=acc.get("logo_path"),
+            )
+
+            anti_spam_caption = AIEnricher.build_anti_spam_caption(
+                body_text=base_caption or hook_text,
+                account_handle=acc["handle"],
+                niche_id="ai_tech",
+                story_key=f"{task_id}_{acc['id']}",
+            )
+
+            # 1. Per-Account 5-Rule Carousel Swap + Swipeable PDF Carousel
+            carousel_out = None
+            if slide_paths:
+                carousel_out = swapper.process_carousel_for_account(
+                    slide_paths=slide_paths,
+                    account=acc,
+                    task_id=task_id,
+                    template=template,
+                    use_remote_vision=False,
+                    export_pdf=export_pdf_carousel,
+                )
+
+            # 2. Per-Account Branded 9:16 Reel (Informative Cult #CCFF00)
+            reel_path = None
+            if raw_video_path and Path(raw_video_path).exists():
+                reel_path = self.generate_account_customized_reel(
+                    raw_video_path=raw_video_path,
+                    hook_text=hook_text or "Breakthrough in AI Engineering",
+                    account=acc,
+                    task_id=task_id,
+                    account_index=idx,
+                )
+
+            # 3. Per-Account 1080x1920 Companion Story
+            story_path = None
+            if publish_companion_story:
+                story_src = None
+                if carousel_out and carousel_out.get("cover_slide_path"):
+                    story_src = Path(carousel_out["cover_slide_path"])
+                elif slide_paths and Path(slide_paths[0]).exists():
+                    story_src = Path(slide_paths[0])
+                story_dest = settings.OUTPUT_DIR / f"{task_id}_{acc['id']}_story.jpg"
+                story_path = str(self.card_renderer.render_companion_story(story_src, channel_profile, story_dest, template=template))
+
+            # 4. Concurrent Feed (Reel + Batch-4 Carousel) + Companion Story Publish
+            publisher = MetaReelsPublisher(ig_user_id=acc.get("ig_user_id"), access_token=acc.get("access_token"))
+            pub_futures = {}
+            with ThreadPoolExecutor(max_workers=3) as ex:
+                if reel_path:
+                    pub_futures["reel"] = ex.submit(
+                        publisher.publish_local_reel,
+                        local_video_path=reel_path,
+                        caption=anti_spam_caption,
+                        share_to_feed=True,
+                        auto_share_to_story=False,
+                        dry_run=dry_run,
+                    )
+                if carousel_out and carousel_out.get("slides") and len(carousel_out["slides"]) >= 2:
+                    slide_payloads = [
+                        {"type": "image", "url": f"{settings.PUBLIC_BASE_URL}/output/{s['filename']}"}
+                        for s in carousel_out["slides"]
+                    ]
+                    pub_futures["carousel"] = ex.submit(
+                        publisher.publish_carousel,
+                        slides=slide_payloads,
+                        caption=anti_spam_caption,
+                        dry_run=dry_run,
+                    )
+                if story_path:
+                    story_url = f"{settings.PUBLIC_BASE_URL}/output/{Path(story_path).name}"
+                    pub_futures["story"] = ex.submit(
+                        publisher.publish_photo_story,
+                        image_public_url=story_url,
+                        dry_run=dry_run,
+                    )
+                pub_results = {k: f.result() for k, f in pub_futures.items()}
+
+            primary_res = pub_results.get("reel") or pub_results.get("carousel") or pub_results.get("story") or {"success": False}
+            log_id = record_broadcast_log({
+                "reel_id": task_id,
+                "account_id": acc["id"],
+                "rendered_video_path": reel_path or (carousel_out["pdf_carousel_path"] if carousel_out else ""),
+                "rendered_filename": Path(reel_path).name if reel_path else (Path(carousel_out["pdf_carousel_path"]).name if carousel_out and carousel_out.get("pdf_carousel_path") else ""),
+                "status": "PUBLISHED" if primary_res.get("success") else "FAILED",
+                "instagram_media_id": primary_res.get("media_id") or primary_res.get("simulated_media_id"),
+                "instagram_post_url": primary_res.get("permalink"),
+                "error_message": primary_res.get("error"),
+                "published_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S") if primary_res.get("success") else None,
+            })
+
+            account_results.append({
+                "account_id": acc["id"],
+                "handle": acc["handle"],
+                "middle_brand_name": middle_name,
+                "log_id": log_id,
+                "caption": anti_spam_caption,
+                "reel_path": reel_path,
+                "story_path": story_path,
+                "carousel_slides": [s["filepath"] for s in (carousel_out.get("slides", []) if carousel_out else [])],
+                "pdf_carousel_path": carousel_out.get("pdf_carousel_path") if carousel_out else None,
+                "publish_results": pub_results,
+            })
+
+        try:
+            from bot.octopus_telegram_bot import OctopusTelegramBot
+            tg = OctopusTelegramBot()
+            if tg.is_configured() and account_results:
+                lines = [f"🐙 *OMNI TECH POD DISPATCH COMPLETE* (`{niche_id}` · {'DRY-RUN' if dry_run else 'LIVE'})"]
+                for r in account_results:
+                    feed_url = (r["publish_results"].get("reel") or r["publish_results"].get("carousel") or {}).get("permalink", "ready")
+                    story_url = (r["publish_results"].get("story") or {}).get("permalink", "ready")
+                    lines.append(f"• *{r['middle_brand_name']}* ({r['handle']}) — Feed: {feed_url} | Story: {story_url}")
+                tg.send_text_message("\n".join(lines), disable_notification=False)
+        except Exception as tg_exc:
+            logger.debug(f"Audible Telegram summary skipped: {tg_exc}")
+
+        return {
+            "success": True,
+            "task_id": task_id,
+            "niche_id": niche_id,
+            "template_id": "informative_cult",
+            "accent_color": template.highlight_color,
+            "published_accounts": len(account_results),
+            "skipped_accounts": skipped_accounts,
+            "results": account_results,
+        }
 

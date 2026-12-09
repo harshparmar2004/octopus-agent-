@@ -121,15 +121,25 @@ def init_octopus_db():
         except sqlite3.OperationalError:
             pass
 
-    try:
-        cursor.execute("ALTER TABLE accounts ADD COLUMN niche_id TEXT")
-    except sqlite3.OperationalError:
-        pass
+    for col, col_type in [
+        ("niche_id", "TEXT"),
+        ("profile_pic_url", "TEXT"),
+        ("middle_brand_name", "TEXT"),
+        ("logo_path", "TEXT"),
+        ("daily_quota", "INTEGER DEFAULT 4"),
+        ("min_spacing_minutes", "INTEGER DEFAULT 180"),
+    ]:
+        try:
+            cursor.execute(f"ALTER TABLE accounts ADD COLUMN {col} {col_type}")
+        except sqlite3.OperationalError:
+            pass
 
-    try:
-        cursor.execute("ALTER TABLE accounts ADD COLUMN profile_pic_url TEXT")
-    except sqlite3.OperationalError:
-        pass
+    # Backfill unique uppercase middle_brand_name per destination account where blank (zero hardcoded leaks)
+    cursor.execute("""
+        UPDATE accounts
+           SET middle_brand_name = UPPER(TRIM(COALESCE(NULLIF(display_name, ''), REPLACE(handle, '@', ''))))
+         WHERE middle_brand_name IS NULL OR TRIM(middle_brand_name) = ''
+    """)
 
     try:
         cursor.execute("ALTER TABLE niches ADD COLUMN automation_config TEXT")
@@ -139,6 +149,51 @@ def init_octopus_db():
         cursor.execute("ALTER TABLE niches ADD COLUMN template_id TEXT DEFAULT 'informative_cult'")
     except sqlite3.OperationalError:
         pass
+
+    # Lock Tech Niche Pod (ai_tech) to Informative Cult (Electric Lime #CCFF00 on Matte Black)
+    tech_auto_cfg = json.dumps({
+        "ingestion_engine": "apify_batched",
+        "apify_results_limit": 3,
+        "apify_newer_than": "2 days",
+        "apify_skip_pinned": True,
+        "apify_monthly_cap_usd": 5.0,
+        "cdn_cache_ttl_hours": 4,
+        "template_id": "informative_cult",
+        "accent_color": "#CCFF00",
+        "card_background": "#000000",
+        "carousel_brand_swapper": True,
+        "export_swipeable_pdf_carousel": True,
+        "concurrent_companion_story": True,
+        "anti_spam_captions": True,
+        "max_hashtags": 5,
+        "ist_peak_windows": ["08:30-11:30", "12:30-16:30", "17:00-21:30"],
+        "ist_night_blackout": "21:30-08:30",
+        "min_spacing_minutes": 180,
+        "daily_quota_per_account": 4,
+        "dual_lane_split": "2_carousels_2_reels",
+    })
+    cursor.execute("""
+        UPDATE niches
+           SET template_id = 'informative_cult',
+               brand_color = '#CCFF00',
+               automation_config = CASE
+                   WHEN automation_config IS NULL OR TRIM(automation_config) = '' THEN ?
+                   ELSE automation_config
+               END
+         WHERE id = 'ai_tech'
+    """, (tech_auto_cfg,))
+
+    # Ensure curated left-side Tech Niche Pod Apify sources exist on ai_tech
+    existing_tech_sources = cursor.execute(
+        "SELECT LOWER(REPLACE(source_value, '@', '')) FROM monitored_sources WHERE niche_id = 'ai_tech' AND source_type = 'instagram_handle'"
+    ).fetchall()
+    existing_set = {r[0] for r in existing_tech_sources if r[0]}
+    for handle in ("technology", "evolving.ai", "artificialintelligenceee", "theaifocus"):
+        if handle not in existing_set:
+            cursor.execute("""
+                INSERT INTO monitored_sources (source_type, source_value, category, target_account_id, niche_id, auto_publish, is_active)
+                VALUES ('instagram_handle', ?, 'ai_tech', 'ai_tech', 'ai_tech', 1, 1)
+            """, (handle,))
 
 
     # Ensure cute_aarohi_007 has niche_id populated
@@ -354,13 +409,24 @@ def add_or_update_account(account_data: Dict[str, Any]):
 
     data.setdefault("ig_user_id", None)
     data.setdefault("access_token", None)
-    data.setdefault("avatar_initials", "OC")
-    data.setdefault("brand_color", "#ea580c")
+    raw_disp = str(data.get("display_name") or data.get("handle", "OC")).strip()
+    words = [w for w in raw_disp.replace("@", "").replace("_", " ").replace(".", " ").split() if w]
+    default_initials = ("".join(w[0] for w in words[:2]) or raw_disp[:2] or "OC").upper()
+    data.setdefault("avatar_initials", default_initials)
+    data.setdefault("brand_color", "#CCFF00" if data.get("niche_id") == "ai_tech" else "#ea580c")
     data.setdefault("profile_pic_url", None)
+    data.setdefault("middle_brand_name", raw_disp.replace("@", "").upper())
+    if not str(data.get("middle_brand_name") or "").strip():
+        data["middle_brand_name"] = raw_disp.replace("@", "").upper()
+    else:
+        data["middle_brand_name"] = str(data["middle_brand_name"]).strip().upper()
+    data.setdefault("logo_path", None)
+    data.setdefault("daily_quota", 4)
+    data.setdefault("min_spacing_minutes", 180)
     data.setdefault("is_active", 1)
     cursor.execute("""
-        INSERT INTO accounts (id, handle, display_name, niche, niche_id, ig_user_id, access_token, avatar_initials, brand_color, profile_pic_url, is_active)
-        VALUES (:id, :handle, :display_name, :niche, :niche_id, :ig_user_id, :access_token, :avatar_initials, :brand_color, :profile_pic_url, :is_active)
+        INSERT INTO accounts (id, handle, display_name, niche, niche_id, ig_user_id, access_token, avatar_initials, brand_color, profile_pic_url, middle_brand_name, logo_path, daily_quota, min_spacing_minutes, is_active)
+        VALUES (:id, :handle, :display_name, :niche, :niche_id, :ig_user_id, :access_token, :avatar_initials, :brand_color, :profile_pic_url, :middle_brand_name, :logo_path, :daily_quota, :min_spacing_minutes, :is_active)
         ON CONFLICT(id) DO UPDATE SET
             handle = excluded.handle,
             display_name = excluded.display_name,
@@ -371,6 +437,10 @@ def add_or_update_account(account_data: Dict[str, Any]):
             avatar_initials = excluded.avatar_initials,
             brand_color = excluded.brand_color,
             profile_pic_url = COALESCE(excluded.profile_pic_url, accounts.profile_pic_url),
+            middle_brand_name = COALESCE(NULLIF(TRIM(excluded.middle_brand_name), ''), accounts.middle_brand_name),
+            logo_path = COALESCE(excluded.logo_path, accounts.logo_path),
+            daily_quota = COALESCE(excluded.daily_quota, accounts.daily_quota),
+            min_spacing_minutes = COALESCE(excluded.min_spacing_minutes, accounts.min_spacing_minutes),
             is_active = excluded.is_active
     """, data)
     conn.commit()

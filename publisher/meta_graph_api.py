@@ -382,6 +382,187 @@ class MetaReelsPublisher:
             raise RuntimeError(f"Failed to publish container: {data}")
         return data["id"]
 
+    def get_recent_published_timestamps(self, limit: int = 10) -> List[Any]:
+        """Fetches live /{ig_user_id}/media timestamps for the 3-hour spacing & 24h quota guard."""
+        from datetime import datetime, timezone
+        if not self.ig_user_id or not self.access_token:
+            return []
+        url = f"{self.base_url}/{self.ig_user_id}/media"
+        params = {"fields": "id,timestamp,media_type", "limit": int(limit), "access_token": self.access_token}
+        try:
+            res = requests.get(url, params=params, timeout=12)
+            if res.status_code != 200:
+                return []
+            out = []
+            for item in res.json().get("data", []):
+                ts_raw = str(item.get("timestamp") or "").strip()
+                if not ts_raw:
+                    continue
+                if len(ts_raw) > 5 and ts_raw[-5] in "+-" and ts_raw[-3] != ":":
+                    ts_raw = ts_raw[:-2] + ":" + ts_raw[-2:]
+                dt = datetime.fromisoformat(ts_raw.replace("Z", "+00:00"))
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+                out.append(dt.astimezone(timezone.utc))
+            return out
+        except Exception as exc:
+            logger.debug(f"Live media timestamp lookup error: {exc}")
+            return []
+
+    def publish_photo_story(
+        self,
+        image_public_url: str,
+        dry_run: bool = False,
+        on_progress: Optional[Callable[[str], None]] = None,
+    ) -> Dict[str, Any]:
+        """Publishes a 1080x1920 photo Companion Story (zero caption field)."""
+        if dry_run or not self.ig_user_id or not self.access_token:
+            if on_progress:
+                on_progress("story_simulated")
+            return {
+                "success": True,
+                "mode": "dry_run",
+                "media_id": f"sim_story_{int(time.time())}",
+                "permalink": f"https://www.instagram.com/stories/{self.ig_user_id or 'preview'}/",
+            }
+        try:
+            url = f"{self.base_url}/{self.ig_user_id}/media"
+            payload = {
+                "media_type": "STORIES",
+                "image_url": image_public_url,
+                "access_token": self.access_token,
+            }
+            res = requests.post(url, data=payload, timeout=30)
+            data = res.json()
+            if "id" not in data:
+                return {"success": False, "error": f"Story container error: {data}"}
+            cid = data["id"]
+            self._wait_until_ready(cid, max_retries=30, delay_seconds=2, on_progress=on_progress)
+            mid = self._publish_container(cid)
+            return {"success": True, "media_id": mid, "container_id": cid, "permalink": self._get_media_permalink(mid) or f"https://www.instagram.com/stories/{self.ig_user_id}/{mid}/"}
+        except Exception as exc:
+            return {"success": False, "error": str(exc)}
+
+    def _create_carousel_child_with_retry(self, slide: Dict[str, Any], max_attempts: int = 3) -> Dict[str, Any]:
+        """Creates one carousel child container with 3-attempt backoff on Meta 9004 / 2207052 transient errors."""
+        url = f"{self.base_url}/{self.ig_user_id}/media"
+        s_type = str(slide.get("type", "image")).lower()
+        media_url = slide.get("url") or slide.get("public_url") or ""
+        payload = {"is_carousel_item": "true", "access_token": self.access_token}
+        if s_type == "video":
+            payload["media_type"] = "VIDEO"
+            payload["video_url"] = media_url
+        else:
+            payload["image_url"] = media_url
+
+        last_err = ""
+        for attempt in range(max_attempts):
+            try:
+                res = requests.post(url, data=payload, timeout=30)
+                data = res.json()
+                if "id" in data:
+                    return {"id": data["id"], "type": s_type}
+                err_obj = data.get("error") or {}
+                code = err_obj.get("code")
+                subcode = err_obj.get("error_subcode")
+                last_err = str(data)
+                if code in (9004, 2207052) or subcode in (9004, 2207052) or res.status_code >= 500:
+                    time.sleep(1.5 * (attempt + 1))
+                    continue
+                break
+            except Exception as exc:
+                last_err = str(exc)
+                time.sleep(1.5 * (attempt + 1))
+        raise RuntimeError(f"Carousel child upload failed after {max_attempts} attempts: {last_err}")
+
+    def _wait_until_ready_tiered(self, container_id: str, max_attempts: int = 80) -> None:
+        """Tiered backoff polling (1.5s -> 2s -> 3s, max 80 attempts) per Omni Blueprint Section 8."""
+        url = f"{self.base_url}/{container_id}"
+        params = {"fields": "status_code,status", "access_token": self.access_token}
+        for attempt in range(max_attempts):
+            res = requests.get(url, params=params, timeout=15)
+            data = res.json()
+            status = str(data.get("status_code", "")).upper()
+            if status == "FINISHED":
+                return
+            if status in ("ERROR", "EXPIRED"):
+                raise RuntimeError(f"Carousel container failed: {data}")
+            delay = 1.5 if attempt < 15 else (2.0 if attempt < 40 else 3.0)
+            time.sleep(delay)
+        raise TimeoutError(f"Carousel container {container_id} timed out after {max_attempts} attempts.")
+
+    def publish_carousel(
+        self,
+        slides: List[Dict[str, Any]],
+        caption: str,
+        dry_run: bool = False,
+        on_progress: Optional[Callable[[str], None]] = None,
+    ) -> Dict[str, Any]:
+        """
+        Omni Blueprint Section 8: Parallel Batch-4 Meta Graph API v21.0 Carousel Publisher (2-10 slides).
+          - Uploads child containers in parallel batches of 4 preserving exact slide order
+          - 3-attempt backoff retry on Meta 9004 / 2207052 transient fetch errors
+          - Polls video child containers concurrently, then creates & polls parent CAROUSEL container
+        """
+        from concurrent.futures import ThreadPoolExecutor
+
+        if not slides or len(slides) < 2:
+            return {"success": False, "error": "Instagram Carousels require 2 to 10 slides."}
+        slides = slides[:10]
+
+        if dry_run or not self.ig_user_id or not self.access_token:
+            if on_progress:
+                on_progress("carousel_simulated")
+            return {
+                "success": True,
+                "mode": "dry_run",
+                "slides_count": len(slides),
+                "media_id": f"sim_carousel_{int(time.time())}",
+                "permalink": f"https://www.instagram.com/p/sim_{int(time.time())}/",
+            }
+
+        try:
+            ordered_children: List[Dict[str, Any]] = []
+            # Upload in parallel batches of 4 preserving exact slide order
+            for i in range(0, len(slides), 4):
+                batch = slides[i : i + 4]
+                with ThreadPoolExecutor(max_workers=min(4, len(batch))) as ex:
+                    batch_results = list(ex.map(self._create_carousel_child_with_retry, batch))
+                ordered_children.extend(batch_results)
+
+            # Poll all video child containers concurrently
+            video_ids = [c["id"] for c in ordered_children if c.get("type") == "video"]
+            if video_ids:
+                with ThreadPoolExecutor(max_workers=min(4, len(video_ids))) as ex:
+                    list(ex.map(self._wait_until_ready_tiered, video_ids))
+
+            # Create parent CAROUSEL container
+            url = f"{self.base_url}/{self.ig_user_id}/media"
+            parent_payload = {
+                "media_type": "CAROUSEL",
+                "children": ",".join(c["id"] for c in ordered_children),
+                "caption": caption,
+                "access_token": self.access_token,
+            }
+            res = requests.post(url, data=parent_payload, timeout=30)
+            pdata = res.json()
+            if "id" not in pdata:
+                raise RuntimeError(f"Failed to create parent CAROUSEL container: {pdata}")
+            parent_id = pdata["id"]
+            self._wait_until_ready_tiered(parent_id, max_attempts=80)
+            media_id = self._publish_container(parent_id)
+            permalink = self._get_media_permalink(media_id) or f"https://www.instagram.com/p/{media_id}/"
+            return {
+                "success": True,
+                "media_id": media_id,
+                "container_id": parent_id,
+                "slides_count": len(ordered_children),
+                "permalink": permalink,
+            }
+        except Exception as exc:
+            logger.error(f"Batch-4 Carousel publish failed: {exc}")
+            return {"success": False, "error": str(exc)}
+
     @classmethod
     def discover_instagram_accounts(cls, user_access_token: str, version: Optional[str] = None) -> List[Dict[str, Any]]:
         """

@@ -70,6 +70,115 @@ def compute_scheduled_for(niche_id: str, local_day: date, slot_time: str, tz_nam
     return (local_dt + timedelta(seconds=jitter)).astimezone(timezone.utc)
 
 
+# ---------------------------------------------------------------------------
+# Omni Flagship Blueprint Section 4: Per-Account IST Pre-Scan Gate
+# ---------------------------------------------------------------------------
+IST_PEAK_WINDOWS = [
+    ("morning_peak", 8 * 60 + 30, 11 * 60 + 30),         # 08:30 - 11:30 IST
+    ("lunch_afternoon_peak", 12 * 60 + 30, 16 * 60 + 30),# 12:30 - 16:30 IST
+    ("evening_prime_peak", 17 * 60 + 0, 21 * 60 + 30),   # 17:00 - 21:30 IST
+]
+DEFAULT_MIN_LIVE_SPACING_MINUTES = 180
+DEFAULT_SAFE_DAILY_QUOTA = 4
+
+
+def check_ist_pre_scan_gate(
+    account: Optional[Dict[str, Any]] = None,
+    niche_id: Optional[str] = None,
+    now_utc: Optional[datetime] = None,
+    tz_name: str = "Asia/Kolkata",
+    live_meta_check: bool = False,
+) -> Dict[str, Any]:
+    """
+    Enforces the Omni Flagship Blueprint Pre-Scan Gate BEFORE invoking Apify or Meta Graph API:
+      - Night Blackout: 21:30 - 08:30 IST -> 0 scans, 0 posts
+      - Off-Peak Gaps: 11:30 - 12:30 IST & 16:30 - 17:00 IST -> skip scan ($0.00 spent)
+      - Active Peak Windows: 08:30-11:30, 12:30-16:30, 17:00-21:30 IST
+      - Live Per-Account Spacing Guard: >= 180m (3h) since last live post & <= 4 posts / rolling 24h
+    """
+    now = now_utc or utcnow()
+    local_dt = now.astimezone(ZoneInfo(tz_name))
+    mins = local_dt.hour * 60 + local_dt.minute
+
+    # 1. Night Blackout (21:30 - 08:30 IST)
+    if mins >= (21 * 60 + 30) or mins < (8 * 60 + 30):
+        return {
+            "eligible": False,
+            "window": "night_blackout",
+            "local_time_ist": local_dt.strftime("%Y-%m-%d %H:%M IST"),
+            "reason": "Night Blackout active (21:30-08:30 IST) — 0 scans, 0 posts.",
+        }
+
+    # 2. Active Peak Window vs Off-Peak Gap (11:30-12:30 & 16:30-17:00 IST)
+    active_window = None
+    for w_name, start_m, end_m in IST_PEAK_WINDOWS:
+        if start_m <= mins < end_m:
+            active_window = w_name
+            break
+    if not active_window:
+        return {
+            "eligible": False,
+            "window": "off_peak_gap",
+            "local_time_ist": local_dt.strftime("%Y-%m-%d %H:%M IST"),
+            "reason": "Off-peak gap (11:30-12:30 or 16:30-17:00 IST) — skipping scan ($0.00 spent).",
+        }
+
+    # 3. Per-Account Live Spacing (>= 180 min) & 24h Quota Guard (<= 4 posts/24h default)
+    if account:
+        from storage.scheduler_db import count_account_posts_since, last_post_time
+        acc_id = account.get("id", "")
+        min_spacing = int(account.get("min_spacing_minutes") or DEFAULT_MIN_LIVE_SPACING_MINUTES)
+        daily_quota = int(account.get("daily_quota") or DEFAULT_SAFE_DAILY_QUOTA)
+
+        recent_timestamps: List[datetime] = []
+        if live_meta_check and account.get("ig_user_id") and account.get("access_token"):
+            try:
+                from publisher.meta_graph_api import MetaReelsPublisher
+                pub = MetaReelsPublisher(account.get("ig_user_id"), account.get("access_token"))
+                recent_timestamps.extend(pub.get_recent_published_timestamps(limit=10))
+            except Exception as exc:
+                logger.debug(f"Live Meta timestamp check skipped for {acc_id}: {exc}")
+
+        local_last = last_post_time(acc_id) if acc_id else None
+        if local_last:
+            recent_timestamps.append(local_last)
+
+        cutoff_24h = now - timedelta(hours=24)
+        local_count_24h = count_account_posts_since(acc_id, cutoff_24h) if acc_id else 0
+        meta_count_24h = sum(1 for ts in recent_timestamps if ts >= cutoff_24h)
+        posts_24h = max(local_count_24h, meta_count_24h)
+
+        if posts_24h >= daily_quota:
+            return {
+                "eligible": False,
+                "window": active_window,
+                "local_time_ist": local_dt.strftime("%Y-%m-%d %H:%M IST"),
+                "posts_24h": posts_24h,
+                "daily_quota": daily_quota,
+                "reason": f"Daily cap reached for {account.get('handle', acc_id)} ({posts_24h}/{daily_quota} posts in 24h).",
+            }
+
+        if recent_timestamps:
+            latest_ts = max(recent_timestamps)
+            elapsed_min = (now - latest_ts).total_seconds() / 60.0
+            if elapsed_min < min_spacing:
+                return {
+                    "eligible": False,
+                    "window": active_window,
+                    "local_time_ist": local_dt.strftime("%Y-%m-%d %H:%M IST"),
+                    "elapsed_minutes": round(elapsed_min, 1),
+                    "min_spacing_minutes": min_spacing,
+                    "reason": f"3h spacing guard active ({int(elapsed_min)}m < {min_spacing}m since last post).",
+                }
+
+    return {
+        "eligible": True,
+        "window": active_window,
+        "local_time_ist": local_dt.strftime("%Y-%m-%d %H:%M IST"),
+        "reason": f"Eligible inside {active_window} ({local_dt.strftime('%H:%M IST')}).",
+    }
+
+
 class PeakTimeScheduler:
     def __init__(self, dry_run: Optional[bool] = None, tz_name: str = "Asia/Kolkata",
                  scorer: Optional[ReelScorer] = None, harvest_worker: Optional[HarvestWorker] = None,
