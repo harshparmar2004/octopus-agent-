@@ -1,4 +1,5 @@
 import os
+import re
 import json
 import time
 import logging
@@ -395,31 +396,32 @@ Respond strictly with valid JSON schema:
                     "hashtags": template.default_hashtags
                 }
             else:
-                # Default educational format
+                # Default educational format — ALWAYS preserve real post title/description, never unrelated sample text
+                clean_title = re.sub(r"#\w+|@\w+|\s+", " ", str(title or "")).strip()
+                clean_desc_body = re.sub(r"#\w+|@\w+", "", str(description or "")).strip()
+                real_hook = clean_title if len(clean_title) >= 12 else (
+                    clean_desc_body.split("\n")[0][:110].strip() if clean_desc_body else template.sample_headline
+                )
+                desc_paras = [p.strip() for p in re.split(r"\n{2,}", clean_desc_body) if len(p.strip()) > 20]
+                if not desc_paras:
+                    desc_paras = [
+                        f"{real_hook}.",
+                        "Researchers and engineers are closely tracking how rapidly this shift is reshaping real-world systems and human oversight.",
+                    ]
                 parsed = {
-                    "hook_text": template.sample_headline,
-                    "caption_paragraphs": [
-                        f"When examining {title.lower() or 'this phenomenon'}, researchers discovered a fundamental principle that explains how these forces operate.",
-                        f"Under controlled observation, the interaction demonstrates intricate dynamics that conventional models frequently overlook.",
-                        f"This breakthrough offers compelling insights for future applications. Follow {channel_handle} for daily deep-dive breakdowns."
-                    ],
-                    "credit": "via original source / open archives",
-                    "hashtags": template.default_hashtags
+                    "hook_text": real_hook,
+                    "caption_paragraphs": desc_paras[:3],
+                    "credit": "via original source",
+                    "hashtags": template.default_hashtags[:5]
                 }
 
         latency_ms = int((time.time() - start) * 1000)
         paragraphs = parsed.get("caption_paragraphs", [])
         body = "\n\n".join(paragraphs)
         credit = parsed.get("credit", "via original source")
-        hashtags = " ".join(parsed.get("hashtags", template.default_hashtags))
+        hashtags = " ".join(parsed.get("hashtags", template.default_hashtags[:5]))
 
-        full_caption = (
-            f"{body}\n\n"
-            f"🔬 Credit: {credit}\n"
-            f"✨ Follow {channel_handle} for daily {niche.lower()} inspiration.\n"
-            f"💬 Share your thoughts in the comments below!\n\n"
-            f"{hashtags}"
-        )
+        full_caption = f"{body}\n\n{hashtags}".strip()
 
         trace = {
             "provider": provider,

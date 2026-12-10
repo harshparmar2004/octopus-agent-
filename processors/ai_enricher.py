@@ -57,8 +57,9 @@ class AIEnricher:
         spam_patterns = [
             r"link\s+in\s+bio",
             r"\bnewsletter\b",
-            r"follow\s+(us|now|for\s+more)",
+            r"follow\s+(us|now|for\s+more|for\s+daily)",
             r"drop\s+your\s+thoughts\s+below",
+            r"share\s+your\s+thoughts",
             r"save\s+this\s+(reel|post)",
             r"comment\s+.{0,25}\s+below",
             r"never\s+come\s+across\s+this\s+page\s+again",
