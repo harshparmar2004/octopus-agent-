@@ -195,6 +195,17 @@ class VideoCompositor:
             logger.info(f"Raw AS-IS passthrough (zero text/overlays/edits): {output_path.name}")
             return str(output_path)
 
+        # PART B.1: Clean Untouched Middle Video for Framed Standalone Reels
+        # NEVER run static single-frame image-patch overlays (brandSwapVideoSlide) before compositing!
+        # Only deterministic auto-crop of competitor letterbox headers/footers + clean moving video +
+        # 1080x1920 branded editorial top card (with OCR-sanitized headline preserving decimals, zero '*').
+        try:
+            from processors.ai_enricher import AIEnricher
+            if hook_text:
+                hook_text = AIEnricher.sanitize_ocr_headline(hook_text) or hook_text
+        except Exception:
+            pass
+
         # 0. Active middle video extraction / bounds detection
         effective_crop = crop_box
         if auto_crop_header and not effective_crop:

@@ -98,32 +98,39 @@ def select_proportional_power_words(headline: str, min_ratio: float = 0.32, max_
 def enforce_meta_aspect_ratio_rgb(rgb: np.ndarray) -> Tuple[np.ndarray, Dict[str, Any]]:
     """
     Clamps ANY Carousel/Feed image strictly inside Meta Graph API's allowed aspect ratio range:
-      min_ar = 4/5 (0.80, e.g., 1080x1350)  ..  max_ar = 1.91/1 (1.91, e.g., 1080x566)
-    Uses matte-black (#000000) padding — ZERO text cropping (fixes Instagram 3:4 1080x1440 Code 9004/2207052).
+      - Ultra-tall (ar < 0.80, e.g., Instagram 3:4 1080x1440 / 2048x2729):
+        pads left/right matte-black (#000000) and normalizes cleanly to exact 1080x1350 (4:5, ar=0.8000).
+      - Ultra-wide (ar > 1.91):
+        pads top/bottom matte-black (#000000) and normalizes cleanly to exact 1080x566 (1.91:1, ar=1.9081).
+    ZERO text cropping; baseline yuvj420p (4:2:0) JPEG fixes Meta Code 9004 / Subcode 2207052.
     """
     h, w, _ = rgb.shape
     ar = w / max(1.0, float(h))
     padded = False
     out = rgb
     if ar < 0.80:
-        # Too tall (e.g., 3:4 = 1080x1440 -> pad left/right matte black to reach >= 0.80, or 1080x1350)
-        target_w = int(np.ceil(h * 0.805))
-        if target_w % 2 != 0:
-            target_w += 1
-        pad_total = max(0, target_w - w)
-        pad_l = pad_total // 2
-        pad_r = pad_total - pad_l
-        out = cv2.copyMakeBorder(rgb, 0, 0, pad_l, pad_r, cv2.BORDER_CONSTANT, value=(0, 0, 0))
+        # Fit entire tall slide inside 1080x1350 (4:5) with matte-black side bars (zero cropping!)
+        scale = min(1080.0 / max(1, w), 1350.0 / max(1, h))
+        nw_inner = max(2, int(round(w * scale)))
+        nh_inner = max(2, int(round(h * scale)))
+        resized = cv2.resize(rgb, (nw_inner, nh_inner), interpolation=cv2.INTER_AREA if scale < 1.0 else cv2.INTER_LANCZOS4)
+        canvas = np.zeros((1350, 1080, 3), dtype=np.uint8)
+        y_off = (1350 - nh_inner) // 2
+        x_off = (1080 - nw_inner) // 2
+        canvas[y_off : y_off + nh_inner, x_off : x_off + nw_inner] = resized
+        out = canvas
         padded = True
     elif ar > 1.91:
-        # Too wide -> pad top/bottom matte black to reach <= 1.90
-        target_h = int(np.ceil(w / 1.90))
-        if target_h % 2 != 0:
-            target_h += 1
-        pad_total = max(0, target_h - h)
-        pad_t = pad_total // 2
-        pad_b = pad_total - pad_t
-        out = cv2.copyMakeBorder(rgb, pad_t, pad_b, 0, 0, cv2.BORDER_CONSTANT, value=(0, 0, 0))
+        # Fit entire wide slide inside 1080x566 (1.91:1) with matte-black top/bottom bars (zero cropping!)
+        scale = min(1080.0 / max(1, w), 566.0 / max(1, h))
+        nw_inner = max(2, int(round(w * scale)))
+        nh_inner = max(2, int(round(h * scale)))
+        resized = cv2.resize(rgb, (nw_inner, nh_inner), interpolation=cv2.INTER_AREA if scale < 1.0 else cv2.INTER_LANCZOS4)
+        canvas = np.zeros((566, 1080, 3), dtype=np.uint8)
+        y_off = (566 - nh_inner) // 2
+        x_off = (1080 - nw_inner) // 2
+        canvas[y_off : y_off + nh_inner, x_off : x_off + nw_inner] = resized
+        out = canvas
         padded = True
 
     nh, nw, _ = out.shape
@@ -133,6 +140,55 @@ def enforce_meta_aspect_ratio_rgb(rgb: np.ndarray) -> Tuple[np.ndarray, Dict[str
         "orig_ar": round(ar, 4),
         "final_ar": round(nw / max(1.0, float(nh)), 4),
         "padded": padded,
+        "pix_fmt": "yuvj420p",
+    }
+
+
+def check_video_region_static_and_dark(
+    frames_rgb: List[np.ndarray],
+    box: Tuple[int, int, int, int],
+    box_kind: str = "bottom_card",
+) -> Dict[str, Any]:
+    """
+    PART A.4 Mixed-Carousel Video Slide Safety Guard:
+      - NEVER run dark_card_full_slide_theme on video slides.
+      - Allows a static recolored headline strip/box overlay ONLY when the region is BOTH:
+        1. Temporally static across video frames (mean abs diff <= 6.0)
+        2. Inside a genuine solid dark editorial card:
+           - dark_pixel_ratio >= 0.22 for tight word boxes (`box_kind == "tight_word"`)
+           - dark_pixel_ratio >= 0.72 for bottom cards (`box_kind == "bottom_card"`)
+      - Never overlays over moving faces or interview footage.
+    """
+    if not frames_rgb or len(frames_rgb) < 2:
+        return {"allowed": False, "reason": "insufficient_frames", "temporal_diff": 999.0, "dark_pixel_ratio": 0.0}
+    y0, y1, x0, x1 = box
+    crops = []
+    for fr in frames_rgb:
+        h, w = fr.shape[:2]
+        cy0, cy1 = max(0, y0), min(h, y1)
+        cx0, cx1 = max(0, x0), min(w, x1)
+        if cy1 <= cy0 or cx1 <= cx0:
+            return {"allowed": False, "reason": "invalid_box", "temporal_diff": 999.0, "dark_pixel_ratio": 0.0}
+        crops.append(fr[cy0:cy1, cx0:cx1])
+
+    diffs = [float(np.abs(crops[i].astype(np.float32) - crops[i - 1].astype(np.float32)).mean()) for i in range(1, len(crops))]
+    mean_diff = float(np.mean(diffs))
+    is_static = mean_diff <= 6.0
+
+    # Measure dark editorial backdrop ratio on first & middle frames (luma < 48)
+    luma_samples = [0.299 * c[:, :, 0] + 0.587 * c[:, :, 1] + 0.114 * c[:, :, 2] for c in crops]
+    dark_ratio = float(np.mean([(l < 48.0).mean() for l in luma_samples]))
+    min_dark = 0.22 if box_kind == "tight_word" else 0.72
+    is_solid_dark = dark_ratio >= min_dark
+
+    return {
+        "allowed": bool(is_static and is_solid_dark),
+        "is_static": is_static,
+        "is_solid_dark": is_solid_dark,
+        "temporal_diff": round(mean_diff, 3),
+        "dark_pixel_ratio": round(dark_ratio, 4),
+        "min_dark_required": min_dark,
+        "reason": "ok" if (is_static and is_solid_dark) else ("moving_video_region" if not is_static else "not_solid_dark_card"),
     }
 
 
@@ -417,10 +473,15 @@ class CarouselBrandSwapper:
             if y1 <= y0 or x1 <= x0:
                 return
             if seam_info and seam_info.get("border_rgb"):
-                # Thin-Border Seam Guard: clamp strictly above seam_y & fill with exact border color
+                # Thin-Border Seam Guard: clamp strictly above seam_y and sample border color cleanly to the LEFT of the logo
                 safe_y1 = min(y1, int(seam_info["seam_y"]))
                 if safe_y1 > y0:
-                    out[y0:safe_y1, x0:x1] = np.array(seam_info["border_rgb"], dtype=np.uint8)
+                    fill_rgb = np.array(seam_info["border_rgb"], dtype=np.uint8)
+                    if x0 >= 16:
+                        left_sample = out[y0:safe_y1, max(0, x0 - 48) : max(0, x0 - 4)].reshape(-1, 3)
+                        if left_sample.size > 0:
+                            fill_rgb = np.median(left_sample, axis=0).astype(np.uint8)
+                    out[y0:safe_y1, x0:x1] = fill_rgb
                 return
             border_pixels = []
             if y0 >= 4:
@@ -720,7 +781,7 @@ class CarouselBrandSwapper:
         draw.text((tx, ty2), handle, font=handle_font, fill=accent_rgb + (255,))
         return canvas.convert("RGB")
 
-    # ------------------------------------------------------------------ End-to-End 5-Rule Carousel Processor
+    # ------------------------------------------------------------------ End-to-End 5-Rule Carousel Processor (All 10–14+ Slides)
     def process_carousel_for_account(
         self,
         slide_paths: List[str],
@@ -730,17 +791,19 @@ class CarouselBrandSwapper:
         slide_captions: Optional[List[str]] = None,
         use_remote_vision: bool = False,
         export_pdf: bool = True,
+        max_slides: int = 20,
     ) -> Dict[str, Any]:
         """
-        Runs Slide 1 first, then Slides 2..N (up to 10 slides) in parallel (max_workers=3),
-        applying all 5 rules for ONE specific destination account, enforcing Meta's strict
-        4:5..1.91:1 aspect ratio + baseline JPEG, and optionally exporting a swipeable PDF carousel.
+        Processes EVERY slide (supports 10, 14, up to 20 slides — both images AND video slides!):
+        Runs Slide 1 first, then Slides 2..N in parallel (max_workers=3), applying all 5 rules
+        for ONE specific destination account, enforcing Meta's strict 4:5 (1080x1350) .. 1.91:1 (1080x566)
+        baseline yuvj420p JPEG compliance, video-slide temporal+dark safety guard, and swipeable PDF export.
         Respects `raw_passthrough` (girls_dance): zero text or overlays added.
         """
         if not slide_paths:
             return {"success": False, "error": "No slide paths provided", "slides": []}
 
-        slide_paths = slide_paths[:10]  # Guaranteed up to all 10 slides
+        slide_paths = slide_paths[: max(10, int(max_slides or 20))]
         niche_key = account.get("niche_id") or account.get("niche") or "ai_tech"
         tpl = template or get_template_for_niche(niche_key)
         target_hex = getattr(tpl, "highlight_color", "#CCFF00") or "#CCFF00"
@@ -750,21 +813,33 @@ class CarouselBrandSwapper:
         identity = _resolve_account_identity(account)
         captions = slide_captions or []
 
+        VIDEO_EXTS = {".mp4", ".mov", ".m4v", ".webm", ".mkv"}
+        def _is_video_slide(p_str: str) -> bool:
+            return Path(p_str).suffix.lower() in VIDEO_EXTS
+
         # Step A: Inspect Slide 1 first (captures source brand + corner consensus)
         p0 = Path(slide_paths[0])
-        v0 = self.vision.inspect_slide(p0, slide_index=0, is_last_slide=(len(slide_paths) == 1), use_remote_vision=use_remote_vision)
+        if _is_video_slide(slide_paths[0]):
+            v0 = {"provider": "video_slide", "is_promo_outro": False, "is_tweet_or_meme": False, "logo_corners": [], "has_center_emblem": False, "headline_text": ""}
+        else:
+            v0 = self.vision.inspect_slide(p0, slide_index=0, is_last_slide=(len(slide_paths) == 1), use_remote_vision=use_remote_vision)
         consensus_corners = list(v0.get("logo_corners") or [])
 
         # Step B: Inspect remaining slides & build sibling corner consensus (Vision + CV edge strips) + apply Rule 1
         vision_results: List[Dict[str, Any]] = [v0]
-        try:
-            with Image.open(p0) as _im0:
-                for _eh in self._detect_edge_strip_logos(np.array(_im0.convert("RGB"))):
-                    if _eh["zone"] not in consensus_corners:
-                        consensus_corners.append(_eh["zone"])
-        except Exception:
-            pass
+        if not _is_video_slide(slide_paths[0]):
+            try:
+                with Image.open(p0) as _im0:
+                    for _eh in self._detect_edge_strip_logos(np.array(_im0.convert("RGB"))):
+                        if _eh["zone"] not in consensus_corners:
+                            consensus_corners.append(_eh["zone"])
+            except Exception:
+                pass
         for idx in range(1, len(slide_paths)):
+            if _is_video_slide(slide_paths[idx]):
+                vi = {"provider": "video_slide", "is_promo_outro": False, "is_tweet_or_meme": False, "logo_corners": [], "has_center_emblem": False, "headline_text": ""}
+                vision_results.append(vi)
+                continue
             vi = self.vision.inspect_slide(
                 Path(slide_paths[idx]),
                 slide_index=idx,
@@ -788,6 +863,8 @@ class CarouselBrandSwapper:
         if not is_raw_passthrough:
             while len(kept_indices) > 1:
                 last_idx = kept_indices[-1]
+                if _is_video_slide(slide_paths[last_idx]):
+                    break
                 hint = captions[last_idx] if last_idx < len(captions) else ""
                 if self._is_trailing_promo_slide(Path(slide_paths[last_idx]), last_idx, True, vision_results[last_idx], hint):
                     dropped_slides.append(last_idx)
@@ -795,36 +872,72 @@ class CarouselBrandSwapper:
                 else:
                     break
 
-        # Per-account deterministic anti-shadowban micro-salt (unique SHA256 per destination page)
         acc_salt = sum(ord(ch) for ch in identity["account_id"]) % 5
 
         def _transform_single_slide(pos_and_idx: Tuple[int, int]) -> Dict[str, Any]:
+            import shutil as _shutil
             out_pos, orig_idx = pos_and_idx
             src_path = Path(slide_paths[orig_idx])
             vi = vision_results[orig_idx]
+
+            # PART A.4: Mixed-Carousel Video Slide Safety Guard
+            if _is_video_slide(str(src_path)):
+                out_name = f"{task_id}_{identity['account_id']}_slide_{out_pos + 1:02d}.mp4"
+                out_path = self.output_dir / out_name
+                # Sample up to 4 frames to verify temporal stability & solid dark editorial card;
+                # NEVER apply dark_card_full_slide_theme onto video slides!
+                frames_rgb: List[np.ndarray] = []
+                try:
+                    cap = cv2.VideoCapture(str(src_path))
+                    total_f = max(1, int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 1))
+                    for frac in (0.10, 0.35, 0.65, 0.90):
+                        cap.set(cv2.CAP_PROP_POS_FRAMES, min(total_f - 1, int(total_f * frac)))
+                        ok, fr = cap.read()
+                        if ok and fr is not None:
+                            frames_rgb.append(cv2.cvtColor(fr, cv2.COLOR_BGR2RGB))
+                    cap.release()
+                except Exception:
+                    pass
+                h_v = frames_rgb[0].shape[0] if frames_rgb else 1920
+                w_v = frames_rgb[0].shape[1] if frames_rgb else 1080
+                v_guard = check_video_region_static_and_dark(
+                    frames_rgb,
+                    box=(int(h_v * 0.72), h_v, 0, w_v),
+                    box_kind="bottom_card",
+                )
+                # Copy clean moving video intact (zero frozen frames / zero neon bars across moving faces)
+                if src_path.resolve() != out_path.resolve():
+                    _shutil.copy2(str(src_path), str(out_path))
+                return {
+                    "slide_number": out_pos + 1,
+                    "source_index": orig_idx,
+                    "type": "video",
+                    "filepath": str(out_path),
+                    "filename": out_name,
+                    "qa": {"bleed_detected": False, "bleed_ratio": 0.0},
+                    "erase_meta": {"zones_erased": [], "thin_border_mode": False, "backfill_hits": []},
+                    "video_safety_guard": {**v_guard, "dark_card_full_slide_theme_blocked": True},
+                    "aspect_meta": {"final_size": f"{w_v}x{h_v}", "padded": False},
+                    "power_words": [],
+                }
+
             with Image.open(src_path) as raw_im:
                 before_rgb = np.array(raw_im.convert("RGB"))
 
             if is_raw_passthrough:
-                # Girls' Dance raw AS-IS passthrough: ZERO text, ZERO overlays, only Meta aspect compliance
                 clamped_rgb, ar_meta = enforce_meta_aspect_ratio_rgb(before_rgb)
                 final_pil = Image.fromarray(clamped_rgb)
                 qa = {"bleed_detected": False, "bleed_ratio": 0.0}
                 erase_meta = {"zones_erased": [], "thin_border_mode": False, "backfill_hits": []}
                 power_words: List[str] = []
             else:
-                # Rule 2: 9-Zone Competitor Logo Erasure + Thin-Border Seam Guard + 4x Backfill
                 cleaned_rgb, divider_y, erase_meta = self._erase_competitor_marks(before_rgb, orig_idx, vi, consensus_corners)
-                # Rule 3: Universal all-color accent conversion -> template.highlight_color
                 themed_rgb = self._retheme_accents_to_target(cleaned_rgb, target_hex=target_hex, render_profile=render_profile, divider_y=divider_y)
-                # Mode 1B: Proportional 32-36% power words on all-white dark covers
                 power_words = select_proportional_power_words(vi.get("headline_text") or (captions[orig_idx] if orig_idx < len(captions) else "")) if orig_idx == 0 else []
-                # Rule 5: 7x7 local background patch white_card_bleed guard
                 qa = check_white_card_bleed_7x7(cleaned_rgb, themed_rgb, accent_rgb=accent_rgb)
                 if qa.get("bleed_detected"):
                     logger.info(f"[{identity['handle']}] Slide {orig_idx + 1} white_card_bleed detected ({qa['bleed_ratio']}) — reverting recolor safely.")
                     themed_rgb = cleaned_rgb
-                # Rule 4: Destination account identity swap (thin-border single-line OR 2-line dark corner lockup)
                 stamped_pil = self._stamp_destination_brand(
                     Image.fromarray(themed_rgb),
                     identity=identity,
@@ -834,20 +947,19 @@ class CarouselBrandSwapper:
                     erase_meta=erase_meta,
                 )
                 stamped_rgb = np.array(stamped_pil.convert("RGB"))
-                # Unique per-account micro-pixel variation (imperceptible 1-bit bottom-left corner pixel)
                 if stamped_rgb.shape[0] > 2 and stamped_rgb.shape[1] > 2:
                     stamped_rgb[-1, 0, 0] = np.uint8((int(stamped_rgb[-1, 0, 0]) + acc_salt + 1) % 255)
-                # Strict Meta 4:5..1.91:1 aspect-ratio compliance with matte-black padding (zero cropping)
                 clamped_rgb, ar_meta = enforce_meta_aspect_ratio_rgb(stamped_rgb)
                 final_pil = Image.fromarray(clamped_rgb)
 
             out_name = f"{task_id}_{identity['account_id']}_slide_{out_pos + 1:02d}.jpg"
             out_path = self.output_dir / out_name
-            # Strict baseline JPEG (progressive=False, subsampling=0 -> yuvj420p compatible for Meta API)
-            final_pil.save(out_path, format="JPEG", quality=92, progressive=False, subsampling=0, optimize=True)
+            # Strict baseline yuvj420p JPEG (progressive=False, subsampling=2 -> 4:2:0) for Meta API
+            final_pil.save(out_path, format="JPEG", quality=92, progressive=False, subsampling=2, optimize=True)
             return {
                 "slide_number": out_pos + 1,
                 "source_index": orig_idx,
+                "type": "image",
                 "filepath": str(out_path),
                 "filename": out_name,
                 "qa": qa,
@@ -856,7 +968,7 @@ class CarouselBrandSwapper:
                 "power_words": power_words,
             }
 
-        # Render Slide 1 first, then Slides 2..N in parallel (max_workers=3)
+        # Render Slide 1 first, then Slides 2..N (all 10–14+ slides) in parallel (max_workers=3)
         ordered_pairs = list(enumerate(kept_indices))
         slide_0_res = _transform_single_slide(ordered_pairs[0])
         rest_results: List[Dict[str, Any]] = []
@@ -866,9 +978,10 @@ class CarouselBrandSwapper:
 
         final_slides = [slide_0_res] + rest_results
         pdf_path = None
-        if export_pdf and final_slides:
+        image_slide_paths = [s["filepath"] for s in final_slides if s.get("type", "image") == "image"]
+        if export_pdf and image_slide_paths:
             pdf_path = self.export_swipeable_pdf_carousel(
-                [s["filepath"] for s in final_slides],
+                image_slide_paths,
                 output_filename=f"{task_id}_{identity['account_id']}_carousel.pdf",
             )
 
@@ -883,7 +996,7 @@ class CarouselBrandSwapper:
             "dropped_promo_indices": dropped_slides,
             "slides": final_slides,
             "pdf_carousel_path": str(pdf_path) if pdf_path else None,
-            "cover_slide_path": final_slides[0]["filepath"] if final_slides else None,
+            "cover_slide_path": image_slide_paths[0] if image_slide_paths else (final_slides[0]["filepath"] if final_slides else None),
         }
 
     def export_swipeable_pdf_carousel(self, slide_image_paths: List[str], output_filename: str) -> Optional[Path]:

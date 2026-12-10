@@ -814,7 +814,11 @@ class OctopusFanoutEngine:
                     )
                 if carousel_out and carousel_out.get("slides") and len(carousel_out["slides"]) >= 2:
                     slide_payloads = [
-                        {"type": "image", "url": f"{settings.PUBLIC_BASE_URL}/output/{s['filename']}"}
+                        {
+                            "type": s.get("type", "image"),
+                            "filepath": s.get("filepath", ""),
+                            "url": f"{settings.PUBLIC_BASE_URL}/output/{s['filename']}",
+                        }
                         for s in carousel_out["slides"]
                     ]
                     pub_futures["carousel"] = ex.submit(
@@ -822,6 +826,8 @@ class OctopusFanoutEngine:
                         slides=slide_payloads,
                         caption=anti_spam_caption,
                         dry_run=dry_run,
+                        batch_size=2,
+                        max_slides=20,
                     )
                 if story_path:
                     story_url = f"{settings.PUBLIC_BASE_URL}/output/{Path(story_path).name}"

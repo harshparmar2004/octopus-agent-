@@ -222,12 +222,43 @@ class ContentHarvester:
             if res:
                 return res
 
-        # Tier 2: yt-dlp (standard video download)
+        # Tier 2: Cookie-free anonymous yt-dlp (never let an expired session cookie poison public downloads)
         yt_res = self.download_video(source_url, custom_id=cid)
         if yt_res and yt_res.get("filepath"):
             yt_res["media_kind"] = "reel"
             yt_res["tier"] = "tier2_ytdlp"
             return yt_res
+
+        # Tier 2B: Cookie-free anonymous Instagram embed fallback for public single-photo/post shares
+        if "instagram.com" in source_url:
+            sc = extract_shortcode_from_url(source_url)
+            if sc:
+                try:
+                    emb = requests.get(
+                        f"https://www.instagram.com/p/{sc}/embed/captioned/",
+                        headers=self.headers,
+                        timeout=15,
+                    )
+                    if emb.status_code == 200:
+                        m_img = re.search(r'<img[^>]+class="[^"]*EmbeddedMediaImage[^"]*"[^>]+src="(https://[^"]+)"', emb.text)
+                        if m_img:
+                            img_url = m_img.group(1).replace("&amp;", "&")
+                            dest = self.download_dir / f"{cid}_embed_raw.jpg"
+                            saved = self._stream_cdn_file(img_url, dest)
+                            if saved:
+                                return {
+                                    "media_kind": "photo",
+                                    "tier": "tier2_anonymous_embed",
+                                    "shortCode": sc,
+                                    "filepath": str(saved),
+                                    "slides": [{"index": 0, "type": "image", "filepath": str(saved), "url": img_url}],
+                                    "title": "",
+                                    "description": "",
+                                    "author": "",
+                                    "source_url": source_url,
+                                }
+                except Exception as emb_exc:
+                    logger.debug(f"Anonymous embed fallback skipped for {sc}: {emb_exc}")
 
         # Tier 3: Cloud-Safe Apify Single-Post Fallback ($0.0027)
         if "instagram.com" in source_url and harvester.is_configured:

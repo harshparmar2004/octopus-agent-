@@ -84,7 +84,7 @@ class MetaReelsPublisher:
             format="JPEG",
             quality=92,
             progressive=False,
-            subsampling=0,
+            subsampling=2,  # Strict baseline 4:2:0 (yuvj420p) for Meta Graph API
             optimize=True,
         )
         return {"filepath": str(dst), **meta}
@@ -631,20 +631,22 @@ class MetaReelsPublisher:
         dry_run: bool = False,
         on_progress: Optional[Callable[[str], None]] = None,
         batch_size: int = 2,
+        max_slides: int = 20,
         tunnel_heal_callback: Optional[Callable[[], Optional[str]]] = None,
     ) -> Dict[str, Any]:
         """
-        Tunnel-Safe Batch-2 Meta Graph API v21.0 Carousel Publisher (2-10 slides):
-          - Enforces strict 4:5..1.91:1 matte-black aspect-ratio compliance + baseline JPEG on local slides
-          - Uploads child containers in staggered batches of 2 preserving exact slide order
+        Tunnel-Safe Batch-2 Meta Graph API v21.0 Carousel Publisher (2-20 slides, full 10-14+ slide support):
+          - Enforces strict 4:5 (1080x1350) .. 1.91:1 (1080x566) matte-black aspect-ratio compliance
+            + baseline yuvj420p JPEG on every local photo slide
+          - Uploads ALL slides (10, 14, up to 20) in staggered batches of 2 preserving exact slide order
           - Verifies/heals public tunnel on transient Meta 9004 / 2207052 fetch errors before retrying
           - Polls video child containers concurrently, then creates & polls parent CAROUSEL container
         """
         from concurrent.futures import ThreadPoolExecutor
 
         if not slides or len(slides) < 2:
-            return {"success": False, "error": "Instagram Carousels require 2 to 10 slides."}
-        slides = slides[:10]
+            return {"success": False, "error": "Instagram Carousels require at least 2 slides."}
+        slides = slides[: max(10, int(max_slides or 20))]
         step = max(1, min(4, int(batch_size or 2)))
 
         if dry_run or not self.ig_user_id or not self.access_token:

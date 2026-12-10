@@ -401,3 +401,74 @@ class TestOmniTechPodSuite:
         assert pick_next_dual_lane_type(["CAROUSEL_ALBUM", "VIDEO"]) == "CAROUSEL_ALBUM"
         assert pick_next_dual_lane_type(["CAROUSEL_ALBUM", "VIDEO", "CAROUSEL_ALBUM"]) == "VIDEO"
 
+    def test_11_full_14_slide_mixed_carousel_and_video_safety_guard(self, tmp_path):
+        from renderers.carousel_brand_swapper import (
+            CarouselBrandSwapper,
+            check_video_region_static_and_dark,
+            enforce_meta_aspect_ratio_rgb,
+        )
+        from publisher.meta_graph_api import MetaReelsPublisher
+
+        # Build 14 slides (12 tall 3:4 images + 2 video files) — NONE should be truncated to 10!
+        slide_paths = []
+        for i in range(14):
+            if i in (0, 4):
+                vp = tmp_path / f"mix_slide_{i+1:02d}.mp4"
+                vp.write_bytes(b"\x00\x00\x00\x18ftypmp42_TEST_VIDEO_SLIDE")
+                slide_paths.append(str(vp))
+            else:
+                arr = np.zeros((1440, 1080, 3), dtype=np.uint8)
+                arr[0:500, :, :] = (30, 30, 35)
+                arr[1050:1400, 100:980, :] = (255, 255, 255)
+                arr[1050:1150, 100:400, :] = (40, 150, 255)
+                ip = tmp_path / f"mix_slide_{i+1:02d}.jpg"
+                Image.fromarray(arr).save(ip, format="JPEG", quality=92)
+                slide_paths.append(str(ip))
+
+        swapper = CarouselBrandSwapper(output_dir=tmp_path)
+        acc = {"id": "nova_sig", "handle": "@nova.signal", "display_name": "Nova Signal", "middle_brand_name": "NOVA SIGNAL", "niche_id": "ai_tech"}
+        res = swapper.process_carousel_for_account(slide_paths, acc, "t_14slide", use_remote_vision=False, export_pdf=True, max_slides=20)
+        assert res["success"] is True
+        assert res["slides_count"] == 14, f"Expected all 14 slides processed, got {res['slides_count']}"
+        assert res["slides"][0]["type"] == "video" and res["slides"][0]["video_safety_guard"]["dark_card_full_slide_theme_blocked"] is True
+        assert res["slides"][1]["aspect_meta"]["final_size"] == "1080x1350"
+        assert res["slides"][1]["aspect_meta"]["pix_fmt"] == "yuvj420p"
+
+        # Publish all 14 edited slides in Carousel style (dry-run verifies no 10-slide truncation)
+        pub = MetaReelsPublisher(ig_user_id="", access_token="")
+        pub_slides = [{"type": s["type"], "filepath": s["filepath"], "url": f"https://cdn.example.com/{s['filename']}"} for s in res["slides"]]
+        pub_res = pub.publish_carousel(slides=pub_slides, caption="14-slide test", dry_run=True, batch_size=2, max_slides=20)
+        assert pub_res["success"] is True
+        assert pub_res["slides_count"] == 14
+        assert pub_res["batch_size"] == 2
+
+        # Video slide safety guard unit checks: moving faces rejected; static solid dark card allowed
+        moving_f1 = np.full((200, 200, 3), 40, dtype=np.uint8)
+        moving_f2 = np.full((200, 200, 3), 180, dtype=np.uint8)
+        assert check_video_region_static_and_dark([moving_f1, moving_f2], (140, 200, 0, 200), "bottom_card")["allowed"] is False
+
+        static_dark = np.full((200, 200, 3), 12, dtype=np.uint8)
+        static_dark[155:175, 30:170] = (255, 255, 255)  # ~12% white text on ~88% solid dark card (>= 0.72)
+        assert check_video_region_static_and_dark([static_dark, static_dark.copy()], (140, 200, 0, 200), "bottom_card")["allowed"] is True
+
+        # Ultra-wide 2400x800 image clamped to exact 1080x566 (1.91:1) matte black
+        wide = np.full((800, 2400, 3), 120, dtype=np.uint8)
+        clamped_wide, wide_meta = enforce_meta_aspect_ratio_rgb(wide)
+        assert clamped_wide.shape[:2] == (566, 1080)
+        assert wide_meta["final_size"] == "1080x566"
+
+    def test_12_ocr_headline_hygiene_preserves_decimals_and_drops_debris(self):
+        from processors.ai_enricher import AIEnricher
+
+        raw = (
+            "@technology • Follow\n"
+            "2h ago\n"
+            "Claude 3.5 Sonnet Beats *Al* Models By 99.9%!\n"
+            "128GB | 256GB | 512GB | 1TB\n"
+        )
+        cleaned = AIEnricher.sanitize_ocr_headline(raw)
+        assert "3.5" in cleaned and "99.9%" in cleaned
+        assert "AI" in cleaned and "*" not in cleaned
+        assert "@technology" not in cleaned and "128GB" not in cleaned
+
+

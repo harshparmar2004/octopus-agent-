@@ -40,6 +40,40 @@ class AIEnricher:
         }
 
     @staticmethod
+    def sanitize_ocr_headline(raw_text: str) -> str:
+        """
+        PART B.2 On-Screen Headline OCR Hygiene:
+          - Purges social-media header strips (@handles, Follow buttons, timestamps like '2h •')
+          - Preserves decimals (e.g. '3.5', '99.9%')
+          - Strips stray asterisks (*) and fixes common OCR 'Al' -> 'AI'
+          - Rejects tabular spec debris (lines with 4+ standalone numbers/columns or pipe-delimited tables)
+        """
+        if not raw_text:
+            return ""
+        clean_lines = []
+        for line in str(raw_text).splitlines():
+            s = line.strip()
+            if not s:
+                continue
+            # Reject social-media header strips (handle + Follow / timestamp)
+            if re.match(r"^@[A-Za-z0-9._]+(\s*[•·|]\s*(follow|\d+[smhdw]))?$", s, flags=re.I):
+                continue
+            if re.match(r"^(follow|following|sponsored|original audio|\d+[smhdw]\s*ago)$", s, flags=re.I):
+                continue
+            # Reject tabular spec debris (e.g., '128GB | 256GB | 512GB | 1TB' or >= 4 numeric columns)
+            if s.count("|") >= 2 or len(re.findall(r"\b\d+(?:\.\d+)?\s*(?:gb|tb|mhz|ghz|mm|nm|fps|w|hz|ms|%)\b", s, flags=re.I)) >= 3:
+                continue
+            # Strip stray asterisks, leading @handle prefixes, and fix OCR 'Al' -> 'AI'
+            s = s.replace("*", "")
+            s = re.sub(r"^[a-z0-9._]{3,30}(?=[A-Z])", "", s)
+            s = re.sub(r"@[A-Za-z0-9._]+", "", s)
+            s = re.sub(r"\bAl\b", "AI", s)
+            s = re.sub(r"\s+", " ", s).strip()
+            if len(s) >= 3:
+                clean_lines.append(s)
+        return " ".join(clean_lines).strip()
+
+    @staticmethod
     def sanitize_source_caption(raw_text: str) -> str:
         """
         Omni Blueprint Section 7.1:
