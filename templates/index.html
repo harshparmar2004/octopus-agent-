@@ -3307,9 +3307,7 @@
       }
 
       if (tabKey === 'pipeline') {
-        fetchPipelineState(true);
-        loadTelegramStatus();
-        loadTelegramLogs();
+        selectWorkflowDocStage(1);
       }
 
       if (tabKey === 'niche_pods') {
@@ -8427,9 +8425,6 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
         await onStudioNicheChange();
         updateStudioPreview();
 
-        if (userTriggered) {
-          alert("🔄 Studio state synchronized with live backend!");
-        }
       } catch (e) {
         console.error("fetchPipelineState error:", e);
       }
@@ -8891,8 +8886,6 @@ Via ${currentCompetitorSource.handle} • Open Science Archives`;
     initMetaAuthStatus();
     loadLlmSettings();
     loadGeminiSettings();
-    fetchPipelineState();
-    inspectCompetitorSource('dailyfacts');
     try {
       const urlParams = new URLSearchParams(window.location.search);
       const initTab = urlParams.get('tab') || window.location.hash.replace('#', '');
