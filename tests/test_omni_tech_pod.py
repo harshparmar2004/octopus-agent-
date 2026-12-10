@@ -277,3 +277,127 @@ class TestOmniTechPodSuite:
         assert body["apify"]["results_limit"] == 3
         assert body["apify"]["newer_than"] == "2 days"
         assert isinstance(body["sources_count"], int) and body["sources_count"] >= 0
+
+    def test_08_thin_border_seam_guard_3to4_aspect_clamp_and_power_words(self, tmp_path):
+        import hashlib
+        from renderers.carousel_brand_swapper import (
+            CarouselBrandSwapper,
+            select_proportional_power_words,
+        )
+
+        # Synthetic 3:4 tall slide (1080x1440, AR=0.75) with vivid red 48px top magazine border + white stretched logo
+        img = np.zeros((1440, 1080, 3), dtype=np.uint8)
+        img[0:48, :, :] = (210, 28, 36)  # Vivid red thin border
+        img[16:32, 720:1030, :] = (255, 255, 255)  # Stretched white logo inside top-right edge strip
+        img[48:900, :, :] = (235, 235, 235)  # Bright white artwork directly below seam
+        img[900:1440, :, :] = (10, 10, 10)  # Dark headline band below
+
+        s1 = tmp_path / "mag_3x4_cover.jpg"
+        Image.fromarray(img).save(s1, format="JPEG", quality=95)
+
+        swapper = CarouselBrandSwapper(output_dir=tmp_path)
+        acc1 = {"id": "cult_info", "handle": "@cult_information", "display_name": "Cult Information", "middle_brand_name": "CULT INFORMATION", "niche_id": "ai_tech"}
+        acc2 = {"id": "nova_sig", "handle": "@nova.signal", "display_name": "Nova Signal", "middle_brand_name": "NOVA SIGNAL", "niche_id": "ai_tech"}
+
+        r1 = swapper.process_carousel_for_account([str(s1)], acc1, "t_mag", slide_captions=["Why Al models break physics by 99% in 2026"], use_remote_vision=False, export_pdf=False)
+        r2 = swapper.process_carousel_for_account([str(s1)], acc2, "t_mag", slide_captions=["Why Al models break physics by 99% in 2026"], use_remote_vision=False, export_pdf=False)
+
+        assert r1["success"] and r2["success"]
+        slide1_meta = r1["slides"][0]
+        assert slide1_meta["erase_meta"]["thin_border_mode"] is True
+        assert "top_right_edge_strip" in slide1_meta["erase_meta"]["zones_erased"]
+        # Strict Meta 4:5..1.91:1 aspect ratio clamp (0.75 padded matte black -> >= 0.80)
+        assert slide1_meta["aspect_meta"]["padded"] is True
+        assert 0.80 <= slide1_meta["aspect_meta"]["final_ar"] <= 1.91
+
+        # Distinct per-account renders (unique SHA-256 + unique middle_brand_name)
+        b1 = Path(r1["slides"][0]["filepath"]).read_bytes()
+        b2 = Path(r2["slides"][0]["filepath"]).read_bytes()
+        assert hashlib.sha256(b1).hexdigest() != hashlib.sha256(b2).hexdigest()
+
+        # Mode 1B proportional power words fix OCR 'Al' -> 'AI'
+        pw = select_proportional_power_words("Why Al models reshape global semiconductor robotics and quantum energy grids")
+        assert "AI" in pw and "Al" not in pw
+        assert 3 <= len(pw) <= 5
+
+    def test_09_meta_batch2_tunnel_heal_and_token_diagnostics(self, tmp_path):
+        from unittest.mock import patch, MagicMock
+        from publisher.meta_graph_api import MetaReelsPublisher
+
+        # Token-kind detection (EAAG System User vs IGAA Instagram Login)
+        p_sys = MetaReelsPublisher(ig_user_id="1001", access_token="EAAG_SYSTEM_USER_TEST_TOKEN")
+        p_ig = MetaReelsPublisher(ig_user_id="1001", access_token="IGAA_LOGIN_TEST_TOKEN")
+        assert p_sys.token_kind == "system_user_eaag" and "graph.facebook.com" in p_sys.base_url
+        assert p_ig.token_kind == "instagram_igaa" and "graph.instagram.com" in p_ig.base_url
+
+        # Error classification separates Code 190 vs Code 9004 / Subcode 2207052
+        c190 = MetaReelsPublisher.classify_meta_error({"error": {"code": 190, "message": "Session expired"}})
+        c9004 = MetaReelsPublisher.classify_meta_error({"error": {"code": 9004, "error_subcode": 2207052, "message": "Media fetch error"}})
+        assert c190["category"] == "meta_token_expired"
+        assert c9004["category"] == "meta_media_fetch_or_aspect"
+
+        # Batch-2 upload with transient 9004/2207052 tunnel-heal recovery
+        healed = {"count": 0}
+        post_calls = {"n": 0}
+
+        def fake_heal():
+            healed["count"] += 1
+            return "https://healed-tunnel.example.com"
+
+        def fake_post(url, data=None, timeout=30):
+            post_calls["n"] += 1
+            resp = MagicMock()
+            resp.status_code = 200
+            if url.endswith("/media_publish"):
+                resp.json.return_value = {"id": "pub_carousel_999"}
+                return resp
+            if data and data.get("media_type") == "CAROUSEL":
+                resp.json.return_value = {"id": "parent_999"}
+                return resp
+            # Fail the very first child with transient Meta 9004 / 2207052 to prove tunnel heal + retry
+            if post_calls["n"] == 1:
+                resp.json.return_value = {"error": {"code": 9004, "error_subcode": 2207052, "message": "Could not fetch media"}}
+                return resp
+            resp.json.return_value = {"id": f"child_{post_calls['n']}"}
+            return resp
+
+        def fake_get(url, params=None, timeout=15):
+            resp = MagicMock()
+            resp.status_code = 200
+            if "permalink" in str((params or {}).get("fields", "")):
+                resp.json.return_value = {"permalink": "https://www.instagram.com/p/BATCH2OK/"}
+            else:
+                resp.json.return_value = {"status_code": "FINISHED"}
+            return resp
+
+        slides = [{"type": "image", "url": f"https://old-tunnel.example.com/output/s{i}.jpg"} for i in range(1, 5)]
+        with patch("publisher.meta_graph_api.requests.post", side_effect=fake_post), \
+             patch("publisher.meta_graph_api.requests.get", side_effect=fake_get), \
+             patch("publisher.meta_graph_api.time.sleep", return_value=None):
+            res = p_sys.publish_carousel(slides=slides, caption="Batch-2 test", dry_run=False, batch_size=2, tunnel_heal_callback=fake_heal)
+
+        assert res["success"] is True
+        assert res["batch_size"] == 2
+        assert res["slides_count"] == 4
+        assert healed["count"] >= 1
+
+    def test_10_breaking_5h_priority_and_dual_lane_2c2r(self):
+        from datetime import datetime, timedelta, timezone
+        from scheduler.peak_scheduler import rank_candidates_with_breaking_priority, pick_next_dual_lane_type
+
+        now = datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc)
+        cands = [
+            {"id": "older_viral", "posted_at": (now - timedelta(hours=14)).isoformat(), "like_count": 50000, "media_type": "VIDEO"},
+            {"id": "breaking_2h", "posted_at": (now - timedelta(hours=2)).isoformat(), "like_count": 1200, "media_type": "CAROUSEL_ALBUM"},
+            {"id": "stale_60h", "posted_at": (now - timedelta(hours=60)).isoformat(), "like_count": 999999, "media_type": "VIDEO"},
+        ]
+        ranked = rank_candidates_with_breaking_priority(cands, now_utc=now, preferred_media_type="CAROUSEL_ALBUM")
+        assert [c["id"] for c in ranked] == ["breaking_2h", "older_viral"]
+        assert ranked[0]["is_breaking_tier0"] is True
+
+        # Dual-lane interleaving (2 Carousels + 2 Reels)
+        assert pick_next_dual_lane_type([]) == "CAROUSEL_ALBUM"
+        assert pick_next_dual_lane_type(["CAROUSEL_ALBUM"]) == "VIDEO"
+        assert pick_next_dual_lane_type(["CAROUSEL_ALBUM", "VIDEO"]) == "CAROUSEL_ALBUM"
+        assert pick_next_dual_lane_type(["CAROUSEL_ALBUM", "VIDEO", "CAROUSEL_ALBUM"]) == "VIDEO"
+

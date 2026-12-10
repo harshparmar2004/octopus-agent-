@@ -175,8 +175,60 @@ def check_ist_pre_scan_gate(
         "eligible": True,
         "window": active_window,
         "local_time_ist": local_dt.strftime("%Y-%m-%d %H:%M IST"),
+        "max_posts_per_cycle": 1,
         "reason": f"Eligible inside {active_window} ({local_dt.strftime('%H:%M IST')}).",
     }
+
+
+def rank_candidates_with_breaking_priority(
+    candidates: List[Dict[str, Any]],
+    now_utc: Optional[datetime] = None,
+    breaking_hours: float = 5.0,
+    max_age_hours: float = 48.0,
+    preferred_media_type: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """
+    Ranks scraped candidates per Omni Flagship Blueprint Section 4:
+      - Tier-0 Breaking Priority: items <= 5h old always rank ahead of older items (up to 48h).
+      - Dual-Lane Balancing: when preferred_media_type ('CAROUSEL_ALBUM' vs 'VIDEO') is passed
+        for 2 Carousels + 2 Reels interleaving, matching items get a clean tie-break boost.
+      - Drops stale items older than max_age_hours (48h).
+    """
+    now = now_utc or utcnow()
+    scored = []
+    for c in candidates:
+        ts_raw = c.get("posted_at") or c.get("timestamp")
+        age_h = 12.0
+        if ts_raw:
+            try:
+                dt = from_iso(str(ts_raw))
+                if dt:
+                    if dt.tzinfo is None:
+                        dt = dt.replace(tzinfo=timezone.utc)
+                    age_h = max(0.0, (now - dt.astimezone(timezone.utc)).total_seconds() / 3600.0)
+            except Exception:
+                pass
+        if age_h > max_age_hours:
+            continue
+        is_breaking = age_h <= breaking_hours
+        m_type = str(c.get("media_type") or "VIDEO").upper()
+        lane_match = 1 if (preferred_media_type and m_type == preferred_media_type.upper()) else 0
+        base_score = float(c.get("score") or c.get("like_count") or c.get("likesCount") or 0.0)
+        scored.append((1 if is_breaking else 0, lane_match, base_score, -age_h, {**c, "is_breaking_tier0": is_breaking, "age_hours": round(age_h, 2)}))
+    scored.sort(key=lambda x: (x[0], x[1], x[2], x[3]), reverse=True)
+    return [row[4] for row in scored]
+
+
+def pick_next_dual_lane_type(published_today_types: List[str]) -> str:
+    """
+    Dual-lane 2 Carousels + 2 Reels interleaving across the 4/day safe cap:
+    picks CAROUSEL_ALBUM if fewer carousels than reels have posted today, else VIDEO.
+    """
+    c_count = sum(1 for t in published_today_types if "CAROUSEL" in str(t).upper() or "SIDECAR" in str(t).upper())
+    r_count = sum(1 for t in published_today_types if "VIDEO" in str(t).upper() or "REEL" in str(t).upper())
+    if c_count < 2 and c_count <= r_count:
+        return "CAROUSEL_ALBUM"
+    return "VIDEO"
 
 
 class PeakTimeScheduler:

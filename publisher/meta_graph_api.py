@@ -12,9 +12,104 @@ logger = logging.getLogger("MetaPublisher")
 class MetaReelsPublisher:
     def __init__(self, ig_user_id: Optional[str] = None, access_token: Optional[str] = None):
         self.ig_user_id = ig_user_id or getattr(settings, "INSTAGRAM_USER_ID", getattr(settings, "IG_USER_ID", ""))
-        self.access_token = access_token or getattr(settings, "META_GRAPH_ACCESS_TOKEN", getattr(settings, "META_ACCESS_TOKEN", ""))
+        self.access_token = (access_token or getattr(settings, "META_GRAPH_ACCESS_TOKEN", getattr(settings, "META_ACCESS_TOKEN", ""))).strip()
         self.version = settings.META_GRAPH_VERSION
-        self.base_url = f"https://graph.facebook.com/{self.version}"
+        # Support both Meta Business Manager System User tokens (EAAG/EAA...) and Instagram Login tokens (IGAA...)
+        if self.access_token.startswith("IGAA"):
+            self.token_kind = "instagram_igaa"
+            self.base_url = f"https://graph.instagram.com/{self.version}"
+        elif self.access_token.startswith("EAAG"):
+            self.token_kind = "system_user_eaag"
+            self.base_url = f"https://graph.facebook.com/{self.version}"
+        else:
+            self.token_kind = "facebook_page_eaa"
+            self.base_url = f"https://graph.facebook.com/{self.version}"
+
+    @staticmethod
+    def classify_meta_error(data: Any) -> Dict[str, Any]:
+        """Classifies Meta API errors into actionable categories (Code 190 token vs Code 9004/2207052 media)."""
+        err = data.get("error", {}) if isinstance(data, dict) else {}
+        code = err.get("code")
+        subcode = err.get("error_subcode")
+        msg = str(err.get("message") or data)
+        if code == 190:
+            return {
+                "category": "meta_token_expired",
+                "code": 190,
+                "subcode": subcode,
+                "diagnostic": f"🔑 Meta Code 190 (Token Expired/Invalid): {msg}",
+            }
+        if code == 9004 or subcode == 2207052:
+            return {
+                "category": "meta_media_fetch_or_aspect",
+                "code": code or 9004,
+                "subcode": subcode,
+                "diagnostic": f"🖼️ Meta Code {code or 9004} / Subcode {subcode or 'N/A'} (Media Fetch / Aspect Ratio): {msg}",
+            }
+        return {
+            "category": "meta_api_error",
+            "code": code,
+            "subcode": subcode,
+            "diagnostic": f"⚠️ Meta API Error ({code}): {msg}",
+        }
+
+    @staticmethod
+    def _send_telegram_diagnostic(message: str) -> None:
+        try:
+            from bot.octopus_telegram_bot import OctopusTelegramBot
+            tg = OctopusTelegramBot()
+            if tg.is_configured():
+                tg.send_text_message(message)
+        except Exception as exc:
+            logger.debug(f"Telegram diagnostic skipped: {exc}")
+
+    @staticmethod
+    def enforce_meta_aspect_ratio_jpeg(image_path: str, output_path: Optional[str] = None) -> Dict[str, Any]:
+        """
+        Clamps ANY Carousel/Feed image strictly inside Meta's allowed 4:5 (0.80) .. 1.91:1 (1.91)
+        aspect-ratio range using matte-black padding (zero cropping — fixes 3:4 1080x1440 Code 9004/2207052)
+        and saves as strict baseline JPEG (yuvj420p compatible, progressive=False).
+        """
+        import numpy as np
+        from PIL import Image
+        from renderers.carousel_brand_swapper import enforce_meta_aspect_ratio_rgb
+
+        src = Path(image_path)
+        dst = Path(output_path) if output_path else src
+        with Image.open(src) as im:
+            rgb = np.array(im.convert("RGB"))
+        clamped_rgb, meta = enforce_meta_aspect_ratio_rgb(rgb)
+        Image.fromarray(clamped_rgb).save(
+            dst,
+            format="JPEG",
+            quality=92,
+            progressive=False,
+            subsampling=0,
+            optimize=True,
+        )
+        return {"filepath": str(dst), **meta}
+
+    def preflight_token_check(self) -> Dict[str, Any]:
+        """Runs a fast pre-flight token check supporting EAAG System User & IGAA tokens."""
+        if not self.access_token or not self.ig_user_id:
+            return {"valid": False, "token_kind": self.token_kind, "error_code": 190, "diagnostic": "Missing ig_user_id or access_token"}
+        try:
+            url = f"{self.base_url}/{self.ig_user_id}"
+            res = requests.get(url, params={"fields": "id,username", "access_token": self.access_token}, timeout=10)
+            data = res.json()
+            if res.status_code == 200 and data.get("id"):
+                return {
+                    "valid": True,
+                    "token_kind": self.token_kind,
+                    "ig_user_id": data.get("id"),
+                    "username": data.get("username", ""),
+                }
+            classified = self.classify_meta_error(data)
+            if classified["category"] == "meta_token_expired":
+                self._send_telegram_diagnostic(classified["diagnostic"])
+            return {"valid": False, "token_kind": self.token_kind, **classified}
+        except Exception as exc:
+            return {"valid": False, "token_kind": self.token_kind, "category": "network_error", "diagnostic": str(exc)}
 
     def publish_reel(
         self,
@@ -443,36 +538,74 @@ class MetaReelsPublisher:
         except Exception as exc:
             return {"success": False, "error": str(exc)}
 
-    def _create_carousel_child_with_retry(self, slide: Dict[str, Any], max_attempts: int = 3) -> Dict[str, Any]:
-        """Creates one carousel child container with 3-attempt backoff on Meta 9004 / 2207052 transient errors."""
+    def _create_carousel_child_with_retry(
+        self,
+        slide: Dict[str, Any],
+        max_attempts: int = 3,
+        tunnel_heal_callback: Optional[Callable[[], Optional[str]]] = None,
+    ) -> Dict[str, Any]:
+        """
+        Creates one carousel child container with:
+          - Local image strict 4:5..1.91:1 matte-black aspect-ratio enforcement + baseline JPEG
+          - 3-attempt backoff retry on Meta 9004 / 2207052 transient fetch errors
+          - Public tunnel verification / heal hook before retrying 9004/2207052 errors
+          - Structured Telegram diagnostics separating Meta Code 190 vs Code 9004
+        """
         url = f"{self.base_url}/{self.ig_user_id}/media"
         s_type = str(slide.get("type", "image")).lower()
-        media_url = slide.get("url") or slide.get("public_url") or ""
-        payload = {"is_carousel_item": "true", "access_token": self.access_token}
-        if s_type == "video":
-            payload["media_type"] = "VIDEO"
-            payload["video_url"] = media_url
-        else:
-            payload["image_url"] = media_url
+        local_path = slide.get("filepath") or slide.get("local_path")
+        if s_type != "video" and local_path and Path(local_path).exists():
+            try:
+                self.enforce_meta_aspect_ratio_jpeg(local_path)
+            except Exception as ar_exc:
+                logger.warning(f"Aspect-ratio pre-check skipped for {local_path}: {ar_exc}")
 
+        media_url = slide.get("url") or slide.get("public_url") or ""
         last_err = ""
+        last_classified: Dict[str, Any] = {}
+
         for attempt in range(max_attempts):
+            payload = {"is_carousel_item": "true", "access_token": self.access_token}
+            if s_type == "video":
+                payload["media_type"] = "VIDEO"
+                payload["video_url"] = media_url
+            else:
+                payload["image_url"] = media_url
+
             try:
                 res = requests.post(url, data=payload, timeout=30)
                 data = res.json()
                 if "id" in data:
                     return {"id": data["id"], "type": s_type}
-                err_obj = data.get("error") or {}
-                code = err_obj.get("code")
-                subcode = err_obj.get("error_subcode")
-                last_err = str(data)
-                if code in (9004, 2207052) or subcode in (9004, 2207052) or res.status_code >= 500:
+                last_classified = self.classify_meta_error(data)
+                last_err = last_classified["diagnostic"]
+                if last_classified["category"] == "meta_token_expired":
+                    self._send_telegram_diagnostic(last_err)
+                    break
+                if last_classified["category"] == "meta_media_fetch_or_aspect" or res.status_code >= 500:
+                    # Verify/heal public tunnel before retrying transient 9004 / 2207052 fetch error
+                    if tunnel_heal_callback:
+                        try:
+                            new_base = tunnel_heal_callback()
+                            if new_base and "/output/" in media_url:
+                                suffix = media_url.split("/output/", 1)[1]
+                                media_url = f"{new_base.rstrip('/')}/output/{suffix}"
+                        except Exception as heal_exc:
+                            logger.warning(f"Tunnel heal callback failed: {heal_exc}")
+                    elif media_url.startswith("http"):
+                        try:
+                            requests.head(media_url, timeout=8)
+                        except Exception:
+                            pass
                     time.sleep(1.5 * (attempt + 1))
                     continue
                 break
             except Exception as exc:
                 last_err = str(exc)
                 time.sleep(1.5 * (attempt + 1))
+
+        if last_classified.get("category") == "meta_media_fetch_or_aspect":
+            self._send_telegram_diagnostic(last_err)
         raise RuntimeError(f"Carousel child upload failed after {max_attempts} attempts: {last_err}")
 
     def _wait_until_ready_tiered(self, container_id: str, max_attempts: int = 80) -> None:
@@ -497,11 +630,14 @@ class MetaReelsPublisher:
         caption: str,
         dry_run: bool = False,
         on_progress: Optional[Callable[[str], None]] = None,
+        batch_size: int = 2,
+        tunnel_heal_callback: Optional[Callable[[], Optional[str]]] = None,
     ) -> Dict[str, Any]:
         """
-        Omni Blueprint Section 8: Parallel Batch-4 Meta Graph API v21.0 Carousel Publisher (2-10 slides).
-          - Uploads child containers in parallel batches of 4 preserving exact slide order
-          - 3-attempt backoff retry on Meta 9004 / 2207052 transient fetch errors
+        Tunnel-Safe Batch-2 Meta Graph API v21.0 Carousel Publisher (2-10 slides):
+          - Enforces strict 4:5..1.91:1 matte-black aspect-ratio compliance + baseline JPEG on local slides
+          - Uploads child containers in staggered batches of 2 preserving exact slide order
+          - Verifies/heals public tunnel on transient Meta 9004 / 2207052 fetch errors before retrying
           - Polls video child containers concurrently, then creates & polls parent CAROUSEL container
         """
         from concurrent.futures import ThreadPoolExecutor
@@ -509,13 +645,19 @@ class MetaReelsPublisher:
         if not slides or len(slides) < 2:
             return {"success": False, "error": "Instagram Carousels require 2 to 10 slides."}
         slides = slides[:10]
+        step = max(1, min(4, int(batch_size or 2)))
 
         if dry_run or not self.ig_user_id or not self.access_token:
+            for s in slides:
+                lp = s.get("filepath") or s.get("local_path")
+                if str(s.get("type", "image")).lower() != "video" and lp and Path(lp).exists():
+                    self.enforce_meta_aspect_ratio_jpeg(lp)
             if on_progress:
                 on_progress("carousel_simulated")
             return {
                 "success": True,
                 "mode": "dry_run",
+                "batch_size": step,
                 "slides_count": len(slides),
                 "media_id": f"sim_carousel_{int(time.time())}",
                 "permalink": f"https://www.instagram.com/p/sim_{int(time.time())}/",
@@ -523,12 +665,17 @@ class MetaReelsPublisher:
 
         try:
             ordered_children: List[Dict[str, Any]] = []
-            # Upload in parallel batches of 4 preserving exact slide order
-            for i in range(0, len(slides), 4):
-                batch = slides[i : i + 4]
-                with ThreadPoolExecutor(max_workers=min(4, len(batch))) as ex:
-                    batch_results = list(ex.map(self._create_carousel_child_with_retry, batch))
+            # Upload in staggered batches of 2 (tunnel-safe) preserving exact slide order
+            for i in range(0, len(slides), step):
+                batch = slides[i : i + step]
+                with ThreadPoolExecutor(max_workers=len(batch)) as ex:
+                    batch_results = list(ex.map(
+                        lambda s: self._create_carousel_child_with_retry(s, tunnel_heal_callback=tunnel_heal_callback),
+                        batch,
+                    ))
                 ordered_children.extend(batch_results)
+                if i + step < len(slides):
+                    time.sleep(0.35)
 
             # Poll all video child containers concurrently
             video_ids = [c["id"] for c in ordered_children if c.get("type") == "video"]
@@ -547,20 +694,24 @@ class MetaReelsPublisher:
             res = requests.post(url, data=parent_payload, timeout=30)
             pdata = res.json()
             if "id" not in pdata:
-                raise RuntimeError(f"Failed to create parent CAROUSEL container: {pdata}")
+                classified = self.classify_meta_error(pdata)
+                if classified["category"] in ("meta_token_expired", "meta_media_fetch_or_aspect"):
+                    self._send_telegram_diagnostic(classified["diagnostic"])
+                raise RuntimeError(f"Failed to create parent CAROUSEL container: {classified['diagnostic']}")
             parent_id = pdata["id"]
             self._wait_until_ready_tiered(parent_id, max_attempts=80)
             media_id = self._publish_container(parent_id)
             permalink = self._get_media_permalink(media_id) or f"https://www.instagram.com/p/{media_id}/"
             return {
                 "success": True,
+                "batch_size": step,
                 "media_id": media_id,
                 "container_id": parent_id,
                 "slides_count": len(ordered_children),
                 "permalink": permalink,
             }
         except Exception as exc:
-            logger.error(f"Batch-4 Carousel publish failed: {exc}")
+            logger.error(f"Batch-{step} Carousel publish failed: {exc}")
             return {"success": False, "error": str(exc)}
 
     @classmethod

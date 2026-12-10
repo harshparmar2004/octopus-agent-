@@ -159,10 +159,20 @@ class OctopusSwarmCoordinator:
             if not agent:
                 continue
             if enforce_pre_scan_gate:
-                gate = check_ist_pre_scan_gate(account=None, niche_id=nid)
-                if not gate.get("eligible"):
-                    skipped_pods[nid] = gate.get("reason", "Pre-scan gate closed")
-                    continue
+                # Check IST window + per-account live spacing/quota gate when accounts exist
+                if agent.accounts:
+                    gate_results = [
+                        check_ist_pre_scan_gate(account=acc, niche_id=nid)
+                        for acc in agent.accounts
+                    ]
+                    if not any(g.get("eligible") for g in gate_results):
+                        skipped_pods[nid] = gate_results[0].get("reason", "All accounts gated")
+                        continue
+                else:
+                    gate = check_ist_pre_scan_gate(account=None, niche_id=nid)
+                    if not gate.get("eligible"):
+                        skipped_pods[nid] = gate.get("reason", "Pre-scan gate closed")
+                        continue
             ig_handles = [
                 (s.get("source_value") or "").strip().lstrip("@").lower()
                 for s in agent.sources

@@ -97,6 +97,41 @@ def check_white_card_bleed_7x7(
     }
 
 
+def extract_bright_and_colored_text_mask(rgb: np.ndarray) -> np.ndarray:
+    """
+    Produces a binary mask highlighting both bright white AND vivid colored text on dark/colored cards:
+    matches `maxCh > 140 || luma > 130` per Omni Flagship spec so colored promo CTAs & logos are never missed.
+    """
+    max_ch = rgb.max(axis=2)
+    luma = 0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]
+    mask = ((max_ch > 140) | (luma > 130)).astype(np.uint8) * 255
+    return mask
+
+
+def extract_white_channel_edge_strip(rgb: np.ndarray, scale_x: float = 2.0, scale_y: float = 3.6) -> np.ndarray:
+    """
+    Isolates bright white logos (`minCh > 165`) on vivid colored magazine borders (red/orange/blue)
+    and un-stretches flat wide wordmarks (`scaleX=2.0, scaleY=3.6`) for OCR/detection.
+    """
+    import cv2
+    min_ch = rgb.min(axis=2)
+    white_mask = (min_ch > 165).astype(np.uint8) * 255
+    h, w = white_mask.shape[:2]
+    new_w = max(1, int(round(w * scale_x)))
+    new_h = max(1, int(round(h * scale_y)))
+    return cv2.resize(white_mask, (new_w, new_h), interpolation=cv2.INTER_CUBIC)
+
+
+def ocr_image_optional(img_arr: np.ndarray) -> str:
+    """Runs optional local pytesseract OCR if installed, fixing common 'Al' -> 'AI' glitch."""
+    try:
+        import pytesseract
+        txt = pytesseract.image_to_string(img_arr, config="--psm 6") or ""
+        return re.sub(r"\bAl\b", "AI", txt).strip()
+    except Exception:
+        return ""
+
+
 def is_promo_cta_text(text: str) -> bool:
     if not text:
         return False
