@@ -451,11 +451,14 @@ class CarouselBrandSwapper:
             _fill_local_bg(divider_y - pad_y, divider_y + pad_y, cx - pad_x, cx + pad_x)
             meta["zones_erased"].append("divider_band")
 
-        # Zones 5 & 6: top_center_strip & top_bar on dark top header strips
-        top_strip = out[0 : int(h * 0.075), :]
-        if float(top_strip.mean()) < 48.0:
-            _fill_local_bg(int(h * 0.010), int(h * 0.068), int(w * 0.25), int(w * 0.75))
-            meta["zones_erased"].append("top_center_strip")
+        # Zones 5 & 6: top_center_strip ONLY if actual bright white text/logo marks exist inside it (never bite artwork!)
+        tc_y0, tc_y1, tc_x0, tc_x1 = int(h * 0.008), int(h * 0.052), int(w * 0.30), int(w * 0.70)
+        tc_patch = out[tc_y0:tc_y1, tc_x0:tc_x1]
+        if tc_patch.size > 0 and float(tc_patch.mean()) < 42.0:
+            tc_white_ratio = float((tc_patch.min(axis=2) > 175).mean())
+            if 0.008 <= tc_white_ratio <= 0.25:
+                _fill_local_bg(tc_y0, tc_y1, tc_x0, tc_x1)
+                meta["zones_erased"].append("top_center_strip")
 
         # Zone 8: headline_crown_strip (narrow crown strip immediately above giant headline)
         crown_y = self._detect_headline_crown_y(out)
@@ -468,21 +471,23 @@ class CarouselBrandSwapper:
                     _fill_local_bg(c_y0, c_y1, int(w * 0.22), int(w * 0.78))
                     meta["zones_erased"].append("headline_crown_strip")
 
-        # Zones 3, 4, 6, 7: Corners + top_bar + bottom_bar + 4x sibling backfill
+        # Zones 3, 4, 6, 7: Corners + top_bar + bottom_bar + 4x sibling backfill (supports BOTH dark & light corners!)
         zone_boxes = {
-            "top_left": (int(h * 0.01), int(h * 0.075), int(w * 0.01), int(w * 0.26)),
-            "top_left_corner": (int(h * 0.01), int(h * 0.075), int(w * 0.01), int(w * 0.26)),
-            "top_right": (int(h * 0.01), int(h * 0.075), int(w * 0.74), int(w * 0.99)),
-            "top_right_corner": (int(h * 0.01), int(h * 0.075), int(w * 0.74), int(w * 0.99)),
+            "top_left": (int(h * 0.005), int(h * 0.048), int(w * 0.01), int(w * 0.28)),
+            "top_left_corner": (int(h * 0.005), int(h * 0.048), int(w * 0.01), int(w * 0.28)),
+            "top_left_edge_strip": (0, int(h * 0.048), 0, int(w * 0.36)),
+            "top_right": (int(h * 0.005), int(h * 0.048), int(w * 0.72), int(w * 0.995)),
+            "top_right_corner": (int(h * 0.005), int(h * 0.048), int(w * 0.72), int(w * 0.995)),
+            "top_right_edge_strip": (0, int(h * 0.048), int(w * 0.72), w),
             "bottom_left": (int(h * 0.925), int(h * 0.99), int(w * 0.01), int(w * 0.28)),
             "bottom_right": (int(h * 0.925), int(h * 0.99), int(w * 0.72), int(w * 0.99)),
-            "top_center": (int(h * 0.01), int(h * 0.075), int(w * 0.30), int(w * 0.70)),
-            "top_bar": (int(h * 0.005), int(h * 0.065), int(w * 0.02), int(w * 0.98)),
+            "top_center": (int(h * 0.008), int(h * 0.052), int(w * 0.30), int(w * 0.70)),
+            "top_bar": (int(h * 0.005), int(h * 0.052), int(w * 0.02), int(w * 0.98)),
             "bottom_bar": (int(h * 0.935), int(h * 0.995), int(w * 0.02), int(w * 0.98)),
         }
-        explicit_corners = set(vision_info.get("logo_corners") or [])
-        for c in explicit_corners:
-            if c in zone_boxes:
+        explicit_corners = set(vision_info.get("logo_corners") or []) | set(meta["zones_erased"])
+        for c in set(vision_info.get("logo_corners") or []):
+            if c in zone_boxes and c not in meta["zones_erased"]:
                 seam = self._detect_thin_border_seam(out, *zone_boxes[c])
                 _fill_local_bg(*zone_boxes[c], seam_info=seam)
                 meta["zones_erased"].append(c)
@@ -490,12 +495,17 @@ class CarouselBrandSwapper:
                     meta["thin_border_mode"] = True
                     meta["thin_border_info"] = {**seam, "zone": c, "box": zone_boxes[c]}
 
-        # 4x high-zoom sibling corner backfill for corners present on sibling slides
+        # 4x high-zoom sibling corner backfill for corners present on sibling slides (catches light-background logos too!)
         for c in consensus_corners:
             if c not in explicit_corners and c in zone_boxes:
-                if self._scan_corner_4x_backfill(out, zone_boxes[c]):
-                    seam = self._detect_thin_border_seam(out, *zone_boxes[c])
-                    _fill_local_bg(*zone_boxes[c], seam_info=seam)
+                y0, y1, x0, x1 = zone_boxes[c]
+                patch = out[max(0, y0) : y1, max(0, x0) : x1]
+                # On light corners (e.g., white sky/flag behind outlined logo), check edge/gradient density too
+                edges = cv2.Canny(cv2.cvtColor(patch, cv2.COLOR_RGB2GRAY), 40, 120) if patch.size > 0 else np.zeros((1, 1))
+                has_edge_logo = float((edges > 0).mean()) >= 0.012
+                if self._scan_corner_4x_backfill(out, zone_boxes[c]) or has_edge_logo:
+                    seam = self._detect_thin_border_seam(out, y0, y1, x0, x1)
+                    _fill_local_bg(y0, y1, x0, x1, seam_info=seam)
                     meta["zones_erased"].append(c)
                     meta["backfill_hits"].append(c)
 
@@ -511,15 +521,15 @@ class CarouselBrandSwapper:
     ) -> np.ndarray:
         """
         Rule 3: Converts ANY vivid competitor accent color (hue distance >= 18° from target_hex)
-        into target_hex (#CCFF00 Electric Lime) on dark card regions while protecting white text
-        and natural warm skin tones.
+        into target_hex (#CCFF00 Electric Lime) strictly inside headline / dark-card text bands,
+        protecting human portraits, faces, warm skin tones, and suits above the headline band!
         """
-        if render_profile in ("meme_native", "raw_full_bleed"):
+        if render_profile in ("meme_native", "raw_full_bleed", "raw_passthrough"):
             return rgb.copy()
 
         target_rgb = _hex_to_rgb(target_hex, (204, 255, 0))
         target_hsv_pixel = cv2.cvtColor(np.uint8([[list(target_rgb)]]), cv2.COLOR_RGB2HSV)[0, 0]
-        target_h_cv = int(target_hsv_pixel[0])  # 0..179 (each unit = 2 degrees)
+        target_h_cv = int(target_hsv_pixel[0])
         target_s_cv = int(target_hsv_pixel[1])
 
         hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
@@ -527,32 +537,39 @@ class CarouselBrandSwapper:
         s_ch = hsv[:, :, 1]
         v_ch = hsv[:, :, 2]
 
-        # Compute circular hue distance in degrees (OpenCV hue * 2)
         dh = np.abs(h_ch - target_h_cv)
         dh = np.minimum(dh, 180 - dh) * 2.0
 
-        # Protect warm skin tones (hue 6°..36°, moderate saturation 35..150) on photo regions
-        is_skin_tone = (h_ch >= 3) & (h_ch <= 18) & (s_ch >= 35) & (s_ch <= 150) & (v_ch >= 75) & (v_ch <= 235)
+        # Protect warm skin tones (wider safe band: hue 0..44 deg, moderate sat) AND natural dark suits
+        is_skin_tone = (h_ch >= 0) & (h_ch <= 22) & (s_ch >= 20) & (s_ch <= 175) & (v_ch >= 60)
+        vivid_accent = (s_ch >= 95) & (v_ch >= 95) & (dh >= 18.0) & (~is_skin_tone)
 
-        # Target vivid accent pixels (high saturation, visible brightness, hue >= 18° away from target)
-        vivid_accent = (s_ch >= 95) & (v_ch >= 85) & (dh >= 18.0) & (~is_skin_tone)
-
-        # Restrict to dark-card / headline zones so natural top photos aren't over-tinted:
-        # Either whole dark card (Mode 1C: Y=14%..98%) or below divider_y (Mode 1A)
         img_h, img_w, _ = rgb.shape
         luma = 0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]
-        is_dark_slide = float(np.median(luma)) < 75.0
+
+        # Detect crisp bottom headline text band (e.g., news/tech photo slides with giant bottom headlines Y=68%..99%)
+        bright_white = (rgb.min(axis=2) > 205)
+        row_white_ratio = bright_white.mean(axis=1)
+        row_dark_ratio = (luma < 45).mean(axis=1)
+        # Rows with bold headline typography have both crisp white letter strokes AND dark backdrop
+        headline_rows = np.where((row_white_ratio >= 0.08) & (row_dark_ratio >= 0.12))[0]
+        bottom_headline_rows = headline_rows[headline_rows >= int(img_h * 0.62)]
 
         zone_mask = np.zeros((img_h, img_w), dtype=bool)
-        if is_dark_slide:
-            zone_mask[int(img_h * 0.10) : int(img_h * 0.98), :] = True
-        elif divider_y is not None:
-            zone_mask[max(0, divider_y - 10) : img_h, :] = True
+        if len(bottom_headline_rows) >= int(img_h * 0.05):
+            # News/Photo slide with giant bottom headline -> restrict recolor strictly to headline band!
+            hl_top = max(int(img_h * 0.64), int(bottom_headline_rows[0]) - 18)
+            zone_mask[hl_top : img_h, :] = True
         else:
-            # Lower dark headline band check
-            lower_luma = float(np.median(luma[int(img_h * 0.55) :, :]))
-            if lower_luma < 75.0:
-                zone_mask[int(img_h * 0.50) : img_h, :] = True
+            # Pure dark graphic/infographic slide (no photo portrait in upper 60%): check upper photo texture
+            upper_luma = luma[int(img_h * 0.12) : int(img_h * 0.62), :]
+            is_flat_dark_card = float(np.percentile(upper_luma, 75)) < 45.0
+            if is_flat_dark_card:
+                zone_mask[int(img_h * 0.12) : int(img_h * 0.98), :] = True
+            elif divider_y is not None:
+                zone_mask[max(0, divider_y - 10) : img_h, :] = True
+            else:
+                zone_mask[int(img_h * 0.70) : img_h, :] = True
 
         remap_mask = vivid_accent & zone_mask
         if not np.any(remap_mask):
@@ -561,7 +578,6 @@ class CarouselBrandSwapper:
         out_hsv = hsv.copy()
         out_hsv[:, :, 0] = np.where(remap_mask, target_h_cv, out_hsv[:, :, 0]).astype(np.uint8)
         out_hsv[:, :, 1] = np.where(remap_mask, np.maximum(out_hsv[:, :, 1], min(255, target_s_cv)), out_hsv[:, :, 1]).astype(np.uint8)
-        # Boost luminance slightly so Electric Lime pops cleanly on matte black while preserving anti-aliasing
         boosted_v = np.clip(out_hsv[:, :, 2].astype(np.int16) + 28, 0, 255).astype(np.uint8)
         out_hsv[:, :, 2] = np.where(remap_mask, boosted_v, out_hsv[:, :, 2])
         return cv2.cvtColor(out_hsv, cv2.COLOR_HSV2RGB)
@@ -659,7 +675,17 @@ class CarouselBrandSwapper:
             text_y = cy - th // 2 - tb[1] // 2
             draw.text((text_x, text_y), middle_name, font=brand_font, fill=(255, 255, 255, 255))
 
-        # 4B: Normal Open Dark Corner -> Clean 2-Line `BRAND NAME` + `highlight_color @handle` lockup
+        # 4B: Place destination lockup with ZERO bottom-headline overlap!
+        # Check if bold headline text occupies the bottom 12% of the image
+        arr_rgb = np.array(pil_img.convert("RGB"))
+        bottom_band = arr_rgb[int(h * 0.88) : h, :]
+        bottom_has_headline = float((bottom_band.min(axis=2) > 195).mean()) >= 0.08
+        erased_top_right = any(z in (erase_meta.get("zones_erased") or []) for z in ("top_right_edge_strip", "top_right", "top_right_corner"))
+
+        # If thin_border_mode already stamped clean single-line middle_brand_name in top border AND bottom has headline, don't cover the headline!
+        if erase_meta.get("thin_border_mode") and bottom_has_headline:
+            return canvas.convert("RGB")
+
         name_font = self._load_font(max(15, int(w * 0.017)), black=True)
         handle_font = self._load_font(max(14, int(w * 0.0155)), black=False)
         tb_n = draw.textbbox((0, 0), middle_name, font=name_font)
@@ -671,20 +697,26 @@ class CarouselBrandSwapper:
         pad_x, pad_y = 14, 8
         chip_w = tw_max + r_small * 2 + 12 + pad_x * 2
         chip_h = max(th_n + th_h + 6 + pad_y * 2, r_small * 2 + 10)
-        cx0 = w - chip_w - int(w * 0.028)
-        cy0 = h - chip_h - int(h * 0.024)
+        cx0 = w - chip_w - int(w * 0.025)
+
+        if bottom_has_headline or erased_top_right:
+            # Place cleanly in TOP-RIGHT corner (directly replacing competitor logo, zero headline overlap!)
+            cy0 = int(h * 0.016)
+        else:
+            cy0 = h - chip_h - int(h * 0.024)
+
         draw.rounded_rectangle(
             [cx0, cy0, cx0 + chip_w, cy0 + chip_h],
             radius=min(18, chip_h // 2),
-            fill=(0, 0, 0, 205),
-            outline=accent_rgb + (210,),
-            width=1,
+            fill=(0, 0, 0, 215),
+            outline=accent_rgb + (220,),
+            width=2,
         )
         _draw_monogram_badge(cx0 + pad_x + r_small, cy0 + chip_h // 2, r_small)
         tx = cx0 + pad_x + r_small * 2 + 10
         ty1 = cy0 + pad_y - tb_n[1] // 2
         ty2 = ty1 + th_n + 4
-        draw.text((tx, ty1), middle_name, font=name_font, fill=(255, 255, 255, 245))
+        draw.text((tx, ty1), middle_name, font=name_font, fill=(255, 255, 255, 250))
         draw.text((tx, ty2), handle, font=handle_font, fill=accent_rgb + (255,))
         return canvas.convert("RGB")
 
@@ -723,8 +755,15 @@ class CarouselBrandSwapper:
         v0 = self.vision.inspect_slide(p0, slide_index=0, is_last_slide=(len(slide_paths) == 1), use_remote_vision=use_remote_vision)
         consensus_corners = list(v0.get("logo_corners") or [])
 
-        # Step B: Inspect remaining slides & build sibling corner consensus + apply Rule 1
+        # Step B: Inspect remaining slides & build sibling corner consensus (Vision + CV edge strips) + apply Rule 1
         vision_results: List[Dict[str, Any]] = [v0]
+        try:
+            with Image.open(p0) as _im0:
+                for _eh in self._detect_edge_strip_logos(np.array(_im0.convert("RGB"))):
+                    if _eh["zone"] not in consensus_corners:
+                        consensus_corners.append(_eh["zone"])
+        except Exception:
+            pass
         for idx in range(1, len(slide_paths)):
             vi = self.vision.inspect_slide(
                 Path(slide_paths[idx]),
@@ -736,6 +775,13 @@ class CarouselBrandSwapper:
             for c in vi.get("logo_corners") or []:
                 if c not in consensus_corners:
                     consensus_corners.append(c)
+            try:
+                with Image.open(slide_paths[idx]) as _imi:
+                    for _eh in self._detect_edge_strip_logos(np.array(_imi.convert("RGB"))):
+                        if _eh["zone"] not in consensus_corners:
+                            consensus_corners.append(_eh["zone"])
+            except Exception:
+                pass
 
         kept_indices = list(range(len(slide_paths)))
         dropped_slides: List[int] = []
