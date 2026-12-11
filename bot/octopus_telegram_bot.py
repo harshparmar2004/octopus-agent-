@@ -630,6 +630,70 @@ class OctopusTelegramBot:
         task_id = f"tg_{niche_id}_{uuid.uuid4().hex[:6]}"
 
         # =========================================================================
+        # PRE-FLIGHT GATE (FIX #1 + FIX #3): Run BEFORE downloading or editing!
+        #   1) Per-Page Shortcode Deduplication (`shortcode + page_id`)
+        #   2) 1-Second Meta Token Pre-Flight Check (`GET /me?fields=id`) in live mode
+        #      so a dead token (Meta Code 190) fails in ~1s with $0.00 wasted!
+        # =========================================================================
+        is_dry_exec = bool(dry_run) if dry_run is not None else False
+        source_shortcode = ""
+        if source_url and "instagram.com" in source_url.lower():
+            try:
+                from scrapers.apify_harvester import extract_shortcode_from_url
+                source_shortcode = extract_shortcode_from_url(source_url) or ""
+            except Exception:
+                source_shortcode = ""
+
+        if source_shortcode:
+            from storage.db import filter_unpublished_accounts_for_shortcode
+            dedup = filter_unpublished_accounts_for_shortcode(source_shortcode, target_accs)
+            if dedup["duplicates"]:
+                dup_handles = ", ".join(str(a.get("handle") or a.get("id")) for a in dedup["duplicates"])
+                logger.info(f"Pre-download dedup skipped {len(dedup['duplicates'])} already-published page(s) for #{source_shortcode}: {dup_handles}")
+            target_accs = dedup["eligible"]
+            if not target_accs:
+                dup_msg = (
+                    f"⏭️ *Already Published (`#{source_shortcode}`)*\n\n"
+                    f"All selected page(s) in *{n_title}* already published this post — skipped before downloading ($0 wasted)."
+                )
+                if cid:
+                    self.send_text_message(dup_msg, target_chat_id=cid)
+                return {
+                    "session_id": session_id,
+                    "step": "skipped_duplicate",
+                    "niche_id": niche_id,
+                    "shortcode": source_shortcode,
+                    "skipped_duplicates": len(dedup["duplicates"]),
+                }
+
+        if not is_dry_exec:
+            from publisher.meta_graph_api import MetaReelsPublisher
+            valid_token_accs = []
+            expired_token_diags = []
+            for acc in target_accs:
+                pub_pf = MetaReelsPublisher(ig_user_id=acc.get("ig_user_id"), access_token=acc.get("access_token"))
+                pf = pub_pf.preflight_token_check()
+                if pf.get("valid"):
+                    valid_token_accs.append(acc)
+                else:
+                    expired_token_diags.append(f"• {acc.get('handle') or acc.get('id')}: {pf.get('diagnostic') or 'Meta Code 190'}")
+            target_accs = valid_token_accs
+            if not target_accs:
+                pf_msg = (
+                    f"🔑 *1s Pre-Flight Token Check Failed (Aborted Before Download — $0 Wasted)*\n\n"
+                    + "\n".join(expired_token_diags)
+                    + "\n\nPlease reconnect/refresh your Meta token in the Dashboard (`http://localhost:8000`)."
+                )
+                if cid:
+                    self.send_text_message(pf_msg, target_chat_id=cid)
+                return {
+                    "session_id": session_id,
+                    "step": "failed_preflight_token",
+                    "niche_id": niche_id,
+                    "error": "; ".join(expired_token_diags),
+                }
+
+        # =========================================================================
         # STEP 1: Download 1080p source stream (Preserve 100% audio)
         # =========================================================================
         s1 = "⏳ 1. Downloader: Fetching 1080p source stream..."

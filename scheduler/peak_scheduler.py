@@ -135,9 +135,21 @@ def check_ist_pre_scan_gate(
             try:
                 from publisher.meta_graph_api import MetaReelsPublisher
                 pub = MetaReelsPublisher(account.get("ig_user_id"), account.get("access_token"))
+                # FIX #1: 1-second Pre-Flight Meta Token Check BEFORE scraping/downloading/editing!
+                # Fails fast on Meta Code 190 with $0.00 Apify/LLM spent + immediate Telegram alert.
+                pf = pub.preflight_token_check()
+                if not pf.get("valid"):
+                    return {
+                        "eligible": False,
+                        "window": active_window,
+                        "local_time_ist": local_dt.strftime("%Y-%m-%d %H:%M IST"),
+                        "error_code": pf.get("code") or pf.get("error_code") or 190,
+                        "category": pf.get("category", "meta_token_expired"),
+                        "reason": pf.get("diagnostic") or f"Meta Code 190 pre-flight token check failed for {account.get('handle', acc_id)} ($0 wasted).",
+                    }
                 recent_timestamps.extend(pub.get_recent_published_timestamps(limit=10))
             except Exception as exc:
-                logger.debug(f"Live Meta timestamp check skipped for {acc_id}: {exc}")
+                logger.debug(f"Live Meta pre-flight/timestamp check skipped for {acc_id}: {exc}")
 
         local_last = last_post_time(acc_id) if acc_id else None
         if local_last:

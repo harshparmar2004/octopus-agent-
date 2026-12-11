@@ -1101,15 +1101,19 @@ class CarouselBrandSwapper:
             )
             zones_applied.append("video_static_top_right_corner")
 
-        # --- Check 2: Static bottom editorial cover card (divider bar + bold headline on solid black) ---
-        # Scan Y = 58%..74% for a thin horizontal divider line + frozen dark bottom headline card
-        hl_check_y0 = int(h * 0.72)
-        hl_band_motion = float(avg_diff_map[hl_check_y0:h, :].mean())
-        bot_patch = ref[hl_check_y0:h, :]
-        bot_luma = 0.299 * bot_patch[:, :, 0] + 0.587 * bot_patch[:, :, 1] + 0.114 * bot_patch[:, :, 2]
-        bot_dark_ratio = float((bot_luma < 52.0).mean())
+        # --- Check 2: Static bottom editorial cover card (STRICTLY Slide 1 cover only — inner video slides stay corner-logo-only!) ---
+        # FIX #2: Never draw opaque bands or bottom-card overlays on inner/moving video slides!
+        if is_cover_slide:
+            hl_check_y0 = int(h * 0.72)
+            hl_band_motion = float(avg_diff_map[hl_check_y0:h, :].mean())
+            bot_patch = ref[hl_check_y0:h, :]
+            bot_luma = 0.299 * bot_patch[:, :, 0] + 0.587 * bot_patch[:, :, 1] + 0.114 * bot_patch[:, :, 2]
+            bot_dark_ratio = float((bot_luma < 52.0).mean())
+        else:
+            hl_band_motion = 99.0
+            bot_dark_ratio = 0.0
 
-        if hl_band_motion < 4.5 and bot_dark_ratio >= 0.36:
+        if is_cover_slide and hl_band_motion < 4.5 and bot_dark_ratio >= 0.36:
             # Find the horizontal divider line row between 58% and 74% height using a 5-row vertical window
             gray = cv2.cvtColor(ref, cv2.COLOR_RGB2GRAY)
             lx0, lx1 = int(w * 0.14), int(w * 0.36)
@@ -1295,7 +1299,7 @@ class CarouselBrandSwapper:
             v0 = self.vision.inspect_slide(p0, slide_index=0, is_last_slide=(len(slide_paths) == 1), use_remote_vision=use_remote_vision)
         consensus_corners = list(v0.get("logo_corners") or [])
 
-        # Step B: Inspect remaining slides & build sibling corner consensus (Vision + CV edge strips) + apply Rule 1
+        # Step B: Inspect Slides 2..N in a 3-worker parallel OCR/Vision pool (FIX #3) & build sibling corner consensus
         vision_results: List[Dict[str, Any]] = [v0]
         if not _is_video_slide(slide_paths[0]):
             try:
@@ -1305,28 +1309,37 @@ class CarouselBrandSwapper:
                             consensus_corners.append(_eh["zone"])
             except Exception:
                 pass
-        for idx in range(1, len(slide_paths)):
+
+        def _inspect_sibling_slide(idx: int) -> Tuple[Dict[str, Any], List[str]]:
             if _is_video_slide(slide_paths[idx]):
-                vi = {"provider": "video_slide", "is_promo_outro": False, "is_tweet_or_meme": False, "logo_corners": [], "has_center_emblem": False, "headline_text": ""}
-                vision_results.append(vi)
-                continue
-            vi = self.vision.inspect_slide(
+                return (
+                    {"provider": "video_slide", "is_promo_outro": False, "is_tweet_or_meme": False, "logo_corners": [], "has_center_emblem": False, "headline_text": ""},
+                    [],
+                )
+            vi_local = self.vision.inspect_slide(
                 Path(slide_paths[idx]),
                 slide_index=idx,
                 is_last_slide=(idx == len(slide_paths) - 1),
                 use_remote_vision=use_remote_vision,
             )
-            vision_results.append(vi)
-            for c in vi.get("logo_corners") or []:
-                if c not in consensus_corners:
-                    consensus_corners.append(c)
+            found_corners = list(vi_local.get("logo_corners") or [])
             try:
                 with Image.open(slide_paths[idx]) as _imi:
                     for _eh in self._detect_edge_strip_logos(np.array(_imi.convert("RGB"))):
-                        if _eh["zone"] not in consensus_corners:
-                            consensus_corners.append(_eh["zone"])
+                        if _eh["zone"] not in found_corners:
+                            found_corners.append(_eh["zone"])
             except Exception:
                 pass
+            return vi_local, found_corners
+
+        if len(slide_paths) > 1:
+            with ThreadPoolExecutor(max_workers=3) as inspect_pool:
+                sibling_outputs = list(inspect_pool.map(_inspect_sibling_slide, range(1, len(slide_paths))))
+            for vi_local, found_corners in sibling_outputs:
+                vision_results.append(vi_local)
+                for c in found_corners:
+                    if c not in consensus_corners:
+                        consensus_corners.append(c)
 
         kept_indices = list(range(len(slide_paths)))
         dropped_slides: List[int] = []

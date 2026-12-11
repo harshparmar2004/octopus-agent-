@@ -739,6 +739,22 @@ class OctopusFanoutEngine:
         account_results = []
         skipped_accounts = []
 
+        # FIX #3: Per-Page Shortcode Deduplication (`shortcode + page_id`) BEFORE editing/publishing
+        from storage.db import filter_unpublished_accounts_for_shortcode, record_published_page_shortcode
+        from scrapers.apify_harvester import extract_shortcode_from_url
+        dedup_shortcode = extract_shortcode_from_url(raw_video_path or "") or (
+            extract_shortcode_from_url(slide_paths[0]) if slide_paths else ""
+        )
+        if dedup_shortcode:
+            dedup = filter_unpublished_accounts_for_shortcode(dedup_shortcode, accounts)
+            for dup_acc in dedup["duplicates"]:
+                skipped_accounts.append({
+                    "account_id": dup_acc["id"],
+                    "handle": dup_acc["handle"],
+                    "reason": f"duplicate_shortcode:{dedup_shortcode}",
+                })
+            accounts = dedup["eligible"]
+
         from processors.niche_plugin_base import get_niche_plugin
         niche_plugin = get_niche_plugin(niche_id)
         public_base = settings.PUBLIC_BASE_URL
@@ -750,13 +766,7 @@ class OctopusFanoutEngine:
                 logger.debug(f"Tunnel check skipped: {tun_exc}")
 
         for idx, acc in enumerate(accounts):
-            if enforce_ist_gate:
-                gate = check_ist_pre_scan_gate(account=acc, niche_id=niche_id, live_meta_check=not dry_run)
-                if not gate.get("eligible"):
-                    skipped_accounts.append({"account_id": acc["id"], "handle": acc["handle"], "reason": gate["reason"]})
-                    continue
-
-            # RIGHT LAYER: 1-second Pre-Flight Token Check BEFORE editing/uploading in live mode
+            # FIX #1: 1-second Pre-Flight Meta Token Check BEFORE IST spacing/editing/uploading!
             publisher = MetaReelsPublisher(ig_user_id=acc.get("ig_user_id"), access_token=acc.get("access_token"))
             if not dry_run:
                 pf = publisher.preflight_token_check()
@@ -766,6 +776,12 @@ class OctopusFanoutEngine:
                         "handle": acc["handle"],
                         "reason": pf.get("diagnostic") or "meta_token_expired",
                     })
+                    continue
+
+            if enforce_ist_gate:
+                gate = check_ist_pre_scan_gate(account=acc, niche_id=niche_id, live_meta_check=not dry_run)
+                if not gate.get("eligible"):
+                    skipped_accounts.append({"account_id": acc["id"], "handle": acc["handle"], "reason": gate["reason"]})
                     continue
 
             middle_name = (acc.get("middle_brand_name") or acc.get("display_name") or acc["handle"].lstrip("@")).strip().upper()
@@ -911,6 +927,12 @@ class OctopusFanoutEngine:
                 "error_message": primary_res.get("error"),
                 "published_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S") if primary_res.get("success") else None,
             })
+
+            if primary_res.get("success") and dedup_shortcode and not dry_run:
+                try:
+                    record_published_page_shortcode(dedup_shortcode, acc["id"], niche_id=niche_id)
+                except Exception as dup_rec_exc:
+                    logger.debug(f"Dedup shortcode record skipped: {dup_rec_exc}")
 
             account_results.append({
                 "account_id": acc["id"],

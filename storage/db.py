@@ -79,6 +79,17 @@ def init_octopus_db():
         )
     """)
     
+    # 3B. Per-Page Shortcode Deduplication Table (checked BEFORE downloading — $0 wasted on duplicates)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS published_page_shortcodes (
+            shortcode TEXT NOT NULL,
+            page_id TEXT NOT NULL,
+            niche_id TEXT DEFAULT '',
+            published_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (shortcode, page_id)
+        )
+    """)
+
     # 4. Monitored Sources Watchlist Table
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS monitored_sources (
@@ -1330,4 +1341,88 @@ def get_filtered_broadcast_history(
         "page_size": page_size,
         "total_pages": max(1, total_pages)
     }
+
+
+# ==================== PER-PAGE SHORTCODE DEDUPLICATION (FIX #3) ====================
+
+def _ensure_dedup_table(conn) -> None:
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS published_page_shortcodes (
+            shortcode TEXT NOT NULL,
+            page_id TEXT NOT NULL,
+            niche_id TEXT DEFAULT '',
+            published_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (shortcode, page_id)
+        )
+    """)
+
+
+def is_shortcode_published_for_page(shortcode: str, page_id: Any) -> bool:
+    """Returns True if `(shortcode, page_id)` was already published (checked BEFORE downloading)."""
+    sc = str(shortcode or "").strip()
+    pid = str(page_id or "").strip()
+    if not sc or not pid:
+        return False
+    conn = get_connection()
+    try:
+        _ensure_dedup_table(conn)
+        row = conn.execute(
+            "SELECT 1 FROM published_page_shortcodes WHERE shortcode = ? AND page_id = ? LIMIT 1",
+            (sc, pid),
+        ).fetchone()
+        return row is not None
+    finally:
+        conn.close()
+
+
+def record_published_page_shortcode(shortcode: str, page_id: Any, niche_id: str = "") -> None:
+    """Records a successful `(shortcode, page_id)` publish so future runs never re-download/re-post it."""
+    sc = str(shortcode or "").strip()
+    pid = str(page_id or "").strip()
+    if not sc or not pid:
+        return
+    conn = get_connection()
+    try:
+        _ensure_dedup_table(conn)
+        conn.execute(
+            "INSERT OR REPLACE INTO published_page_shortcodes (shortcode, page_id, niche_id) VALUES (?, ?, ?)",
+            (sc, pid, str(niche_id or "")),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def filter_unpublished_accounts_for_shortcode(
+    shortcode: str,
+    accounts: List[Dict[str, Any]],
+) -> Dict[str, List[Dict[str, Any]]]:
+    """
+    Splits `accounts` into `eligible` (never published this `shortcode`) and `duplicates`
+    (already published this `shortcode`), BEFORE any media download or editing begins.
+    """
+    sc = str(shortcode or "").strip()
+    if not sc or not accounts:
+        return {"eligible": list(accounts or []), "duplicates": []}
+    conn = get_connection()
+    try:
+        _ensure_dedup_table(conn)
+        rows = conn.execute(
+            "SELECT page_id FROM published_page_shortcodes WHERE shortcode = ?",
+            (sc,),
+        ).fetchall()
+        seen_ids = {str(r["page_id"]) for r in rows}
+    finally:
+        conn.close()
+
+    eligible: List[Dict[str, Any]] = []
+    duplicates: List[Dict[str, Any]] = []
+    for acc in accounts:
+        pid = str(acc.get("id") or acc.get("ig_user_id") or acc.get("handle") or "").strip()
+        if pid and pid in seen_ids:
+            duplicates.append(acc)
+        else:
+            eligible.append(acc)
+    return {"eligible": eligible, "duplicates": duplicates}
+
 
