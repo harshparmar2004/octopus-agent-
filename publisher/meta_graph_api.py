@@ -90,18 +90,18 @@ class MetaReelsPublisher:
         return {"filepath": str(dst), **meta}
 
     def preflight_token_check(self) -> Dict[str, Any]:
-        """Runs a fast pre-flight token check supporting EAAG System User & IGAA tokens."""
+        """Runs a fast 1-second pre-flight `GET /me?fields=id` token check supporting EAAG & IGAA tokens."""
         if not self.access_token or not self.ig_user_id:
             return {"valid": False, "token_kind": self.token_kind, "error_code": 190, "diagnostic": "Missing ig_user_id or access_token"}
         try:
-            url = f"{self.base_url}/{self.ig_user_id}"
-            res = requests.get(url, params={"fields": "id,username", "access_token": self.access_token}, timeout=10)
+            url = f"{self.base_url}/me"
+            res = requests.get(url, params={"fields": "id,username", "access_token": self.access_token}, timeout=8)
             data = res.json()
             if res.status_code == 200 and data.get("id"):
                 return {
                     "valid": True,
                     "token_kind": self.token_kind,
-                    "ig_user_id": data.get("id"),
+                    "ig_user_id": data.get("id") or self.ig_user_id,
                     "username": data.get("username", ""),
                 }
             classified = self.classify_meta_error(data)
@@ -110,6 +110,37 @@ class MetaReelsPublisher:
             return {"valid": False, "token_kind": self.token_kind, **classified}
         except Exception as exc:
             return {"valid": False, "token_kind": self.token_kind, "category": "network_error", "diagnostic": str(exc)}
+
+    def refresh_igaa_token(self) -> Dict[str, Any]:
+        """
+        Weekly refresh helper (`ig_refresh_token`) for Instagram-Login `IGAA...` tokens.
+        Meta Business Manager System User `EAAG...` tokens are non-expiring and skipped cleanly.
+        """
+        if not self.access_token or not self.access_token.startswith("IG"):
+            return {
+                "refreshed": False,
+                "token_kind": self.token_kind,
+                "reason": "Non-expiring EAAG/Page token — no ig_refresh_token needed.",
+            }
+        try:
+            res = requests.get(
+                "https://graph.instagram.com/refresh_access_token",
+                params={"grant_type": "ig_refresh_token", "access_token": self.access_token},
+                timeout=12,
+            )
+            data = res.json()
+            if res.status_code == 200 and data.get("access_token"):
+                self.access_token = data["access_token"]
+                return {
+                    "refreshed": True,
+                    "token_kind": self.token_kind,
+                    "access_token": data["access_token"],
+                    "expires_in": data.get("expires_in", 60 * 24 * 3600),
+                }
+            classified = self.classify_meta_error(data)
+            return {"refreshed": False, "token_kind": self.token_kind, **classified}
+        except Exception as exc:
+            return {"refreshed": False, "token_kind": self.token_kind, "error": str(exc)}
 
     def publish_reel(
         self,
@@ -666,13 +697,21 @@ class MetaReelsPublisher:
             }
 
         try:
+            effective_heal = tunnel_heal_callback
+            if effective_heal is None:
+                try:
+                    from publisher.tunnel_service import heal_tunnel
+                    effective_heal = heal_tunnel
+                except Exception:
+                    effective_heal = None
+
             ordered_children: List[Dict[str, Any]] = []
             # Upload in staggered batches of 2 (tunnel-safe) preserving exact slide order
             for i in range(0, len(slides), step):
                 batch = slides[i : i + step]
                 with ThreadPoolExecutor(max_workers=len(batch)) as ex:
                     batch_results = list(ex.map(
-                        lambda s: self._create_carousel_child_with_retry(s, tunnel_heal_callback=tunnel_heal_callback),
+                        lambda s: self._create_carousel_child_with_retry(s, tunnel_heal_callback=effective_heal),
                         batch,
                     ))
                 ordered_children.extend(batch_results)

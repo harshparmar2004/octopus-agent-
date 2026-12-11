@@ -30,11 +30,13 @@ _GEMINI_COOLDOWN_UNTIL = 0.0
 PROMO_CTA_PATTERNS = [
     r"link\s+in\s+bio",
     r"\bnewsletter\b",
-    r"follow\s+(us|now|for\s+more)",
+    r"follow\s+(us|now|for\s+more|@?[a-z0-9_.]+\s+for)",
     r"never\s+come\s+across\s+this\s+page\s+again",
-    r"we\s+share\s+major\s+updates",
+    r"we\s+share\s+major\s+(updates|stories|news)",
+    r"happening\s+around\s+the\s+world",
     r"turn\s+on\s+post\s+notifications",
     r"check\s+out\s+our\s+other\s+page",
+    r"never\s+miss\s+a\s+(story|post|update)",
 ]
 
 

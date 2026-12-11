@@ -644,19 +644,33 @@ class OctopusTelegramBot:
         download_err_detail = None
         if source_url and source_url.strip():
             clean_url = source_url.strip()
-            try:
-                from scrapers.universal_harvester import UniversalContentHarvester
-                u_harvester = UniversalContentHarvester()
-                dl = u_harvester.harvest(clean_url, task_id, bot_token=self.bot_token)
-                if dl:
-                    clean_handle = dl.get("author") or clean_handle
-                    platform_label = dl.get("platform") or platform_label
-                else:
-                    download_err_detail = getattr(u_harvester, "last_error", None) or "Failed to extract source video stream."
-            except Exception as u_err:
-                logger.warning(f"UniversalHarvester download error: {u_err}")
-                download_err_detail = str(u_err)
-                dl = None
+            # LEFT LAYER: For Instagram links, try our 3-Tier Downloader first (Apify CDN Cache ->
+            # open-source yt-dlp multi-slide .mp4 Carousel & Reel -> Apify single-post fallback)
+            if "instagram.com" in clean_url.lower():
+                try:
+                    from scrapers.content_harvester import ContentHarvester
+                    ch = ContentHarvester()
+                    dl_3t = ch.download_media_3tier(clean_url, custom_id=task_id)
+                    if dl_3t and dl_3t.get("filepath"):
+                        dl = dl_3t
+                        clean_handle = dl.get("author") or dl.get("uploader") or clean_handle
+                        platform_label = f"Instagram ({dl.get('media_kind', 'reel').title()})"
+                except Exception as ch_err:
+                    logger.warning(f"3-Tier Instagram downloader fallback notice: {ch_err}")
+            if not dl:
+                try:
+                    from scrapers.universal_harvester import UniversalContentHarvester
+                    u_harvester = UniversalContentHarvester()
+                    dl = u_harvester.harvest(clean_url, task_id, bot_token=self.bot_token)
+                    if dl:
+                        clean_handle = dl.get("author") or clean_handle
+                        platform_label = dl.get("platform") or platform_label
+                    else:
+                        download_err_detail = getattr(u_harvester, "last_error", None) or "Failed to extract source video stream."
+                except Exception as u_err:
+                    logger.warning(f"UniversalHarvester download error: {u_err}")
+                    download_err_detail = str(u_err)
+                    dl = None
 
         if not dl or not dl.get("filepath") or not Path(dl.get("filepath", "")).exists():
             # In unit test / mock dry-run mode, generate a raw clean synthetic test clip if download fails
@@ -715,6 +729,45 @@ class OctopusTelegramBot:
         s1 = f"✅ 1. Downloader: 1080p source stream ready ({platform_label} · 100% audio intact)"
         s2 = "⏳ 2. Synchronize Bio: Generating caption & account CTA..."
         update_progress(s1, s2, s3, s4)
+
+        # HUMAN-IN-THE-LOOP TECH & AI FAST PATH (Carousels + Reels via TechAINichePlugin):
+        # When a crew member shares a multi-slide Carousel or Tech/AI Reel and taps AI & Tech,
+        # route directly through `fanout_omni_tech_pod` -> `TechAINichePlugin` -> Meta API + SQLite Dashboard!
+        from processors.niche_plugin_base import get_niche_plugin
+        _tech_plugin = get_niche_plugin(niche_id)
+        _dl_slides = [s.get("filepath") for s in (dl.get("slides") or []) if s.get("filepath") and Path(s["filepath"]).exists()]
+        if _tech_plugin is not None and (dl.get("media_kind") in ("carousel", "photo") or len(_dl_slides) >= 2):
+            s2 = "✅ 2. Synchronize Bio: Anti-Spam Tech Copywriter armed"
+            s3 = f"⏳ 3. TechAINichePlugin: Branding {len(_dl_slides) or 1} slides across {len(target_accs)} page(s)..."
+            s4 = "⚪ 4. Publishing to Instagram: Queued (Batch-2 Carousel + Concurrent Story)"
+            update_progress(s1, s2, s3, s4)
+            is_dry = bool(dry_run) if dry_run is not None else False
+            source_desc_tech = dl.get("description", "") or dl.get("title", "")
+            omni_res = self.fanout.fanout_omni_tech_pod(
+                task_id=task_id,
+                niche_id=niche_id,
+                slide_paths=_dl_slides or ([dl["filepath"]] if dl.get("filepath") else []),
+                raw_video_path=None,
+                hook_text=(source_desc_tech.splitlines()[0][:110] if source_desc_tech else "Breaking AI & Tech Update"),
+                base_caption=source_desc_tech,
+                dry_run=is_dry,
+                enforce_ist_gate=False,
+                publish_companion_story=True,
+                export_pdf_carousel=True,
+                account_ids=[a["id"] for a in target_accs],
+            )
+            pub_count = int(omni_res.get("published_accounts", 0))
+            s3 = f"✅ 3. TechAINichePlugin: Branded uniquely for {pub_count}/{len(target_accs)} page(s)"
+            s4 = f"✅ 4. Publishing to Instagram: Live Carousel + Story dispatched ({pub_count}/{len(target_accs)})"
+            update_progress(s1, s2, s3, s4)
+            return {
+                "session_id": session_id,
+                "step": "completed",
+                "niche_id": niche_id,
+                "media_kind": dl.get("media_kind", "carousel"),
+                "published_accounts": pub_count,
+                "omni_result": omni_res,
+            }
 
         # =========================================================================
         # STEP 2: Synthesize Bio & Caption (with account CTA)

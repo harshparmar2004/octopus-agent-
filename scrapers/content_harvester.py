@@ -90,35 +90,190 @@ class ContentHarvester:
             "match_filter": _duration_filter,
             "socket_timeout": 20,
         }
+        # Optional cookiefile if caller explicitly passes one, with automatic anonymous retry
+        # so an expired session cookie NEVER poisons public downloads.
+        cookiefile = kwargs.get("cookiefile")
+        attempt_configs = []
+        if cookiefile and os.path.exists(str(cookiefile)):
+            attempt_configs.append({**ydl_opts, "cookiefile": str(cookiefile)})
+        attempt_configs.append(dict(ydl_opts))  # Anonymous cookie-free attempt
 
-        try:
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                info = ydl.extract_info(source_url, download=True)
+        last_err = None
+        for opts in attempt_configs:
+            try:
+                with yt_dlp.YoutubeDL(opts) as ydl:
+                    info = ydl.extract_info(source_url, download=True)
+                    if not info:
+                        continue
+
+                    video_id = info.get("id")
+                    filepath = Path(ydl.prepare_filename(info))
+                    if not filepath.exists():
+                        mp4_candidate = filepath.with_suffix(".mp4")
+                        if mp4_candidate.exists():
+                            filepath = mp4_candidate
+
+                    if filepath.exists():
+                        return {
+                            "video_id": video_id,
+                            "filepath": str(filepath),
+                            "title": info.get("title", ""),
+                            "description": info.get("description", ""),
+                            "duration": info.get("duration", 0),
+                            "uploader": info.get("uploader", ""),
+                            "source_url": source_url
+                        }
+            except Exception as e:
+                last_err = e
+                logger.warning(f"yt-dlp attempt failed for {source_url} (cookie={'cookiefile' in opts}): {e}")
+
+        if last_err:
+            logger.error(f"Failed to download video from {source_url}: {last_err}")
+        return None
+
+    def download_ytdlp_smart(
+        self,
+        source_url: str,
+        custom_id: Optional[str] = None,
+        cookiefile: Optional[str] = None,
+    ) -> Optional[Dict]:
+        """
+        Open-source `yt-dlp` downloader that preserves ALL video slides of a multi-slide
+        Instagram carousel as native `.mp4` files (never converting videos to images!) AND
+        handles single Reels cleanly, retrying cookie-free if an auth cookie fails.
+        """
+        cid = custom_id or f"yt_{abs(hash(source_url)) % 1000000}"
+        slide_dir = self.download_dir / f"{cid}_ytdlp"
+        slide_dir.mkdir(parents=True, exist_ok=True)
+        out_tmpl = str(slide_dir / f"{cid}_slide_%(playlist_index|01)02d.%(ext)s")
+
+        base_opts = {
+            "format": "bv*+ba/b[ext=mp4]/b",
+            "outtmpl": out_tmpl,
+            "ignoreerrors": True,
+            "merge_output_format": "mp4",
+            "quiet": True,
+            "no_warnings": True,
+            "socket_timeout": 20,
+        }
+        attempt_configs = []
+        if cookiefile and os.path.exists(str(cookiefile)):
+            attempt_configs.append({**base_opts, "cookiefile": str(cookiefile)})
+        attempt_configs.append(dict(base_opts))  # Cookie-free anonymous fallback
+
+        for opts in attempt_configs:
+            try:
+                with yt_dlp.YoutubeDL(opts) as ydl:
+                    info = ydl.extract_info(source_url, download=True)
                 if not info:
-                    logger.warning("No video information extracted.")
-                    return None
+                    continue
 
-                video_id = info.get("id")
-                filepath = Path(ydl.prepare_filename(info))
-                # Ensure .mp4 extension
-                if not filepath.exists():
-                    mp4_candidate = filepath.with_suffix(".mp4")
-                    if mp4_candidate.exists():
-                        filepath = mp4_candidate
+                mp4_files = sorted(
+                    p for p in slide_dir.glob(f"{cid}_slide_*.mp4")
+                    if p.exists() and p.stat().st_size > 1024
+                )
+                if not mp4_files:
+                    # Fallback glob in case yt-dlp emitted a single non-indexed file
+                    mp4_files = sorted(
+                        p for p in slide_dir.glob("*.mp4")
+                        if p.exists() and p.stat().st_size > 1024
+                    )
+                if not mp4_files:
+                    continue
+
+                entries = info.get("entries") or []
+                first_meta = next((e for e in entries if isinstance(e, dict)), info)
+                caption = (
+                    info.get("description")
+                    or first_meta.get("description")
+                    or info.get("title")
+                    or first_meta.get("title")
+                    or ""
+                )
+                uploader = (
+                    info.get("uploader")
+                    or info.get("channel")
+                    or first_meta.get("uploader")
+                    or ""
+                )
+
+                if len(mp4_files) > 1:
+                    slides = [
+                        {"index": idx, "type": "video", "filepath": str(p), "url": source_url}
+                        for idx, p in enumerate(mp4_files)
+                    ]
+                    return {
+                        "media_kind": "carousel",
+                        "tier": "tier2_ytdlp_carousel",
+                        "shortCode": cid,
+                        "slides": slides,
+                        "filepath": str(mp4_files[0]),
+                        "title": caption[:80],
+                        "description": caption,
+                        "author": uploader,
+                        "uploader": uploader,
+                        "source_url": source_url,
+                    }
 
                 return {
-                    "video_id": video_id,
-                    "filepath": str(filepath),
-                    "title": info.get("title", ""),
-                    "description": info.get("description", ""),
-                    "duration": info.get("duration", 0),
-                    "uploader": info.get("uploader", ""),
-                    "source_url": source_url
+                    "media_kind": "reel",
+                    "tier": "tier2_ytdlp",
+                    "video_id": first_meta.get("id") or cid,
+                    "shortCode": cid,
+                    "filepath": str(mp4_files[0]),
+                    "slides": [{"index": 0, "type": "video", "filepath": str(mp4_files[0]), "url": source_url}],
+                    "title": caption[:80],
+                    "description": caption,
+                    "duration": first_meta.get("duration", 0),
+                    "author": uploader,
+                    "uploader": uploader,
+                    "source_url": source_url,
                 }
+            except Exception as exc:
+                logger.warning(f"yt-dlp smart attempt failed for {source_url}: {exc}")
 
-        except Exception as e:
-            logger.error(f"Failed to download video from {source_url}: {e}")
+        return None
+
+    def materialize_direct_upload(
+        self,
+        local_paths: List[str],
+        caption: str = "",
+        uploader: str = "telegram_upload",
+    ) -> Optional[Dict]:
+        """
+        Direct Telegram photo/video upload escape hatch (0 scraping calls):
+        Normalizes already-uploaded local files into the exact 3-tier harvester payload.
+        """
+        valid = [Path(p) for p in local_paths if p and Path(p).exists()]
+        if not valid:
             return None
+        video_exts = {".mp4", ".mov", ".m4v", ".webm", ".mkv"}
+        slides = [
+            {
+                "index": idx,
+                "type": "video" if p.suffix.lower() in video_exts else "image",
+                "filepath": str(p),
+                "url": "",
+            }
+            for idx, p in enumerate(valid)
+        ]
+        if len(slides) > 1:
+            kind = "carousel"
+        elif slides[0]["type"] == "video":
+            kind = "reel"
+        else:
+            kind = "photo"
+        return {
+            "media_kind": kind,
+            "tier": "direct_telegram_upload",
+            "shortCode": f"tg_{abs(hash(str(valid[0]))) % 1000000}",
+            "filepath": str(valid[0]),
+            "slides": slides,
+            "title": (caption or "")[:80],
+            "description": caption or "",
+            "author": uploader,
+            "source_url": "",
+        }
 
     def _stream_cdn_file(self, url: str, dest: Path, timeout: int = 30) -> Optional[Path]:
         try:
@@ -222,7 +377,11 @@ class ContentHarvester:
             if res:
                 return res
 
-        # Tier 2: Cookie-free anonymous yt-dlp (never let an expired session cookie poison public downloads)
+        # Tier 2: Open-source cookie-free yt-dlp (supports BOTH multi-slide .mp4 video carousels & single Reels!)
+        yt_smart = self.download_ytdlp_smart(source_url, custom_id=cid)
+        if yt_smart and yt_smart.get("filepath"):
+            return yt_smart
+
         yt_res = self.download_video(source_url, custom_id=cid)
         if yt_res and yt_res.get("filepath"):
             yt_res["media_kind"] = "reel"

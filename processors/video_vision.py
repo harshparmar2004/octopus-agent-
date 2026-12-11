@@ -206,6 +206,30 @@ class VideoVisionInspector:
         y_min = int(active_rows[0] * scale_y)
         y_max = int(active_rows[-1] * scale_y)
 
+        # If a static bottom editorial card/footer was detected, also trim any thin horizontal
+        # competitor divider bar (e.g. "——— TECHNOLOGY ———") sitting 0..10% above y_max.
+        if ((vid_h - y_max) / max(1, vid_h)) > 0.08:
+            y_max_small = int(active_rows[-1])
+            scan_top = max(int(active_rows[0]) + 40, y_max_small - int(640 * 0.10))
+            left_x0, left_x1 = int(360 * 0.14), int(360 * 0.36)
+            right_x0, right_x1 = int(360 * 0.64), int(360 * 0.86)
+            mid_x0, mid_x1 = int(360 * 0.36), int(360 * 0.64)
+            divider_row = None
+            for r_idx in range(scan_top, min(638, y_max_small + 6)):
+                band = avg_gray[max(0, r_idx - 2) : min(640, r_idx + 3), :]
+                band_max = band.max(axis=0)
+                # Note: INTER_AREA downscaling softens 2px thin white divider lines to ~110-140 gray
+                flank_l = float((band_max[left_x0:left_x1] > 108).mean())
+                flank_r = float((band_max[right_x0:right_x1] > 108).mean())
+                mid_bright = float((band_max[mid_x0:mid_x1] > 115).mean())
+                # Classic editorial divider: thin bright horizontal line on left & right flanks + centered text
+                if flank_l > 0.45 and flank_r > 0.45 and mid_bright > 0.06:
+                    divider_row = r_idx
+                    break
+            if divider_row is not None:
+                # Trim cleanly above the divider wordmark (approx 20px in 640-scale ≈ 45px at 1440p)
+                y_max = int(max(active_rows[0] + 40, divider_row - 20) * scale_y)
+
         y_min = (max(0, y_min) // 2) * 2
         y_max = (min(vid_h, y_max) // 2) * 2
 

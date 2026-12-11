@@ -739,11 +739,33 @@ class OctopusFanoutEngine:
         account_results = []
         skipped_accounts = []
 
+        from processors.niche_plugin_base import get_niche_plugin
+        niche_plugin = get_niche_plugin(niche_id)
+        public_base = settings.PUBLIC_BASE_URL
+        if not dry_run:
+            try:
+                from publisher.tunnel_service import ensure_tunnel_online
+                public_base = ensure_tunnel_online() or public_base
+            except Exception as tun_exc:
+                logger.debug(f"Tunnel check skipped: {tun_exc}")
+
         for idx, acc in enumerate(accounts):
             if enforce_ist_gate:
                 gate = check_ist_pre_scan_gate(account=acc, niche_id=niche_id, live_meta_check=not dry_run)
                 if not gate.get("eligible"):
                     skipped_accounts.append({"account_id": acc["id"], "handle": acc["handle"], "reason": gate["reason"]})
+                    continue
+
+            # RIGHT LAYER: 1-second Pre-Flight Token Check BEFORE editing/uploading in live mode
+            publisher = MetaReelsPublisher(ig_user_id=acc.get("ig_user_id"), access_token=acc.get("access_token"))
+            if not dry_run:
+                pf = publisher.preflight_token_check()
+                if not pf.get("valid"):
+                    skipped_accounts.append({
+                        "account_id": acc["id"],
+                        "handle": acc["handle"],
+                        "reason": pf.get("diagnostic") or "meta_token_expired",
+                    })
                     continue
 
             middle_name = (acc.get("middle_brand_name") or acc.get("display_name") or acc["handle"].lstrip("@")).strip().upper()
@@ -758,49 +780,88 @@ class OctopusFanoutEngine:
                 logo_path=acc.get("logo_path"),
             )
 
-            anti_spam_caption = AIEnricher.build_anti_spam_caption(
-                body_text=base_caption or hook_text,
-                account_handle=acc["handle"],
-                niche_id="ai_tech",
-                story_key=f"{task_id}_{acc['id']}",
-            )
-
-            # 1. Per-Account 5-Rule Carousel Swap + Swipeable PDF Carousel
+            # MIDDLE LAYER: Dispatch through pluggable NichePlugin (`TechAINichePlugin` for Tech/AI)
             carousel_out = None
-            if slide_paths:
-                carousel_out = swapper.process_carousel_for_account(
-                    slide_paths=slide_paths,
-                    account=acc,
-                    task_id=task_id,
-                    template=template,
-                    use_remote_vision=False,
-                    export_pdf=export_pdf_carousel,
-                )
-
-            # 2. Per-Account Branded 9:16 Reel (Informative Cult #CCFF00)
             reel_path = None
-            if raw_video_path and Path(raw_video_path).exists():
-                reel_path = self.generate_account_customized_reel(
-                    raw_video_path=raw_video_path,
-                    hook_text=hook_text or "Breakthrough in AI Engineering",
-                    account=acc,
-                    task_id=task_id,
-                    account_index=idx,
-                )
-
-            # 3. Per-Account 1080x1920 Companion Story
             story_path = None
-            if publish_companion_story:
-                story_src = None
-                if carousel_out and carousel_out.get("cover_slide_path"):
-                    story_src = Path(carousel_out["cover_slide_path"])
-                elif slide_paths and Path(slide_paths[0]).exists():
-                    story_src = Path(slide_paths[0])
-                story_dest = settings.OUTPUT_DIR / f"{task_id}_{acc['id']}_story.jpg"
-                story_path = str(self.card_renderer.render_companion_story(story_src, channel_profile, story_dest, template=template))
+            anti_spam_caption = ""
 
-            # 4. Concurrent Feed (Reel + Batch-4 Carousel) + Companion Story Publish
-            publisher = MetaReelsPublisher(ig_user_id=acc.get("ig_user_id"), access_token=acc.get("access_token"))
+            if niche_plugin is not None:
+                if slide_paths:
+                    carousel_out = niche_plugin.process_carousel(
+                        slide_paths=slide_paths,
+                        account=acc,
+                        template=template,
+                        context={
+                            "task_id": task_id,
+                            "raw_caption": base_caption or hook_text,
+                            "export_pdf": export_pdf_carousel,
+                            "use_remote_vision": False,
+                            "max_slides": 20,
+                        },
+                    )
+                    anti_spam_caption = carousel_out.get("caption") or ""
+                    if publish_companion_story and carousel_out.get("story_path"):
+                        story_path = carousel_out["story_path"]
+                if raw_video_path and Path(raw_video_path).exists():
+                    reel_res = niche_plugin.process_reel(
+                        video_path=raw_video_path,
+                        account=acc,
+                        template=template,
+                        context={
+                            "task_id": task_id,
+                            "hook_text": hook_text or "Breakthrough in AI Engineering",
+                            "raw_caption": base_caption or hook_text,
+                            "account_index": idx,
+                            "output_filename": f"{task_id}_{acc['id']}.mp4",
+                        },
+                    )
+                    reel_path = reel_res.get("reel_path")
+                    if not anti_spam_caption:
+                        anti_spam_caption = reel_res.get("caption") or ""
+                    if publish_companion_story and not story_path and reel_res.get("story_path"):
+                        story_path = reel_res["story_path"]
+                if not anti_spam_caption:
+                    anti_spam_caption = niche_plugin.build_caption(
+                        raw_caption=base_caption or hook_text,
+                        source_username="",
+                        account=acc,
+                        template=template,
+                    )
+            else:
+                anti_spam_caption = AIEnricher.build_anti_spam_caption(
+                    body_text=base_caption or hook_text,
+                    account_handle=acc["handle"],
+                    niche_id="ai_tech",
+                    story_key=f"{task_id}_{acc['id']}",
+                )
+                if slide_paths:
+                    carousel_out = swapper.process_carousel_for_account(
+                        slide_paths=slide_paths,
+                        account=acc,
+                        task_id=task_id,
+                        template=template,
+                        use_remote_vision=False,
+                        export_pdf=export_pdf_carousel,
+                    )
+                if raw_video_path and Path(raw_video_path).exists():
+                    reel_path = self.generate_account_customized_reel(
+                        raw_video_path=raw_video_path,
+                        hook_text=hook_text or "Breakthrough in AI Engineering",
+                        account=acc,
+                        task_id=task_id,
+                        account_index=idx,
+                    )
+                if publish_companion_story:
+                    story_src = None
+                    if carousel_out and carousel_out.get("cover_slide_path"):
+                        story_src = Path(carousel_out["cover_slide_path"])
+                    elif slide_paths and Path(slide_paths[0]).exists():
+                        story_src = Path(slide_paths[0])
+                    story_dest = settings.OUTPUT_DIR / f"{task_id}_{acc['id']}_story.jpg"
+                    story_path = str(self.card_renderer.render_companion_story(story_src, channel_profile, story_dest, template=template))
+
+            # 4. RIGHT LAYER: Concurrent Feed (Resumable Reel + Batch-2 Carousel) + Companion Story Publish
             pub_futures = {}
             with ThreadPoolExecutor(max_workers=3) as ex:
                 if reel_path:
@@ -817,7 +878,7 @@ class OctopusFanoutEngine:
                         {
                             "type": s.get("type", "image"),
                             "filepath": s.get("filepath", ""),
-                            "url": f"{settings.PUBLIC_BASE_URL}/output/{s['filename']}",
+                            "url": f"{public_base.rstrip('/')}/output/{s['filename']}",
                         }
                         for s in carousel_out["slides"]
                     ]
@@ -830,7 +891,7 @@ class OctopusFanoutEngine:
                         max_slides=20,
                     )
                 if story_path:
-                    story_url = f"{settings.PUBLIC_BASE_URL}/output/{Path(story_path).name}"
+                    story_url = f"{public_base.rstrip('/')}/output/{Path(story_path).name}"
                     pub_futures["story"] = ex.submit(
                         publisher.publish_photo_story,
                         image_public_url=story_url,
