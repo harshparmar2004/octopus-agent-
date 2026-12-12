@@ -598,15 +598,15 @@ class CarouselBrandSwapper:
             "bottom_bar": (int(h * 0.935), int(h * 0.995), int(w * 0.02), int(w * 0.98)),
         }
 
-        def _inpaint_corner_box(y0: int, y1: int, x0: int, x1: int, seam_info: Optional[Dict[str, Any]] = None) -> None:
+        def _inpaint_corner_box(y0: int, y1: int, x0: int, x1: int, seam_info: Optional[Dict[str, Any]] = None) -> Optional[Tuple[int, int, int, int]]:
             if seam_info and seam_info.get("border_rgb"):
                 _fill_local_bg(y0, y1, x0, x1, seam_info=seam_info)
-                return
+                return (x0, y0, x1, min(y1, int(seam_info["seam_y"])))
             y0, y1 = max(0, y0), min(h, y1)
             x0, x1 = max(0, x0), min(w, x1)
             if y1 <= y0 or x1 <= x0:
-                return
-            # Tighten erasure to the EXACT competitor pill / text bounding box so we never smear clean photo pixels beside it
+                return None
+            # Find the EXACT competitor pill / text bounding box so our replacement badge covers 100% of it with ZERO exposed blur!
             patch = out[y0:y1, x0:x1]
             p_luma = 0.299 * patch[:, :, 0] + 0.587 * patch[:, :, 1] + 0.114 * patch[:, :, 2]
             p_max = patch.max(axis=2)
@@ -614,33 +614,35 @@ class CarouselBrandSwapper:
             bright_px = (p_max > 170) & ((p_min > 170) | ((p_max - p_min) > 90))
             ys_b, xs_b = np.where(bright_px)
             if ys_b.size >= 18:
-                # Expand tightly around detected text (plus any immediate dark pill wrapper)
-                ty0 = max(y0, y0 + int(ys_b.min()) - 12)
-                ty1 = min(y1, y0 + int(ys_b.max()) + 12)
-                tx0 = max(x0, x0 + int(xs_b.min()) - 14)
-                tx1 = min(x1, x0 + int(xs_b.max()) + 14)
-                # If a dark pill sits directly around the bright text, expand cleanly to cover the full rounded pill width
+                ty0 = max(y0, y0 + int(ys_b.min()) - 10)
+                ty1 = min(y1, y0 + int(ys_b.max()) + 10)
+                tx0 = max(x0, x0 + int(xs_b.min()) - 12)
+                tx1 = min(x1, x0 + int(xs_b.max()) + 12)
                 pill_region = p_luma[max(0, ty0 - y0) : max(1, ty1 - y0), max(0, tx0 - x0) : max(1, tx1 - x0)]
                 if pill_region.size > 0 and float((pill_region < 55).mean()) >= 0.25:
                     dark_ys, dark_xs = np.where(p_luma < 55)
                     if dark_xs.size > 0:
-                        near_x = dark_xs[(dark_xs >= max(0, int(xs_b.min()) - 42)) & (dark_xs <= min(patch.shape[1], int(xs_b.max()) + 32))]
+                        near_x = dark_xs[(dark_xs >= max(0, int(xs_b.min()) - 28)) & (dark_xs <= min(patch.shape[1], int(xs_b.max()) + 24))]
                         if near_x.size > 0:
-                            tx0 = max(x0, x0 + int(near_x.min()) - 8)
-                            tx1 = min(x1, x0 + int(near_x.max()) + 8)
-                            ty0 = max(y0, ty0 - 4)
-                            ty1 = min(y1, ty1 + 4)
+                            tx0 = max(x0, x0 + int(near_x.min()) - 3)
+                            tx1 = min(x1, x0 + int(near_x.max()) + 3)
+                            ty0 = max(y0, ty0 - 2)
+                            ty1 = min(y1, ty1 + 2)
                 y0, y1, x0, x1 = ty0, ty1, tx0, tx1
+            # Cleanly erase strictly inside (x0..x1, y0..y1) — replacement badge will cover this exact box with 0 exposed blur!
             mask_c = np.zeros((h, w), dtype=np.uint8)
             mask_c[y0:y1, x0:x1] = 255
-            out[:, :] = cv2.inpaint(out, mask_c, 5, cv2.INPAINT_TELEA)
+            out[:, :] = cv2.inpaint(out, mask_c, 4, cv2.INPAINT_TELEA)
+            return (x0, y0, x1, y1)
 
         explicit_corners = set(vision_info.get("logo_corners") or []) | set(meta["zones_erased"])
         for c in set(vision_info.get("logo_corners") or []):
             if c in zone_boxes and c not in meta["zones_erased"]:
                 seam = self._detect_thin_border_seam(out, *zone_boxes[c])
-                _inpaint_corner_box(*zone_boxes[c], seam_info=seam)
+                ebox = _inpaint_corner_box(*zone_boxes[c], seam_info=seam)
                 meta["zones_erased"].append(c)
+                if ebox and c in ("top_right", "top_right_corner", "top_left", "top_left_corner"):
+                    meta["erased_corner_box"] = ebox
                 if seam:
                     meta["thin_border_mode"] = True
                     meta["thin_border_info"] = {**seam, "zone": c, "box": zone_boxes[c]}
@@ -668,8 +670,10 @@ class CarouselBrandSwapper:
                 edge_r = float((p_edges > 0).mean())
                 if (dark_bg_r >= 0.30 and 0.015 <= bright_txt_r <= 0.42 and edge_r >= 0.038) or (0.025 <= bright_txt_r <= 0.35 and edge_r >= 0.045):
                     seam = self._detect_thin_border_seam(out, cy0, cy1, cx0, cx1)
-                    _inpaint_corner_box(cy0, cy1, cx0, cx1, seam_info=seam)
+                    ebox = _inpaint_corner_box(cy0, cy1, cx0, cx1, seam_info=seam)
                     meta["zones_erased"].append(c_name)
+                    if ebox:
+                        meta["erased_corner_box"] = ebox
                     found_any_corner = True
                     if seam:
                         meta["thin_border_mode"] = True
@@ -1089,36 +1093,34 @@ class CarouselBrandSwapper:
         seam_y: Optional[int] = None,
         anchor_y_override: Optional[int] = None,
         corner_std: float = 0.0,
+        cover_box: Optional[Tuple[int, int, int, int]] = None,
     ) -> None:
         """
-        Refined Omni Editorial Corner Lockup matching reference post `DgzybwDkd0k`:
-          - Compact, refined typography (`18px` brand name + `13.5px` Electric Lime `@handle`),
-            with an automatic max-width shrink clamp (`<= 24%` of slide width) so long handles
-            never look oversized or bulky.
-          - Dark calm photo corner (`mean_luma < 82` & `corner_std < 42`): 100% borderless pure white
-            `BRAND NAME` + `#CCFF00` `@handle` with subtle dark drop shadow.
-          - Bright or busy window/sky corner (`mean_luma >= 82` or `corner_std >= 42`): sleek tight
-            matte-dark rounded pill (`rgba(12,14,16,224)`, `radius=8`, compact padding, no bulky border)
-            cleanly masking the erased competitor mark.
-          - Thin solid border (`compact_single_line=True`): single-line white tracked `BRAND NAME`
-            strictly inside the thin border seam.
+        Zero-Blur Premium Editorial Corner Badge:
+          - Sized to cleanly cover 100% of any erased competitor corner box (`cover_box`) so ZERO
+            blurry inpainted smudge is left exposed beside or under the badge.
+          - Crisp obsidian matte badge (`rgba(11,13,17,242)`) with a clean `1.5px` subtle theme-tinted
+            boundary + `3.5px` vertical theme accent bar.
+          - Larger, ultra-legible typography: `21px` Roboto-Black uppercase `BRAND NAME` (pure white)
+            + properly weighted `15px` Roboto-Bold `@handle` (niche theme color, e.g. `#CCFF00`),
+            cleanly spaced with generous padding.
         """
         draw = ImageDraw.Draw(canvas)
         w, h = canvas.size
         ui_scale = max(0.65, w / 1080.0)
         show_handle = (not compact_single_line) and bool(handle)
-        max_lockup_w = int(round(w * 0.24))  # Never exceed 24% of slide width (~259px on 1080px)
+        max_lockup_w = int(round(w * 0.27))
 
         if compact_single_line:
             max_h = max(18, int(seam_y or int(h * 0.044)))
             title_sz = max(12, min(int(round(16 * ui_scale)), int(max_h * 0.54)))
         else:
-            title_sz = max(14, int(round(17.5 * ui_scale)))
-        handle_sz = max(11, int(round(12.5 * ui_scale)))
-        tracking = max(0.8 * ui_scale, round(title_sz * 0.055, 1))
+            title_sz = max(16, int(round(21 * ui_scale)))
+        handle_sz = max(13, int(round(15.5 * ui_scale)))
+        tracking = max(1.0 * ui_scale, round(title_sz * 0.06, 1))
 
-        # Auto-shrink proportionally if a page has a long name or long @handle
-        while title_sz > 12:
+        # Auto-shrink proportionally if a page has a very long name or @handle
+        while title_sz > 13:
             title_font = self._load_font(title_sz, black=True)
             handle_font = self._load_font(handle_sz, black=False)
             tw, th, _ = self._measure_tracked_text(draw, middle_name, title_font, tracking)
@@ -1128,51 +1130,79 @@ class CarouselBrandSwapper:
             if max(tw, hw) <= max_lockup_w:
                 break
             title_sz -= 1
-            handle_sz = max(10, int(round(title_sz * 0.72)))
-            tracking = max(0.5, round(title_sz * 0.045, 1))
+            handle_sz = max(11, int(round(title_sz * 0.74)))
+            tracking = max(0.6, round(title_sz * 0.05, 1))
 
-        line_gap = int(round((th + hh) * 0.60)) if show_handle else th
+        gap_lines = int(round(8 * ui_scale)) if show_handle else 0
         content_w = max(tw, hw)
-        content_h = (th + hh + int(round(6 * ui_scale))) if show_handle else th
-        needs_glass_pill = (not compact_single_line) and (mean_luma >= 72.0 or corner_std >= 34.0)
-        accent_bar_w = max(3, int(round(3.2 * ui_scale))) if not compact_single_line else 0
-        accent_gap = int(round(8 * ui_scale)) if accent_bar_w else 0
-        pill_pad_x = int(round(12 * ui_scale))
-        pill_pad_y = int(round(7 * ui_scale))
-        edge_margin = int(round(22 * ui_scale))
+        content_h = (th + gap_lines + hh) if show_handle else th
 
-        if is_right:
-            anchor_x = w - edge_margin - accent_bar_w - accent_gap - (pill_pad_x if needs_glass_pill else 0)
-        else:
-            anchor_x = edge_margin + accent_bar_w + accent_gap + (pill_pad_x if needs_glass_pill else 0)
+        # Always use the crisp bounded obsidian badge whenever covering an erased competitor mark or bright/busy corner
+        needs_glass_pill = (not compact_single_line) and (cover_box is not None or mean_luma >= 65.0 or corner_std >= 28.0)
+        accent_bar_w = max(3, int(round(3.5 * ui_scale))) if not compact_single_line else 0
+        accent_gap = int(round(10 * ui_scale)) if accent_bar_w else 0
+        pill_pad_x = int(round(16 * ui_scale))
+        pill_pad_y = int(round(10 * ui_scale))
+        edge_margin = int(round(18 * ui_scale))
 
         if compact_single_line:
             block_cy = max(10, int((seam_y or int(h * 0.044)) // 2))
-        elif anchor_y_override is not None:
-            block_cy = anchor_y_override
-        else:
-            half_bh = (content_h // 2) + (pill_pad_y if needs_glass_pill else 0)
-            if is_top:
-                block_cy = max(int(round(20 * ui_scale)) + half_bh, int(round(h * 0.032)))
+            anchor_x = (w - edge_margin) if is_right else edge_margin
+            pill_x = pill_y = pill_w = pill_h = 0
+        elif needs_glass_pill:
+            min_pill_w = content_w + accent_bar_w + accent_gap + pill_pad_x * 2
+            min_pill_h = content_h + pill_pad_y * 2
+            if cover_box is not None:
+                ex0, ey0, ex1, ey1 = cover_box
+                # Expand badge cleanly to cover 100% of the erased competitor box so ZERO blur is visible!
+                if is_right:
+                    pill_x1 = min(w - int(round(10 * ui_scale)), max(ex1 + 2, w - edge_margin))
+                    pill_x = max(int(w * 0.66), min(ex0 - 2, pill_x1 - min_pill_w))
+                    pill_w = max(min_pill_w, pill_x1 - pill_x)
+                else:
+                    pill_x = max(int(round(10 * ui_scale)), min(ex0 - 2, edge_margin))
+                    pill_x1 = min(int(w * 0.34), max(ex1 + 2, pill_x + min_pill_w))
+                    pill_w = max(min_pill_w, pill_x1 - pill_x)
+                pill_y = max(int(round(10 * ui_scale)), min(ey0 - 2, int(round(14 * ui_scale))))
+                pill_y1 = max(ey1 + 2, pill_y + min_pill_h)
+                pill_h = max(min_pill_h, pill_y1 - pill_y)
+                block_cy = pill_y + pill_h // 2
             else:
-                block_cy = min(h - int(round(20 * ui_scale)) - half_bh, int(round(h * 0.94)))
+                pill_w, pill_h = min_pill_w, min_pill_h
+                pill_x = (w - edge_margin - pill_w) if is_right else edge_margin
+                if anchor_y_override is not None:
+                    block_cy = anchor_y_override
+                elif is_top:
+                    block_cy = max(int(round(16 * ui_scale)) + pill_h // 2, int(round(h * 0.036)))
+                else:
+                    block_cy = min(h - int(round(16 * ui_scale)) - pill_h // 2, int(round(h * 0.94)))
+                pill_y = block_cy - pill_h // 2
 
-        if needs_glass_pill:
-            pill_w = content_w + accent_bar_w + accent_gap + pill_pad_x * 2
-            pill_h = content_h + pill_pad_y * 2
-            pill_x = (w - edge_margin - pill_w) if is_right else edge_margin
-            pill_y = block_cy - pill_h // 2
+            # Crisp obsidian badge with refined boundary
             draw.rounded_rectangle(
                 [pill_x, pill_y, pill_x + pill_w, pill_y + pill_h],
-                radius=int(round(8 * ui_scale)),
-                fill=(10, 12, 16, 214),
-                outline=(255, 255, 255, 36),
-                width=1,
+                radius=int(round(10 * ui_scale)),
+                fill=(11, 13, 17, 242),
+                outline=(accent_rgb[0], accent_rgb[1], accent_rgb[2], 165),
+                width=max(1, int(round(1.6 * ui_scale))),
             )
+            # Center text symmetrically inside the badge so short & long page names look 100% balanced!
+            use_center_align = True
+            anchor_x = pill_x + pill_w // 2
+        else:
+            use_center_align = False
+            pill_x = pill_y = pill_w = pill_h = 0
+            anchor_x = (w - edge_margin - accent_bar_w - accent_gap) if is_right else (edge_margin + accent_bar_w + accent_gap)
+            if anchor_y_override is not None:
+                block_cy = anchor_y_override
+            elif is_top:
+                block_cy = max(int(round(18 * ui_scale)) + content_h // 2, int(round(h * 0.036)))
+            else:
+                block_cy = min(h - int(round(18 * ui_scale)) - content_h // 2, int(round(h * 0.94)))
 
-        # Crisp vertical niche-theme accent bar anchoring the brand lockup
-        if accent_bar_w:
-            bar_h = content_h + int(round(2 * ui_scale))
+        # Crisp vertical niche-theme accent bar on borderless dark corners (pills already have the full theme border)
+        if accent_bar_w and not needs_glass_pill:
+            bar_h = content_h + int(round(4 * ui_scale))
             bar_y0 = block_cy - bar_h // 2
             bar_x0 = (anchor_x + accent_gap) if is_right else (anchor_x - accent_gap - accent_bar_w)
             draw.rounded_rectangle(
@@ -1181,9 +1211,11 @@ class CarouselBrandSwapper:
                 fill=accent_rgb + (255,),
             )
 
-        title_y = int(round(block_cy - line_gap * 0.44)) if show_handle else block_cy
-        handle_y = int(round(block_cy + line_gap * 0.56))
+        top_of_block = block_cy - content_h / 2.0
+        title_y = int(round(top_of_block + th / 2.0)) if show_handle else block_cy
+        handle_top_y = int(round(top_of_block + th + gap_lines))
         use_shadow = not needs_glass_pill
+        txt_align = "center" if (needs_glass_pill and use_center_align) else ("right" if is_right else "left")
 
         self._draw_tracked_text(
             draw,
@@ -1193,15 +1225,24 @@ class CarouselBrandSwapper:
             font=title_font,
             fill=(255, 255, 255, 255),
             tracking_px=tracking,
-            align="right" if is_right else "left",
+            align=txt_align,
             shadow=use_shadow,
         )
         if show_handle:
-            hx = (anchor_x - hw) if is_right else anchor_x
-            hy = int(round(handle_y - hh / 2.0 - tb_h[1]))
-            if use_shadow:
-                draw.text((hx, hy + 2), handle, font=handle_font, fill=(0, 0, 0, 215))
-            draw.text((hx, hy), handle, font=handle_font, fill=accent_rgb + (255,))
+            # Draw @handle with crisp subtle tracking so '@' and letters are evenly spaced and razor-sharp
+            handle_tracking = max(0.4 * ui_scale, 0.5)
+            hy_center = int(round(handle_top_y + hh / 2.0))
+            self._draw_tracked_text(
+                draw,
+                handle,
+                anchor_x,
+                hy_center,
+                font=handle_font,
+                fill=accent_rgb + (255,),
+                tracking_px=handle_tracking,
+                align=txt_align,
+                shadow=use_shadow,
+            )
 
     # ------------------------------------------------------------------ Rule 4: Per-Account Identity Swap (Omni Borderless Standard)
     def _stamp_destination_brand(
@@ -1307,6 +1348,7 @@ class CarouselBrandSwapper:
             is_top=True,
             compact_single_line=False,
             corner_std=corner_std,
+            cover_box=erase_meta.get("erased_corner_box"),
         )
         return canvas.convert("RGB")
 
