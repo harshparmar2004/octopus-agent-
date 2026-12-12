@@ -423,7 +423,7 @@ class ApifyBatchedHarvester:
         url = f"{APIFY_SYNC_ENDPOINT}?token={self.token}&timeout=95"
         try:
             res = requests.post(url, json=payload, timeout=115)
-            if res.status_code != 200:
+            if res.status_code not in (200, 201):
                 logger.warning(f"Apify profile bio scrape returned HTTP {res.status_code}")
                 return resolved
             raw_profiles = res.json()
@@ -517,7 +517,7 @@ class ApifyBatchedHarvester:
             self._alert_telegram(msg)
             return {"status": "auth_rejected", "http_status": res.status_code, "error": msg, "grouped": {}, "items": [], "cost_usd": 0.0}
 
-        if res.status_code != 200:
+        if res.status_code not in (200, 201):
             err = f"Apify returned HTTP {res.status_code}: {res.text[:200]}"
             logger.warning(err)
             return {"status": "error", "http_status": res.status_code, "error": err, "grouped": {}, "items": [], "cost_usd": 0.0}
@@ -594,7 +594,7 @@ class ApifyBatchedHarvester:
             if res.status_code in (401, 403):
                 self._alert_telegram("🔑 Apify Token Rejected — update APIFY_TOKEN")
                 return None
-            if res.status_code != 200:
+            if res.status_code not in (200, 201):
                 return None
             raw_items = res.json()
             if isinstance(raw_items, list) and raw_items:
