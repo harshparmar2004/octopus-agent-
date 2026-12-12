@@ -5,6 +5,84 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Octopus Agent | Cloud Control Center</title>
   <link rel="icon" type="image/png" href="/assets/octopus_logo.png">
+  <script>
+    // Vercel <-> Render API Bridge & Optional Dashboard Key Shim
+    (function () {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const qApi = params.get('api');
+        const qKey = params.get('key');
+        if (qApi !== null) {
+          const cleaned = qApi.trim().replace(/\/+$/, '');
+          if (cleaned) localStorage.setItem('OCTOPUS_API_BASE', cleaned);
+          else localStorage.removeItem('OCTOPUS_API_BASE');
+          params.delete('api');
+        }
+        if (qKey !== null) {
+          const cleanedKey = qKey.trim();
+          if (cleanedKey) localStorage.setItem('OCTOPUS_API_KEY', cleanedKey);
+          else localStorage.removeItem('OCTOPUS_API_KEY');
+          params.delete('key');
+        }
+        if (qApi !== null || qKey !== null) {
+          const qs = params.toString();
+          window.history.replaceState({}, '', window.location.pathname + (qs ? '?' + qs : '') + window.location.hash);
+        }
+      } catch (_) {}
+
+      const getApiBase = () => {
+        const raw = (window.OCTOPUS_API_BASE || localStorage.getItem('OCTOPUS_API_BASE') || '').trim();
+        return raw.replace(/\/+$/, '');
+      };
+      const getApiKey = () => (window.OCTOPUS_API_KEY || localStorage.getItem('OCTOPUS_API_KEY') || '').trim();
+
+      window.octopusSetBackend = function (baseUrl, apiKey) {
+        const cleaned = (baseUrl || '').trim().replace(/\/+$/, '');
+        if (cleaned) localStorage.setItem('OCTOPUS_API_BASE', cleaned);
+        else localStorage.removeItem('OCTOPUS_API_BASE');
+        if (typeof apiKey === 'string') {
+          if (apiKey.trim()) localStorage.setItem('OCTOPUS_API_KEY', apiKey.trim());
+          else localStorage.removeItem('OCTOPUS_API_KEY');
+        }
+        window.location.reload();
+      };
+      window.octopusMediaUrl = function (path) {
+        if (!path || /^https?:\/\//i.test(path)) return path || '';
+        const base = getApiBase();
+        return base ? base + (path.startsWith('/') ? path : '/' + path) : path;
+      };
+
+      const origFetch = window.fetch.bind(window);
+      let authPrompted = false;
+      window.fetch = async function (input, init) {
+        const base = getApiBase();
+        const key = getApiKey();
+        let target = input;
+        if (typeof input === 'string' && base && (input.startsWith('/api/') || input.startsWith('/health') || input.startsWith('/output/') || input.startsWith('/assets/'))) {
+          target = base + input;
+        }
+        const opts = Object.assign({}, init || {});
+        if (key && typeof target === 'string' && (target.includes('/api/') || target.endsWith('/health'))) {
+          const headers = new Headers(opts.headers || {});
+          if (!headers.has('X-Octopus-Key')) headers.set('X-Octopus-Key', key);
+          opts.headers = headers;
+        }
+        let res = await origFetch(target, opts);
+        if (res.status === 401 && !authPrompted && typeof target === 'string' && target.includes('/api/')) {
+          authPrompted = true;
+          const entered = window.prompt('Enter your Octopus Dashboard API Key (DASHBOARD_API_KEY):');
+          if (entered && entered.trim()) {
+            localStorage.setItem('OCTOPUS_API_KEY', entered.trim());
+            const retryHeaders = new Headers(opts.headers || {});
+            retryHeaders.set('X-Octopus-Key', entered.trim());
+            opts.headers = retryHeaders;
+            res = await origFetch(target, opts);
+          }
+        }
+        return res;
+      };
+    })();
+  </script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">

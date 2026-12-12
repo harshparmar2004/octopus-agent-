@@ -5,16 +5,13 @@ from pathlib import Path
 from typing import List, Dict, Optional, Any
 
 from config import settings
+from storage.crypto import decrypt_secret, encrypt_secret
+from storage.db_driver import get_db_backend, get_db_connection
 
 DB_PATH = settings.STORAGE_DIR / "octopus_agent.db"
 
 def get_connection():
-    settings.STORAGE_DIR.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH, timeout=30.0)
-    conn.execute("PRAGMA journal_mode=WAL;")
-    conn.execute("PRAGMA synchronous=NORMAL;")
-    conn.row_factory = sqlite3.Row
-    return conn
+    return get_db_connection(sqlite_path=DB_PATH)
 
 def init_octopus_db():
     conn = get_connection()
@@ -163,6 +160,32 @@ def init_octopus_db():
         cursor.execute("ALTER TABLE niches ADD COLUMN template_id TEXT DEFAULT 'informative_cult'")
     except sqlite3.OperationalError:
         pass
+    try:
+        cursor.execute("ALTER TABLE niches ADD COLUMN plugin_id TEXT DEFAULT ''")
+    except sqlite3.OperationalError:
+        pass
+
+    # Global Runtime Key-Value Settings Table (persisted across Render/Neon redeploys)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS system_settings (
+            key TEXT PRIMARY KEY,
+            value TEXT,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    # Production Indexes for Sub-10ms Multi-Niche & Analytics Queries (SQLite + Neon Postgres)
+    for idx_sql in [
+        "CREATE INDEX IF NOT EXISTS idx_accounts_niche ON accounts(niche_id, is_active)",
+        "CREATE INDEX IF NOT EXISTS idx_sources_niche ON monitored_sources(niche_id, is_active)",
+        "CREATE INDEX IF NOT EXISTS idx_broadcast_account_status ON broadcast_logs(account_id, status)",
+        "CREATE INDEX IF NOT EXISTS idx_broadcast_published_at ON broadcast_logs(published_at)",
+        "CREATE INDEX IF NOT EXISTS idx_dedup_shortcode ON published_page_shortcodes(shortcode)",
+    ]:
+        try:
+            cursor.execute(idx_sql)
+        except Exception:
+            pass
 
     # Lock Tech Niche Pod (ai_tech) to Informative Cult (Electric Lime #CCFF00 on Matte Black)
     tech_auto_cfg = json.dumps({
@@ -189,6 +212,7 @@ def init_octopus_db():
     cursor.execute("""
         UPDATE niches
            SET template_id = 'informative_cult',
+               plugin_id = 'tech_ai_informative_cult',
                brand_color = '#CCFF00',
                automation_config = CASE
                    WHEN automation_config IS NULL OR TRIM(automation_config) = '' THEN ?
@@ -196,12 +220,13 @@ def init_octopus_db():
                END
          WHERE id = 'ai_tech'
     """, (tech_auto_cfg,))
+    cursor.execute("UPDATE niches SET plugin_id = 'girls_raw' WHERE id = 'girls_dance' AND (plugin_id IS NULL OR TRIM(plugin_id) = '')")
 
     # Do NOT auto-seed monitored_sources — user adds only their own real original handles per niche.
 
 
-    # Ensure cute_aarohi_007 has niche_id populated
-    cursor.execute("UPDATE accounts SET niche_id = 'girls_dance', niche = \"Girls' Dance & Parties\" WHERE id = 'cute_aarohi_007' OR handle LIKE '%cute.aarohi%'")
+    # Ensure cute_aarohi_007 has niche_id populated (Postgres-safe single-quoted literal)
+    cursor.execute("UPDATE accounts SET niche_id = 'girls_dance', niche = 'Girls'' Dance & Parties' WHERE id = 'cute_aarohi_007' OR handle LIKE '%cute.aarohi%'")
 
     conn.commit()
     conn.close()
@@ -225,6 +250,12 @@ def ensure_accounts_and_historical_integrity():
     return
 
 # Accounts operations
+def _decrypt_account_row(row: Dict[str, Any]) -> Dict[str, Any]:
+    if row and row.get("access_token"):
+        row["access_token"] = decrypt_secret(row["access_token"])
+    return row
+
+
 def get_all_accounts(active_only: bool = True) -> List[Dict]:
     conn = get_connection()
     cursor = conn.cursor()
@@ -233,7 +264,7 @@ def get_all_accounts(active_only: bool = True) -> List[Dict]:
         query += " WHERE is_active = 1"
     query += " ORDER BY id"
     cursor.execute(query)
-    rows = [dict(row) for row in cursor.fetchall()]
+    rows = [_decrypt_account_row(dict(row)) for row in cursor.fetchall()]
     conn.close()
     return rows
 
@@ -243,7 +274,7 @@ def get_account_by_id(account_id: str) -> Optional[Dict]:
     cursor.execute("SELECT * FROM accounts WHERE id = ?", (account_id,))
     row = cursor.fetchone()
     conn.close()
-    return dict(row) if row else None
+    return _decrypt_account_row(dict(row)) if row else None
 
 def add_or_update_account(account_data: Dict[str, Any]):
     conn = get_connection()
@@ -281,7 +312,8 @@ def add_or_update_account(account_data: Dict[str, Any]):
         data["niche_id"] = NICHE_MAP.get(raw_niche, raw_niche.replace(" ", "_").replace("'", "").replace("&", "").strip("_"))
 
     data.setdefault("ig_user_id", None)
-    data.setdefault("access_token", None)
+    raw_tok = data.get("access_token")
+    data["access_token"] = encrypt_secret(raw_tok) if raw_tok else None
     raw_disp = str(data.get("display_name") or data.get("handle", "OC")).strip()
     words = [w for w in raw_disp.replace("@", "").replace("_", " ").replace(".", " ").split() if w]
     default_initials = ("".join(w[0] for w in words[:2]) or raw_disp[:2] or "OC").upper()
@@ -552,25 +584,32 @@ def get_network_stats() -> Dict[str, Any]:
 def create_or_update_niche(niche_data: Dict[str, Any]):
     conn = get_connection()
     cursor = conn.cursor()
+    nid = niche_data["id"]
+    default_plugin = (
+        "tech_ai_informative_cult" if nid == "ai_tech"
+        else ("girls_raw" if nid == "girls_dance" else "")
+    )
     payload = {
-        "id": niche_data["id"],
-        "name": niche_data.get("name", niche_data["id"].capitalize()),
+        "id": nid,
+        "name": niche_data.get("name", nid.capitalize()),
         "description": niche_data.get("description", ""),
         "brand_color": niche_data.get("brand_color", "#ea580c"),
         "avatar_icon": niche_data.get("avatar_icon", "📁"),
         "default_hashtags": niche_data.get("default_hashtags", ""),
-        "cta_text": niche_data.get("cta_text", "")
+        "cta_text": niche_data.get("cta_text", ""),
+        "plugin_id": niche_data.get("plugin_id") or default_plugin,
     }
     cursor.execute("""
-        INSERT INTO niches (id, name, description, brand_color, avatar_icon, default_hashtags, cta_text)
-        VALUES (:id, :name, :description, :brand_color, :avatar_icon, :default_hashtags, :cta_text)
+        INSERT INTO niches (id, name, description, brand_color, avatar_icon, default_hashtags, cta_text, plugin_id)
+        VALUES (:id, :name, :description, :brand_color, :avatar_icon, :default_hashtags, :cta_text, :plugin_id)
         ON CONFLICT(id) DO UPDATE SET
             name = excluded.name,
             description = excluded.description,
             brand_color = excluded.brand_color,
             avatar_icon = excluded.avatar_icon,
             default_hashtags = excluded.default_hashtags,
-            cta_text = excluded.cta_text
+            cta_text = excluded.cta_text,
+            plugin_id = COALESCE(NULLIF(TRIM(excluded.plugin_id), ''), niches.plugin_id)
     """, payload)
     conn.commit()
     conn.close()
@@ -630,7 +669,7 @@ def get_niche_cluster(niche_id: str, allow_placeholders: bool = False) -> Dict[s
         WHERE (niche_id = :nid OR (niche_id IS NULL AND niche = :nid)) AND is_active = 1
         ORDER BY id
     """, {"nid": niche_id})
-    all_accounts = [dict(r) for r in cursor.fetchall()]
+    all_accounts = [_decrypt_account_row(dict(r)) for r in cursor.fetchall()]
 
     # Filter strictly to accounts configured with real Meta Graph credentials (access_token + ig_user_id)
     auth_accounts = [
@@ -955,7 +994,7 @@ def get_daily_analytics(days: int = 30) -> List[Dict[str, Any]]:
             GROUP BY date_key
             ORDER BY date_key DESC
             LIMIT ?
-        )
+        ) AS sub
         ORDER BY date_key ASC
     """, (days,))
     rows = cursor.fetchall()
@@ -1036,9 +1075,9 @@ def get_monthly_state_breakdown(month_key: Optional[str] = None) -> Dict[str, An
     cursor.execute(f"""
         SELECT 
             COALESCE(n.id, a.niche_id, 'general') as niche_id,
-            COALESCE(n.name, a.niche, 'General') as niche_name,
-            COALESCE(n.brand_color, a.brand_color, '#C86237') as brand_color,
-            COALESCE(n.avatar_icon, '📁') as avatar_icon,
+            MAX(COALESCE(n.name, a.niche, 'General')) as niche_name,
+            MAX(COALESCE(n.brand_color, a.brand_color, '#C86237')) as brand_color,
+            MAX(COALESCE(n.avatar_icon, '📁')) as avatar_icon,
             count(b.id) as total_broadcasts,
             count(distinct b.account_id) as accounts_count,
             sum(case when b.status in ('PUBLISHED', 'DELIVERED') then 1 else 0 end) as published_count,
@@ -1073,12 +1112,12 @@ def get_monthly_state_breakdown(month_key: Optional[str] = None) -> Dict[str, An
     cursor.execute(f"""
         SELECT 
             b.account_id,
-            COALESCE(a.handle, '@' || b.account_id) as handle,
-            COALESCE(a.display_name, b.account_id) as display_name,
-            COALESCE(a.niche_id, 'general') as niche_id,
-            COALESCE(a.niche, 'General') as niche,
-            COALESCE(a.brand_color, '#7C5CFF') as brand_color,
-            COALESCE(a.avatar_initials, 'OC') as avatar_initials,
+            MAX(COALESCE(a.handle, '@' || b.account_id)) as handle,
+            MAX(COALESCE(a.display_name, b.account_id)) as display_name,
+            MAX(COALESCE(a.niche_id, 'general')) as niche_id,
+            MAX(COALESCE(a.niche, 'General')) as niche,
+            MAX(COALESCE(a.brand_color, '#7C5CFF')) as brand_color,
+            MAX(COALESCE(a.avatar_initials, 'OC')) as avatar_initials,
             count(b.id) as total_broadcasts,
             sum(case when b.status in ('PUBLISHED', 'DELIVERED') then 1 else 0 end) as published_count,
             sum(case when b.status='FAILED' then 1 else 0 end) as failed_count
@@ -1387,6 +1426,46 @@ def record_published_page_shortcode(shortcode: str, page_id: Any, niche_id: str 
         conn.execute(
             "INSERT OR REPLACE INTO published_page_shortcodes (shortcode, page_id, niche_id) VALUES (?, ?, ?)",
             (sc, pid, str(niche_id or "")),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def get_config_value(key: str, default: str = "") -> str:
+    """Reads a persistent configuration value from `system_settings` (survives Render restarts)."""
+    clean_key = str(key or "").strip()
+    if not clean_key:
+        return default
+    conn = get_connection()
+    try:
+        row = conn.execute(
+            "SELECT value FROM system_settings WHERE key = ? LIMIT 1",
+            (clean_key,),
+        ).fetchone()
+        return str(row["value"]) if row and row["value"] is not None else default
+    except Exception:
+        return default
+    finally:
+        conn.close()
+
+
+def set_config_value(key: str, value: str) -> None:
+    """Upserts a persistent configuration value into `system_settings`."""
+    clean_key = str(key or "").strip()
+    if not clean_key:
+        return
+    conn = get_connection()
+    try:
+        conn.execute(
+            """
+            INSERT INTO system_settings (key, value, updated_at)
+            VALUES (?, ?, CURRENT_TIMESTAMP)
+            ON CONFLICT(key) DO UPDATE SET
+                value = excluded.value,
+                updated_at = CURRENT_TIMESTAMP
+            """,
+            (clean_key, str(value if value is not None else "")),
         )
         conn.commit()
     finally:

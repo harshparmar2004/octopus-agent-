@@ -1,4 +1,5 @@
 import os
+import hmac
 import json
 import uuid
 import logging
@@ -29,6 +30,8 @@ from renderers.niche_templates import (
     NicheTemplate
 )
 from storage.db import get_niche_template, set_niche_template
+from storage.db_driver import get_db_backend
+from storage.crypto import is_encryption_enabled
 from storage.db import (
     init_octopus_db,
     get_all_reels,
@@ -70,14 +73,48 @@ from fastapi.middleware.cors import CORSMiddleware
 init_octopus_db()
 app = FastAPI(title="Octopus Agent: Enterprise Multi-Account Reels Engine", version="3.0.0")
 
-# Enable Cross-Origin Resource Sharing (CORS) for Vercel and remote web clients
+# Enable Cross-Origin Resource Sharing (CORS) — strict allowlist in production (ALLOWED_ORIGINS), open in local dev
+_cors_origins = list(settings.ALLOWED_ORIGINS) if getattr(settings, "ALLOWED_ORIGINS", None) else ["*"]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def dashboard_api_key_guard(request: Request, call_next):
+    """
+    Optional zero-friction API key guard for public Render deployments.
+    Active only when `DASHBOARD_API_KEY` is configured; protects `/api/*` while keeping
+    `/`, `/health`, `/output/*`, `/assets/*`, OAuth callbacks, and webhooks accessible.
+    """
+    configured_key = (os.getenv("DASHBOARD_API_KEY") or getattr(settings, "DASHBOARD_API_KEY", "") or "").strip()
+    if not configured_key:
+        return await call_next(request)
+
+    path = request.url.path or "/"
+    if request.method == "OPTIONS" or not path.startswith("/api/"):
+        return await call_next(request)
+    if path.startswith("/api/webhook/") or path == "/api/auth/meta/callback":
+        return await call_next(request)
+
+    supplied = (request.headers.get("x-octopus-key") or "").strip()
+    if not supplied:
+        auth_hdr = (request.headers.get("authorization") or "").strip()
+        if auth_hdr.lower().startswith("bearer "):
+            supplied = auth_hdr[7:].strip()
+    if not supplied:
+        supplied = (request.query_params.get("api_key") or "").strip()
+
+    if not supplied or not hmac.compare_digest(supplied, configured_key):
+        return JSONResponse(
+            status_code=401,
+            content={"detail": "Unauthorized: valid X-Octopus-Key header required"},
+        )
+    return await call_next(request)
 
 # Mount output and assets folders to stream generated videos and logos
 app.mount("/output", StaticFiles(directory=str(settings.OUTPUT_DIR)), name="output")
@@ -98,9 +135,14 @@ def health_check():
     fonts_ok = (settings.ASSETS_DIR / "fonts" / "Roboto-Black.ttf").exists()
     from processors.niche_plugin_base import get_niche_plugin
     tech_plugin = get_niche_plugin("ai_tech")
+    auth_key_set = bool((os.getenv("DASHBOARD_API_KEY") or getattr(settings, "DASHBOARD_API_KEY", "") or "").strip())
     return {
         "status": "ok" if (db_ok and ffmpeg_ok) else "degraded",
         "db_ok": db_ok,
+        "db_backend": get_db_backend(),
+        "token_encryption": is_encryption_enabled(),
+        "cors_restricted": bool(getattr(settings, "ALLOWED_ORIGINS", None)),
+        "dashboard_auth_enabled": auth_key_set,
         "ffmpeg_ok": ffmpeg_ok,
         "fonts_ok": fonts_ok,
         "tech_plugin": tech_plugin.plugin_id if tech_plugin else None,
@@ -181,6 +223,7 @@ class NicheRequest(BaseModel):
     default_hashtags: Optional[str] = ""
     cta_text: Optional[str] = ""
     template_id: Optional[str] = None
+    plugin_id: Optional[str] = None
 
 class BulkNicheAccountsRequest(BaseModel):
     accounts: List[Dict[str, Any]]
@@ -314,7 +357,13 @@ def remove_niche(niche_id: str):
 
 @app.get("/api/niches/{niche_id}/cluster")
 def get_cluster(niche_id: str, include_all: bool = False):
-    return get_niche_cluster(niche_id, allow_placeholders=include_all)
+    cluster = get_niche_cluster(niche_id, allow_placeholders=include_all)
+    # Mask raw Meta access tokens before returning over HTTP (keep >20 chars so Connected badge stays accurate)
+    for acc in cluster.get("accounts") or []:
+        raw_tok = str(acc.get("access_token") or "").strip()
+        if len(raw_tok) > 14 and "****" not in raw_tok:
+            acc["access_token"] = f"{raw_tok[:8]}****************{raw_tok[-6:]}"
+    return cluster
 
 @app.post("/api/niches/{niche_id}/accounts/bulk")
 def bulk_add_niche_accounts(niche_id: str, req: BulkNicheAccountsRequest):

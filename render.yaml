@@ -19,6 +19,16 @@ services:
         value: "3"
       - key: APIFY_NEWER_THAN
         value: "2 days"
+      - key: DATABASE_URL
+        sync: false  # Paste your Neon Postgres pooled connection string (postgresql://...?sslmode=require)
+      - key: TOKEN_ENCRYPTION_KEY
+        sync: false  # Fernet AES-128 key for encrypting Meta access_token values at rest
+      - key: ALLOWED_ORIGINS
+        sync: false  # Comma-separated Vercel frontend URLs, e.g. https://octopus-dashboard.vercel.app
+      - key: DASHBOARD_API_KEY
+        sync: false  # Optional shared secret sent via X-Octopus-Key header from Vercel dashboard
+      - key: APIFY_TOKEN
+        sync: false  # Global Apify API token ($5/mo free tier) for batched Instagram scraping
     disk:
       name: octopus-storage
       mountPath: /app/storage

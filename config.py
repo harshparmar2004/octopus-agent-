@@ -98,6 +98,16 @@ class Settings:
     # Storage / Public URL (auto-detects Render/Railway HTTPS domains in cloud deployment)
     STORAGE_PROVIDER = os.getenv("STORAGE_PROVIDER", "local_tunnel")
     PUBLIC_BASE_URL = _resolve_public_base_url()
+
+    # Database & Security (Neon Postgres + Fernet Token Encryption + Strict CORS + Dashboard Auth)
+    DATABASE_URL = os.getenv("DATABASE_URL", "")
+    TOKEN_ENCRYPTION_KEY = os.getenv("TOKEN_ENCRYPTION_KEY", "")
+    ALLOWED_ORIGINS = [
+        o.strip().rstrip("/")
+        for o in os.getenv("ALLOWED_ORIGINS", "").split(",")
+        if o.strip()
+    ]
+    DASHBOARD_API_KEY = os.getenv("DASHBOARD_API_KEY", "").strip()
     
     # Telegram Bot
     TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
