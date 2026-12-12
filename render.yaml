@@ -3,16 +3,22 @@ services:
     name: octopus-agent-backend
     env: docker
     dockerfilePath: Dockerfile
-    plan: starter  # Note: Must be starter ($7/mo) or above so it never sleeps after 15 mins!
+    plan: starter  # Must be starter ($7/mo) or above so 24/7 scheduler never sleeps!
     autoDeploy: true
-    healthCheckPath: /api/telegram/status
+    healthCheckPath: /health
     envVars:
       - key: PORT
         value: 8000
-      - key: STORAGE_PROVIDER
-        value: local_tunnel
-      - key: DEFAULT_CHANNEL
-        value: quantum
+      - key: OCTOPUS_STORAGE_DIR
+        value: /app/storage
+      - key: OCTOPUS_DATA_DIR
+        value: /app/storage/data
+      - key: ENABLE_PEAK_SCHEDULER
+        value: "true"
+      - key: APIFY_RESULTS_PER_PAGE
+        value: "3"
+      - key: APIFY_NEWER_THAN
+        value: "2 days"
     disk:
       name: octopus-storage
       mountPath: /app/storage

@@ -56,11 +56,24 @@ CHANNELS: Dict[str, ChannelProfile] = {
     )
 }
 
+def _resolve_public_base_url() -> str:
+    explicit = (os.getenv("PUBLIC_BASE_URL") or "").strip().rstrip("/")
+    if explicit:
+        return explicit
+    render_url = (os.getenv("RENDER_EXTERNAL_URL") or "").strip().rstrip("/")
+    if render_url:
+        return render_url
+    railway_domain = (os.getenv("RAILWAY_PUBLIC_DOMAIN") or "").strip().strip("/")
+    if railway_domain:
+        return f"https://{railway_domain}" if not railway_domain.startswith("http") else railway_domain
+    return "http://localhost:8000"
+
+
 class Settings:
     BASE_DIR = BASE_DIR
-    STORAGE_DIR = BASE_DIR / "storage"
-    DATA_DIR = BASE_DIR / "data"
-    OUTPUT_DIR = BASE_DIR / "output"
+    STORAGE_DIR = Path(os.getenv("OCTOPUS_STORAGE_DIR", str(BASE_DIR / "storage")))
+    DATA_DIR = Path(os.getenv("OCTOPUS_DATA_DIR", str(BASE_DIR / "data")))
+    OUTPUT_DIR = Path(os.getenv("OCTOPUS_OUTPUT_DIR", str(BASE_DIR / "output")))
     ASSETS_DIR = BASE_DIR / "assets"
     
     # Meta Graph API Credentials
@@ -72,7 +85,7 @@ class Settings:
     META_INSTAGRAM_ACCOUNT_ID = IG_USER_ID
     META_APP_ID = os.getenv("META_APP_ID", "")
     META_APP_SECRET = os.getenv("META_APP_SECRET", "")
-    META_REDIRECT_URI = os.getenv("META_REDIRECT_URI", "http://localhost:8000/api/auth/meta/callback")
+    META_REDIRECT_URI = os.getenv("META_REDIRECT_URI", f"{_resolve_public_base_url()}/api/auth/meta/callback")
     
     # LLM Settings (Groq, Ollama, Gemini, OpenAI, Claude, Grok)
     GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
@@ -82,9 +95,9 @@ class Settings:
     ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
     XAI_API_KEY = os.getenv("XAI_API_KEY", "")
     
-    # Storage / Public URL
+    # Storage / Public URL (auto-detects Render/Railway HTTPS domains in cloud deployment)
     STORAGE_PROVIDER = os.getenv("STORAGE_PROVIDER", "local_tunnel")
-    PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "http://localhost:8000")
+    PUBLIC_BASE_URL = _resolve_public_base_url()
     
     # Telegram Bot
     TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")

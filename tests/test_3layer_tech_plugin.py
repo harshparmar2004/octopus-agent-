@@ -244,3 +244,26 @@ def test_fix3_per_page_shortcode_deduplication_before_download():
     assert [a["id"] for a in split["eligible"]] == [acc_b["id"]]
 
 
+def test_production_health_endpoint_and_masked_account_tokens():
+    from fastapi.testclient import TestClient
+    import server
+
+    client = TestClient(server.app)
+    r = client.get("/health")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["status"] == "ok"
+    assert body["db_ok"] is True
+    assert body["ffmpeg_ok"] is True
+    assert body["fonts_ok"] is True
+    assert body["tech_plugin"] == "tech_ai_informative_cult"
+
+    # Verify /api/accounts never returns unmasked raw tokens
+    accs = client.get("/api/accounts").json()
+    for a in accs:
+        tok = str(a.get("access_token") or "")
+        if len(tok) > 20:
+            assert "****" in tok
+
+
+

@@ -83,6 +83,33 @@ app.add_middleware(
 app.mount("/output", StaticFiles(directory=str(settings.OUTPUT_DIR)), name="output")
 app.mount("/assets", StaticFiles(directory=str(settings.ASSETS_DIR)), name="assets")
 
+
+@app.get("/health")
+def health_check():
+    """Production health probe for Railway, Render, Docker HEALTHCHECK, and Cloudflare Tunnel readiness."""
+    import shutil as _shutil
+    db_ok = False
+    try:
+        _ = len(get_all_niches())
+        db_ok = True
+    except Exception:
+        db_ok = False
+    ffmpeg_ok = bool(_shutil.which("ffmpeg"))
+    fonts_ok = (settings.ASSETS_DIR / "fonts" / "Roboto-Black.ttf").exists()
+    from processors.niche_plugin_base import get_niche_plugin
+    tech_plugin = get_niche_plugin("ai_tech")
+    return {
+        "status": "ok" if (db_ok and ffmpeg_ok) else "degraded",
+        "db_ok": db_ok,
+        "ffmpeg_ok": ffmpeg_ok,
+        "fonts_ok": fonts_ok,
+        "tech_plugin": tech_plugin.plugin_id if tech_plugin else None,
+        "public_base_url": settings.PUBLIC_BASE_URL,
+        "public_https_ready": str(settings.PUBLIC_BASE_URL).startswith("https://"),
+        "apify_configured": bool(getattr(settings, "APIFY_TOKEN", "")),
+        "telegram_polling": bool(getattr(telegram_bot, "is_running", False)),
+    }
+
 from agents.swarm_coordinator import OctopusSwarmCoordinator
 
 fanout_engine = OctopusFanoutEngine()
@@ -153,7 +180,7 @@ class NicheRequest(BaseModel):
     avatar_icon: Optional[str] = "💡"
     default_hashtags: Optional[str] = ""
     cta_text: Optional[str] = ""
-    template_id: Optional[str] = "girls_raw"
+    template_id: Optional[str] = None
 
 class BulkNicheAccountsRequest(BaseModel):
     accounts: List[Dict[str, Any]]
@@ -417,19 +444,50 @@ def list_accounts(niche: Optional[str] = None, search: Optional[str] = None):
         s = search.lower()
         accounts = [a for a in accounts if s in a["handle"].lower() or s in a["display_name"].lower()]
     
-    # Enrich with live Meta Graph status
+    # Enrich with live Meta Graph status & mask raw secret tokens in API responses
     for a in accounts:
+        raw_tok = str(a.get("access_token") or "").strip()
         has_token = bool(
-            a.get("access_token") and len(str(a["access_token"]).strip()) > 20 and
+            len(raw_tok) > 20 and
             a.get("ig_user_id") and len(str(a["ig_user_id"]).strip()) > 3
         )
         a["has_token"] = has_token
         a["is_live"] = has_token and a.get("is_active", 1) == 1
+        if raw_tok.startswith("EAAG"):
+            a["token_kind"] = "system_user_eaag"
+        elif raw_tok.startswith("IG"):
+            a["token_kind"] = "instagram_igaa"
+        elif raw_tok:
+            a["token_kind"] = "facebook_page_eaa"
+        else:
+            a["token_kind"] = "none"
+        if len(raw_tok) > 20:
+            a["token_preview"] = f"{raw_tok[:8]}...{raw_tok[-6:]}"
+            # Keep masked placeholder > 20 chars for Dashboard UI connected-badge check without leaking secret
+            a["access_token"] = f"{raw_tok[:8]}****************{raw_tok[-6:]}"
+        else:
+            a["token_preview"] = ""
     return accounts
+
+
+@app.post("/api/accounts/{account_id}/verify-token")
+def verify_account_token(account_id: str):
+    """Runs an instant 1-second live Meta Graph API `GET /me?fields=id,username` token health check."""
+    acc = get_account_by_id(account_id)
+    if not acc:
+        raise HTTPException(status_code=404, detail=f"Account {account_id} not found")
+    pub = MetaReelsPublisher(ig_user_id=acc.get("ig_user_id"), access_token=acc.get("access_token"))
+    res = pub.preflight_token_check()
+    return {"status": "success" if res.get("valid") else "error", "account_id": account_id, **res}
 
 @app.post("/api/accounts")
 def create_account(acc: AccountRequest):
     data = acc.dict()
+    # Preserve existing DB access_token if UI sends back masked placeholder ("EAAX****...")
+    if data.get("access_token") and "****" in str(data["access_token"]):
+        existing = get_account_by_id(data["id"])
+        if existing and existing.get("access_token"):
+            data["access_token"] = existing["access_token"]
     target_niche_id = (data.get("niche_id") or data.get("niche") or "ai_tech").strip()
     # If connecting to a brand-new custom niche from the modal, auto-create the niche record
     if target_niche_id and not get_niche_by_id(target_niche_id):
@@ -525,13 +583,6 @@ def discover_meta_pages(req: MetaTokenRequest):
 @app.post("/api/meta/test-connection")
 def test_meta_connection(req: MetaTokenRequest):
     return MetaReelsPublisher.test_token_validity(req.access_token)
-
-@app.post("/api/telegram/test")
-def test_telegram():
-    if not telegram_bot.is_configured():
-        return {"success": False, "message": "Telegram Bot Token or Chat ID not configured in settings"}
-    telegram_bot.send_text_message("🐙 *Octopus Agent Network Online*\nDashboard connection verified successfully!")
-    return {"success": True, "message": "Test notification sent to Telegram chat."}
 
 # ==================== LLM BRAIN & PIPELINE STATE API ====================
 
@@ -1428,8 +1479,33 @@ class AssignSlotCandidateRequest(BaseModel):
     reel_url: Optional[str] = None
     source_handle: Optional[str] = None
 
+def _cleanup_old_rendered_media(max_age_hours: int = 72) -> int:
+    """Deletes temporary rendered .mp4/.jpg/.pdf files older than 72h so 24/7 cloud disks never fill up."""
+    removed = 0
+    cutoff = time.time() - (max_age_hours * 3600)
+    temp_exts = {".mp4", ".mov", ".jpg", ".jpeg", ".png", ".pdf", ".webp"}
+    for folder in (settings.OUTPUT_DIR, settings.STORAGE_DIR):
+        if not folder.exists():
+            continue
+        for item in folder.iterdir():
+            if item.is_file() and item.suffix.lower() in temp_exts:
+                try:
+                    if item.stat().st_mtime < cutoff:
+                        item.unlink()
+                        removed += 1
+                except Exception:
+                    pass
+    if removed:
+        logger.info(f"Disk hygiene: purged {removed} temporary rendered media file(s) older than {max_age_hours}h.")
+    return removed
+
+
 @app.on_event("startup")
 def start_scheduler_lifecycle():
+    try:
+        _cleanup_old_rendered_media(max_age_hours=72)
+    except Exception:
+        pass
     try:
         sched = get_peak_scheduler()
         sched.plan_all()
