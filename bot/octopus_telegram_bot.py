@@ -37,6 +37,8 @@ class OctopusTelegramBot:
         self.is_running = False
         self.sessions: Dict[str, Dict[str, Any]] = {}
         self.chat_active_session: Dict[int, str] = {}
+        self._exec_lock = threading.Lock()
+        self._executed_sessions: set = set()
         self.dispatch_logs: List[Dict[str, Any]] = [
             {
                 "id": "tg_init_01",
@@ -556,8 +558,19 @@ class OctopusTelegramBot:
             "chat_id": chat_id or self.chat_id
         }
 
-        session["target"] = target
-        session["step"] = "executing"
+        # Atomic idempotency guard: prevents double-publishing if user double-taps inline button or Telegram retries callback
+        with self._exec_lock:
+            if session_id in self._executed_sessions or session.get("step") in ("executing", "completed"):
+                logger.info(f"Duplicate Telegram execution ignored for session {session_id} (already {session.get('step', 'dispatched')}).")
+                return {
+                    "session_id": session_id,
+                    "step": "already_executing",
+                    "niche_id": niche_id,
+                    "message": "Already running or published for this Telegram share — duplicate tap ignored.",
+                }
+            self._executed_sessions.add(session_id)
+            session["target"] = target
+            session["step"] = "executing"
         cid = session.get("chat_id") or chat_id or self.chat_id
 
         cluster = get_niche_cluster(niche_id)
@@ -799,7 +812,12 @@ class OctopusTelegramBot:
         # route directly through `fanout_omni_tech_pod` -> `TechAINichePlugin` -> Meta API + SQLite Dashboard!
         from processors.niche_plugin_base import get_niche_plugin
         _tech_plugin = get_niche_plugin(niche_id)
-        _dl_slides = [s.get("filepath") for s in (dl.get("slides") or []) if s.get("filepath") and Path(s["filepath"]).exists()]
+        _raw_dl_slides = dl.get("slide_paths") or dl.get("slides") or []
+        _dl_slides = []
+        for _s in _raw_dl_slides:
+            _sp = _s.get("filepath") if isinstance(_s, dict) else str(_s or "")
+            if _sp and Path(_sp).exists():
+                _dl_slides.append(_sp)
         if _tech_plugin is not None and (dl.get("media_kind") in ("carousel", "photo") or len(_dl_slides) >= 2):
             s2 = "✅ 2. Synchronize Bio: Anti-Spam Tech Copywriter armed"
             s3 = f"⏳ 3. TechAINichePlugin: Branding {len(_dl_slides) or 1} slides across {len(target_accs)} page(s)..."

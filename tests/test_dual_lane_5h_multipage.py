@@ -229,3 +229,13 @@ def test_last_slide_promo_detector_drops_promo_and_keeps_real_photos():
     is_p_photo, _ = detect_local_promo_outro_card(photo_rgb)
     assert is_p_photo is False
 
+
+def test_telegram_bot_blocks_duplicate_session_execution():
+    from bot.octopus_telegram_bot import OctopusTelegramBot
+
+    bot = OctopusTelegramBot(bot_token="", chat_id="")
+    bot._executed_sessions.add("sess_dup_01")
+    res = bot.handle_execution(session_id="sess_dup_01", niche_id="girls_dance", target="all", dry_run=True)
+    assert res["step"] == "already_executing"
+
+
