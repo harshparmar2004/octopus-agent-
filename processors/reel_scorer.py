@@ -44,6 +44,18 @@ PROMO_PATTERNS = [
 ]
 
 
+REEL_MEDIA_TYPES = {"VIDEO", "REELS", "REEL", "CLIPS"}
+POST_MEDIA_TYPES = {"CAROUSEL_ALBUM", "SIDECAR", "IMAGE", "PHOTO", "POST"}
+
+
+def classify_content_lane(media_type: Optional[str]) -> str:
+    """Classifies a candidate's Instagram media_type into the 'POST' (Carousel/Photo) or 'REEL' (Video) lane."""
+    mt = str(media_type or "VIDEO").strip().upper()
+    if mt in POST_MEDIA_TYPES:
+        return "POST"
+    return "REEL"
+
+
 class ReelScorer:
     def __init__(self, use_llm: bool = True):
         self.use_llm = use_llm
@@ -84,17 +96,18 @@ class ReelScorer:
 
     @staticmethod
     def quality_gate(candidate: Dict[str, Any]) -> Tuple[float, Optional[str]]:
-        """Returns (quality_score, reject_reason)."""
+        """Returns (quality_score, reject_reason). Accepts both REEL (Video) and POST (Carousel/Photo) lanes."""
         caption = (candidate.get("caption") or "").lower()
         for p in PROMO_PATTERNS:
             if re.search(p, caption):
                 return 0.0, f"promo/sponsored caption ({p.strip(chr(92)+'b')})"
         mt = (candidate.get("media_type") or "VIDEO").upper()
-        if mt not in ("VIDEO", "REELS", "REEL", "CLIPS"):
-            return 0.0, f"not a reel ({mt})"
-        dur = candidate.get("duration_s")
-        if dur is not None and (dur < 7 or dur > 90):
-            return 0.0, f"duration {dur:.0f}s outside 7-90s"
+        if mt not in REEL_MEDIA_TYPES and mt not in POST_MEDIA_TYPES:
+            return 0.0, f"unsupported media type ({mt})"
+        if mt in REEL_MEDIA_TYPES:
+            dur = candidate.get("duration_s")
+            if dur is not None and (dur < 7 or dur > 90):
+                return 0.0, f"duration {dur:.0f}s outside 7-90s"
         if candidate.get("shortcode") and was_posted_recently(candidate["shortcode"]):
             return 0.0, "already posted in last 14 days"
         return 100.0, None
@@ -232,8 +245,12 @@ class ReelScorer:
             else:
                 nf, nf_reason = float(c.get("niche_fit_score") or 50.0), None
             final = WEIGHTS["velocity"] * v + WEIGHTS["freshness"] * f + WEIGHTS["niche_fit"] * nf + WEIGHTS["quality"] * 100
+            # Tier-0 breaking freshness boost for posts/reels <= 5h old
+            if age_h is not None and age_h <= 5.0:
+                final = min(100.0, final + 10.0)
             age_txt = f"{age_h:.0f}h old" if age_h is not None else "age unknown"
-            reason = f"velocity {v:.0f} | fresh {f:.0f} ({age_txt}) | niche-fit {nf:.0f}"
+            lane_tag = classify_content_lane(c.get("media_type"))
+            reason = f"[{lane_tag}] velocity {v:.0f} | fresh {f:.0f} ({age_txt}) | niche-fit {nf:.0f}"
             if nf_reason:
                 reason += f" - {nf_reason}"
             update_candidate(c["id"], {
@@ -243,10 +260,13 @@ class ReelScorer:
         return len(eligible)
 
     def rank_for_slot(self, niche_id: str, schedule: Dict[str, Any], now: Optional[datetime] = None,
-                      day_start_utc: Optional[datetime] = None, top_n: int = 3) -> List[Dict[str, Any]]:
+                      day_start_utc: Optional[datetime] = None, top_n: int = 5,
+                      preferred_lane: Optional[str] = None) -> List[Dict[str, Any]]:
         """
         Returns the top-N candidates to try for the upcoming slot (best first), applying:
-        pinned-first, min_score, source-diversity, freshness window and evergreen fallback.
+        - Dual-lane preference (`REEL` vs `POST` Carousel/Photo) with graceful cross-lane fallback
+        - Soft source-diversity boost (rotates fairly across 4-6 sources while still filling 12+ slots/day)
+        - Pinned-first, min_score, freshness window, and evergreen fallback
         """
         now = now or utcnow()
         min_score = float(schedule.get("min_score", 35))
@@ -255,24 +275,35 @@ class ReelScorer:
         if schedule.get("source_diversity", True):
             used_sources = set(sources_used_today(niche_id, day_start_utc or (now - timedelta(hours=24))))
 
-        fresh, evergreen = [], []
+        lane_pref = (preferred_lane or "").strip().upper() or None
+        fresh_primary, fresh_fallback, evergreen = [], [], []
+
         for c in pool:
-            if used_sources and c.get("source_handle") in used_sources and not c.get("pinned"):
-                continue
             age_h = self.age_hours(c, now)
             if age_h is None:
                 disc = from_iso(c.get("discovered_at"))
                 age_h = (now - disc).total_seconds() / 3600 if disc else 0
-            if c.get("pinned"):
-                fresh.append((1e9, c))
-            elif age_h <= CANDIDATE_MAX_AGE_HOURS and c["final_score"] >= min_score:
-                fresh.append((c["final_score"], c))
-            elif age_h <= EVERGREEN_MAX_DAYS * 24 and schedule.get("evergreen_fallback", True):
-                eff = c["final_score"] * EVERGREEN_PENALTY
-                if eff >= min_score * EVERGREEN_PENALTY:
-                    evergreen.append((eff, dict(c, evergreen=True)))
+            # Soft diversity bonus (+12 for sources not yet published today) so 5 sources easily fill 12+ slots/day
+            div_bonus = 12.0 if (not used_sources or c.get("source_handle") not in used_sources) else 0.0
+            c_lane = classify_content_lane(c.get("media_type"))
+            is_lane_match = (lane_pref is None) or (c_lane == lane_pref)
 
-        fresh.sort(key=lambda x: x[0], reverse=True)
+            if c.get("pinned"):
+                fresh_primary.append((1e9, c))
+            elif age_h <= CANDIDATE_MAX_AGE_HOURS and c["final_score"] >= min_score:
+                score_key = c["final_score"] + div_bonus
+                if is_lane_match:
+                    fresh_primary.append((score_key, c))
+                else:
+                    fresh_fallback.append((score_key, c))
+            elif age_h <= EVERGREEN_MAX_DAYS * 24 and schedule.get("evergreen_fallback", True):
+                eff = c["final_score"] * EVERGREEN_PENALTY + (div_bonus * 0.5)
+                if c["final_score"] * EVERGREEN_PENALTY >= min_score * EVERGREEN_PENALTY:
+                    lane_boost = 5.0 if is_lane_match else 0.0
+                    evergreen.append((eff + lane_boost, dict(c, evergreen=True)))
+
+        fresh_primary.sort(key=lambda x: x[0], reverse=True)
+        fresh_fallback.sort(key=lambda x: x[0], reverse=True)
         evergreen.sort(key=lambda x: x[0], reverse=True)
-        ranked = [c for _, c in fresh] + [c for _, c in evergreen]
+        ranked = [c for _, c in fresh_primary] + [c for _, c in fresh_fallback] + [c for _, c in evergreen]
         return ranked[:top_n]

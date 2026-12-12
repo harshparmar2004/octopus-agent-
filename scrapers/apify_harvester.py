@@ -249,10 +249,10 @@ class ApifyCooldownGuard:
     """
     Persistent minimum-interval lock (`data/apify_cooldown.json`) preventing continuous or
     back-to-back automatic Apify Actor runs across restarts, deploys, or bulk UI edits.
-    Default: 150 minutes minimum gap between scheduled batched runs.
+    Default: 270 minutes (4.5h) minimum gap aligned with the 5-hour batched scrape schedule.
     """
 
-    def __init__(self, state_path: Optional[Path] = None, min_interval_minutes: int = 150):
+    def __init__(self, state_path: Optional[Path] = None, min_interval_minutes: int = 270):
         self.state_path = Path(state_path or (settings.DATA_DIR / "apify_cooldown.json"))
         self.min_interval_seconds = max(0, int(min_interval_minutes) * 60)
         self._lock = threading.RLock()

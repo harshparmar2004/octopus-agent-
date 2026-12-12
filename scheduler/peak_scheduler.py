@@ -34,6 +34,7 @@ from storage.scheduler_db import (
     get_candidate,
     get_niche_schedule,
     get_page_schedule,
+    get_slot_content_lane,
     get_slot_run,
     get_slot_runs,
     list_page_schedules,
@@ -43,14 +44,14 @@ from storage.scheduler_db import (
     upsert_candidate,
     utcnow,
 )
-from processors.reel_scorer import ReelScorer
+from processors.reel_scorer import ReelScorer, classify_content_lane
 from agents.harvest_worker import HarvestWorker
 
 logger = logging.getLogger("PeakTimeScheduler")
 
 PRERENDER_LEAD_MINUTES = 30
 MISFIRE_GRACE_MINUTES = 15
-HARVEST_INTERVAL_MINUTES = 180
+HARVEST_INTERVAL_MINUTES = 300  # 5-hour batched Apify scrape schedule (3 daytime scans/day, 0 overnight)
 MEDIA_RETENTION_HOURS = 48
 
 
@@ -689,6 +690,291 @@ class PeakTimeScheduler:
         })
         return task_id
 
+    # ------------------------------------------------------------------ sorted per-page plugin build & publish
+    def prepare_plugin_multipage_tasks(
+        self,
+        slot_run_id: int,
+        candidate: Dict[str, Any],
+        cluster: Dict[str, Any],
+        account_ids: List[str],
+    ) -> Dict[str, Any]:
+        """
+        Downloads a candidate ONCE via Tier-1 zero-cost Apify CDN cache, deduplicates per destination
+        page (`shortcode + page_id`), and renders a sorted, isolated, uniquely branded package for
+        EVERY connected destination page under `output/runs/slot_{slot_run_id}/{account_id}/`.
+        Supports BOTH Posts (Carousels / Photos) and Reels cleanly.
+        """
+        from scrapers.content_harvester import ContentHarvester
+        from scrapers.instagram_harvester import InstagramHarvester
+        from processors.niche_plugin_base import get_niche_plugin
+        from renderers.niche_templates import get_template_for_niche
+        from publisher.meta_graph_api import MetaReelsPublisher
+        from storage.db import filter_unpublished_accounts_for_shortcode
+        import shutil as _shutil
+
+        niche = cluster.get("niche") or {}
+        niche_id = niche.get("id") or candidate["niche_id"]
+        shortcode = str(candidate.get("shortcode") or uuid.uuid4().hex[:8])
+        all_accs = {a["id"]: a for a in (cluster.get("accounts") or [])}
+        target_accounts = [all_accs[aid] for aid in sorted(account_ids) if aid in all_accs]
+        if not target_accounts:
+            return {"success": False, "error": "No matching active destination accounts"}
+
+        dedup = filter_unpublished_accounts_for_shortcode(shortcode, target_accounts)
+        eligible_accounts = dedup.get("eligible") or []
+        if not eligible_accounts:
+            return {"success": False, "error": f"Shortcode {shortcode} already published on all target pages"}
+
+        task_root = f"slot_{slot_run_id}_{shortcode}"
+        dl = ContentHarvester().download_media_3tier(candidate["permalink"], custom_id=task_root)
+        if not dl or (not dl.get("filepath") and not dl.get("slide_paths")):
+            dl = InstagramHarvester().download_reel(candidate["permalink"], custom_id=task_root)
+        if not dl or (not dl.get("filepath") and not dl.get("slide_paths")):
+            return {"success": False, "error": f"Media download failed for {candidate['permalink']}"}
+
+        slide_paths = list(dl.get("slide_paths") or [])
+        if not slide_paths and dl.get("filepath"):
+            slide_paths = [dl["filepath"]]
+
+        cand_lane = classify_content_lane(candidate.get("media_type"))
+        is_post = cand_lane == "POST" or len(slide_paths) > 1 or (
+            len(slide_paths) == 1 and str(slide_paths[0]).lower().endswith((".jpg", ".jpeg", ".png", ".webp"))
+        )
+
+        plugin = get_niche_plugin(niche_id)
+        tpl = get_template_for_niche(niche_id)
+        raw_caption = dl.get("description") or candidate.get("caption") or ""
+        source_handle = candidate.get("source_handle", "")
+
+        runs_base = Path(settings.OUTPUT_DIR) / "runs" / f"slot_{slot_run_id}"
+        runs_base.mkdir(parents=True, exist_ok=True)
+
+        per_page_tasks: List[Dict[str, Any]] = []
+        primary_rendered = ""
+        primary_caption = ""
+        primary_hook = ""
+
+        for acc in eligible_accounts:
+            acc_id = str(acc["id"])
+            page_dir = runs_base / acc_id
+            page_dir.mkdir(parents=True, exist_ok=True)
+            page_task_id = f"slot{slot_run_id}_{acc_id}_{shortcode}"
+
+            # Unique per-page context so ZERO branding leaks across pages
+            ctx = {
+                "caption": raw_caption,
+                "source_handle": source_handle,
+                "task_id": page_task_id,
+                "output_dir": str(page_dir),
+            }
+            if plugin is not None:
+                if is_post:
+                    edit_res = plugin.process_carousel(slide_paths, acc, tpl, ctx)
+                else:
+                    edit_res = plugin.process_reel(slide_paths[0], acc, tpl, ctx)
+                cap_res = plugin.build_caption(raw_caption, source_handle, acc, tpl)
+                final_caption = cap_res.get("caption") if isinstance(cap_res, dict) else str(cap_res or "")
+            else:
+                # Generic clean copy for non-plugin niches on POST lane
+                edit_res = {"success": True, "slides": slide_paths} if is_post else {"success": True, "reel_path": slide_paths[0]}
+                final_caption = raw_caption
+
+            if not edit_res or not edit_res.get("success", True):
+                logger.warning(f"[{niche_id}] Page {acc_id} render failed for {shortcode}: {edit_res}")
+                continue
+
+            # Organize & copy rendered outputs cleanly into `output/runs/slot_{id}/{account_id}/`
+            out_slides: List[str] = []
+            raw_out_slides = edit_res.get("output_slides") or edit_res.get("slides") or edit_res.get("slide_paths") or []
+            for idx_s, sp in enumerate(raw_out_slides, start=1):
+                sp_str = (
+                    sp.get("output_path") or sp.get("filepath") or sp.get("path") or ""
+                    if isinstance(sp, dict)
+                    else str(sp or "")
+                )
+                if not sp_str:
+                    continue
+                sp_path = Path(sp_str)
+                if not sp_path.exists():
+                    continue
+                dest = page_dir / f"slide_{idx_s:02d}{sp_path.suffix.lower()}"
+                if sp_path.suffix.lower() in (".jpg", ".jpeg", ".png"):
+                    dest = page_dir / f"slide_{idx_s:02d}.jpg"
+                    comp = MetaReelsPublisher.enforce_meta_aspect_ratio_jpeg(str(sp_path), output_path=str(dest))
+                    out_slides.append(str(comp.get("filepath") or dest))
+                else:
+                    if sp_path.resolve() != dest.resolve():
+                        _shutil.copy2(sp_path, dest)
+                    out_slides.append(str(dest))
+
+            out_reel = ""
+            raw_reel = edit_res.get("reel_path") or edit_res.get("output_path") or ""
+            if raw_reel and Path(raw_reel).exists():
+                rp = Path(raw_reel)
+                dest_r = page_dir / f"reel{rp.suffix.lower()}"
+                if rp.resolve() != dest_r.resolve():
+                    _shutil.copy2(rp, dest_r)
+                out_reel = str(dest_r)
+
+            out_story = ""
+            raw_story = edit_res.get("story_path") or ""
+            if raw_story and Path(raw_story).exists():
+                stp = Path(raw_story)
+                dest_s = page_dir / f"story{stp.suffix.lower()}"
+                if stp.resolve() != dest_s.resolve():
+                    _shutil.copy2(stp, dest_s)
+                out_story = str(dest_s)
+
+            if not out_slides and not out_reel:
+                continue
+
+            if not primary_rendered:
+                primary_rendered = out_reel or out_slides[0]
+                primary_caption = final_caption
+                primary_hook = str(edit_res.get("hook_text") or (raw_caption[:60] if raw_caption else shortcode))
+
+            per_page_tasks.append({
+                "account_id": acc_id,
+                "handle": acc.get("handle", f"@{acc_id}"),
+                "middle_brand_name": acc.get("middle_brand_name") or acc.get("display_name") or acc_id.upper(),
+                "niche_id": niche_id,
+                "shortcode": shortcode,
+                "content_lane": "POST" if is_post else "REEL",
+                "output_dir": str(page_dir),
+                "slide_paths": out_slides,
+                "reel_path": out_reel,
+                "story_path": out_story,
+                "caption": final_caption,
+            })
+
+        if not per_page_tasks:
+            return {"success": False, "error": "All destination page renders failed"}
+
+        reel_id = f"slot_{slot_run_id}_{shortcode}"
+        update_candidate(candidate["id"], {"raw_video_path": slide_paths[0]})
+        insert_or_update_reel({
+            "id": reel_id,
+            "source_url": candidate["permalink"],
+            "original_title": (raw_caption or shortcode)[:80],
+            "hook_text": primary_hook,
+            "caption": primary_caption,
+            "raw_video_path": slide_paths[0],
+            "rendered_video_path": primary_rendered,
+            "rendered_filename": Path(primary_rendered).name,
+            "status": "READY_FOR_PUBLISH",
+        })
+        return {
+            "success": True,
+            "reel_id": reel_id,
+            "execution_mode": "plugin_multipage",
+            "content_lane": "POST" if is_post else "REEL",
+            "shortcode": shortcode,
+            "tasks": per_page_tasks,
+            "skipped_duplicates": [a["id"] for a in (dedup.get("duplicates") or [])],
+        }
+
+    def execute_plugin_multipage_publish(
+        self,
+        slot_run_id: int,
+        run: Dict[str, Any],
+        payload: Dict[str, Any],
+        dry_run: bool = True,
+        sleep_fn=None,
+    ) -> Dict[str, Any]:
+        """Publishes sorted per-page Posts (Carousels/Photos) and Reels across all destination pages with staggered pacing."""
+        from publisher.meta_graph_api import MetaReelsPublisher
+        from storage.db import get_account_by_id, record_broadcast_log, record_published_page_shortcode
+
+        tasks = payload.get("tasks") or []
+        reel_id = run.get("reel_id") or f"slot_{slot_run_id}"
+        niche_id = run.get("niche_id", "")
+        shortcode = payload.get("shortcode", "")
+        sleeper = sleep_fn or time.sleep
+
+        posted = 0
+        skipped: List[str] = []
+        base_url = str(settings.PUBLIC_BASE_URL or "").rstrip("/")
+
+        def _to_public_url(local_path: str) -> str:
+            if not local_path:
+                return ""
+            try:
+                rel = Path(local_path).resolve().relative_to(Path(settings.OUTPUT_DIR).resolve()).as_posix()
+                return f"{base_url}/output/{rel}" if base_url else f"/output/{rel}"
+            except Exception:
+                return f"{base_url}/output/{Path(local_path).name}" if base_url else f"/output/{Path(local_path).name}"
+
+        for idx, t in enumerate(tasks):
+            acc_id = t["account_id"]
+            if idx > 0 and not dry_run:
+                sleeper(random.randint(30, 45))
+
+            if dry_run:
+                record_broadcast_log({
+                    "reel_id": reel_id,
+                    "account_id": acc_id,
+                    "rendered_video_path": t.get("reel_path") or (t.get("slide_paths") or [""])[0],
+                    "rendered_filename": Path(t.get("reel_path") or (t.get("slide_paths") or ["slide.jpg"])[0]).name,
+                    "status": "READY",
+                    "instagram_media_id": None,
+                    "instagram_post_url": None,
+                    "error_message": None,
+                    "published_at": None,
+                })
+                posted += 1
+                continue
+
+            acc = get_account_by_id(acc_id)
+            if not acc or not acc.get("access_token") or not acc.get("ig_user_id"):
+                skipped.append(f"{acc_id}: missing credentials")
+                continue
+
+            pub = MetaReelsPublisher(ig_user_id=acc["ig_user_id"], access_token=acc["access_token"])
+            pf = pub.preflight_token_check()
+            if not pf.get("valid"):
+                skipped.append(f"{acc_id}: {pf.get('diagnostic', 'token invalid')}")
+                continue
+
+            story_url = _to_public_url(t.get("story_path", "")) if t.get("story_path") else None
+            caption = t.get("caption", "")
+            slides = t.get("slide_paths") or []
+            reel_path = t.get("reel_path") or ""
+
+            if t.get("content_lane") == "POST" and len(slides) >= 2:
+                slide_urls = [_to_public_url(sp) for sp in slides]
+                res = pub.publish_carousel(slide_urls, caption=caption, story_media_url=story_url, dry_run=False)
+            elif t.get("content_lane") == "POST" and len(slides) == 1:
+                res = pub.publish_photo(_to_public_url(slides[0]), caption=caption, story_media_url=story_url, dry_run=False)
+            else:
+                res = pub.publish_reel(_to_public_url(reel_path), caption=caption, auto_share_to_story=bool(story_url), dry_run=False)
+
+            ok = bool(res and (res.get("status") == "success" or res.get("instagram_media_id") or res.get("id")))
+            media_id = (res or {}).get("instagram_media_id") or (res or {}).get("id")
+            post_url = (res or {}).get("permalink") or (res or {}).get("instagram_post_url")
+            record_broadcast_log({
+                "reel_id": reel_id,
+                "account_id": acc_id,
+                "rendered_video_path": reel_path or (slides[0] if slides else ""),
+                "rendered_filename": Path(reel_path or (slides[0] if slides else "slide.jpg")).name,
+                "status": "PUBLISHED" if ok else "FAILED",
+                "instagram_media_id": str(media_id) if media_id else None,
+                "instagram_post_url": post_url,
+                "error_message": None if ok else str((res or {}).get("error") or (res or {}).get("diagnostic") or "publish failed"),
+                "published_at": to_iso(utcnow()) if ok else None,
+            })
+            if ok:
+                posted += 1
+                if shortcode:
+                    record_published_page_shortcode(shortcode, acc_id, niche_id=niche_id)
+            else:
+                skipped.append(f"{acc_id}: publish failed")
+
+        return {
+            "successful_posts_count": posted,
+            "skipped_accounts": skipped,
+            "total_tasks": len(tasks),
+        }
+
     # ------------------------------------------------------------------ prepare (T-30)
     def prepare_slot(self, slot_run_id: int, exclude_candidate_ids: Optional[List[int]] = None,
                      now: Optional[datetime] = None) -> Dict[str, Any]:
@@ -714,11 +1000,20 @@ class PeakTimeScheduler:
 
             tz = ZoneInfo(sched.get("timezone") or self.tz_name)
             local_day_start = datetime.combine(now.astimezone(tz).date(), datetime.min.time(), tzinfo=tz)
-            ranked = self.scorer.rank_for_slot(niche_id, sched, now=now, day_start_utc=local_day_start.astimezone(timezone.utc))
+            preferred_lane = get_slot_content_lane(run.get("slot_time", ""), sched.get("slot_times"))
+            ranked = self.scorer.rank_for_slot(
+                niche_id, sched, now=now,
+                day_start_utc=local_day_start.astimezone(timezone.utc),
+                preferred_lane=preferred_lane,
+            )
             if not ranked:
-                # Pool empty -> one on-demand harvest, then retry
+                # Pool empty -> one on-demand harvest (respecting IST gate), then retry
                 self.harvest_niche(niche_id)
-                ranked = self.scorer.rank_for_slot(niche_id, sched, now=now, day_start_utc=local_day_start.astimezone(timezone.utc))
+                ranked = self.scorer.rank_for_slot(
+                    niche_id, sched, now=now,
+                    day_start_utc=local_day_start.astimezone(timezone.utc),
+                    preferred_lane=preferred_lane,
+                )
             excl = set(exclude_candidate_ids or [])
             ranked = [c for c in ranked if c["id"] not in excl]
             if run.get("candidate_id"):
@@ -726,8 +1021,53 @@ class PeakTimeScheduler:
                 if pinned_cand and pinned_cand["id"] not in excl:
                     ranked = [pinned_cand] + [c for c in ranked if c["id"] != pinned_cand["id"]]
 
+            from processors.niche_plugin_base import get_niche_plugin
+            niche_plugin = get_niche_plugin(niche_id)
+
             for cand in ranked:
                 update_candidate(cand["id"], {"status": "SELECTED", "selected_for_slot": slot_run_id})
+                cand_lane = classify_content_lane(cand.get("media_type"))
+
+                # Use sorted per-page plugin editing for plugin niches (e.g. Tech/AI) and all Carousel/Photo POSTs
+                if self._media_builder is None and (niche_plugin is not None or cand_lane == "POST"):
+                    try:
+                        mp = self.prepare_plugin_multipage_tasks(slot_run_id, cand, cluster, account_ids)
+                    except Exception as e:
+                        logger.error(f"[{niche_id}] multi-page plugin build failed for candidate {cand['id']}: {e}", exc_info=True)
+                        mp = {"success": False, "error": str(e)}
+                    if not mp.get("success"):
+                        update_candidate(cand["id"], {"status": "REJECTED", "score_reason": mp.get("error", "plugin build failed")})
+                        continue
+                    update_candidate(cand["id"], {"status": "RENDERED"})
+                    status = "APPROVED"
+                    tg = self.telegram
+                    if sched.get("approval_mode") == "telegram_timeout" and tg and tg.is_configured():
+                        status = "AWAITING_APPROVAL"
+                    update_slot_run(slot_run_id, {
+                        "status": status,
+                        "candidate_id": cand["id"],
+                        "reel_id": mp["reel_id"],
+                        "accounts_total": len(mp["tasks"]),
+                        "prepared_payload": {
+                            "execution_mode": "plugin_multipage",
+                            "content_lane": mp["content_lane"],
+                            "shortcode": mp["shortcode"],
+                            "tasks": mp["tasks"],
+                            "evergreen": bool(cand.get("evergreen")),
+                        },
+                    })
+                    if status == "AWAITING_APPROVAL":
+                        try:
+                            tg.send_slot_preview(get_slot_run(slot_run_id), cand, sched)
+                        except Exception as e:
+                            logger.warning(f"Telegram slot preview failed: {e}")
+                    logger.info(
+                        f"[{niche_id}] Slot {run['slot_time']} ({mp['content_lane']}) prepared across "
+                        f"{len(mp['tasks'])} page(s) with candidate {cand['id']} (score {cand.get('final_score')})."
+                    )
+                    return get_slot_run(slot_run_id)
+
+                # Legacy / raw passthrough (e.g., girls_dance) or test-injected media_builder
                 try:
                     reel_id = self.build_master_reel(cand, cluster)
                 except Exception as e:
@@ -818,12 +1158,17 @@ class PeakTimeScheduler:
         dry = bool(run.get("dry_run", 1))
         update_slot_run(slot_run_id, {"status": "PUBLISHING", "started_at": to_iso(utcnow())})
         try:
-            res = self.fanout.execute_broadcast(
-                run["reel_id"], tasks, dry_run=dry,
-                respect_stagger=not dry,      # real 30-45s gaps when live
-                enforce_guards=not dry,       # daily cap / 2.5h spacing when live
-                sleep_fn=sleep_fn,
-            )
+            if payload.get("execution_mode") == "plugin_multipage":
+                res = self.execute_plugin_multipage_publish(
+                    slot_run_id, run, payload, dry_run=dry, sleep_fn=sleep_fn
+                )
+            else:
+                res = self.fanout.execute_broadcast(
+                    run["reel_id"], tasks, dry_run=dry,
+                    respect_stagger=not dry,      # real 30-45s gaps when live
+                    enforce_guards=not dry,       # daily cap / spacing when live
+                    sleep_fn=sleep_fn,
+                )
             update_slot_run(slot_run_id, {
                 "status": "DONE", "finished_at": to_iso(utcnow()),
                 "accounts_posted": res.get("successful_posts_count", 0),

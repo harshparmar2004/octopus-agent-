@@ -15,15 +15,46 @@ from typing import Any, Dict, List, Optional
 
 from storage.db import get_connection
 
-# 4 Safe IST Peak Slots (100% inside 08:30-11:30, 12:30-16:30, 17:00-21:30 IST; zero Night Blackout/Off-Peak)
-DEFAULT_SLOT_TIMES = ["09:30", "13:00", "17:30", "20:30"]
-OPTIONAL_SLOT_TIMES = ["10:45", "15:00", "19:00"]
+# 12 Alternating Viral IST Peak Slots (6 REELS + 6 POSTS/Carousels) — 100% inside active IST peak windows
+# (08:30-11:30, 12:30-16:30, 17:00-21:30 IST; zero Night Blackout & zero Off-Peak Gap posts)
+DEFAULT_SLOT_TIMES = [
+    "08:45",  # REEL
+    "09:55",  # POST (Carousel / Photo)
+    "11:05",  # REEL
+    "12:40",  # POST
+    "13:50",  # REEL
+    "15:00",  # POST
+    "16:10",  # REEL
+    "17:15",  # POST
+    "18:15",  # REEL
+    "19:15",  # POST
+    "20:15",  # REEL
+    "21:15",  # POST
+]
+OPTIONAL_SLOT_TIMES = ["10:30", "14:25", "19:45"]
 DEFAULT_TIMEZONE = "Asia/Kolkata"
 
-# Safety guards (per destination account) — up to 8 reels/day
-MAX_POSTS_PER_ACCOUNT_PER_DAY = 8
+# Safety guards (per destination account) — up to 12 combined Reels + Posts/day (6 Reels + 6 Posts)
+MAX_POSTS_PER_ACCOUNT_PER_DAY = 12
 MIN_GAP_BETWEEN_POSTS_HOURS = 0.25
 CANDIDATE_MAX_AGE_HOURS = 72
+
+
+def get_slot_content_lane(slot_time: str, slot_times: Optional[List[str]] = None) -> str:
+    """
+    Deterministically alternates target content lane across the day so Posts (Carousels/Photos)
+    and Reels (Videos) are published as two distinct, balanced viral streams:
+      - Even slot index (0, 2, 4, ...) -> 'REEL'
+      - Odd  slot index (1, 3, 5, ...) -> 'POST'
+    """
+    slots = list(slot_times or DEFAULT_SLOT_TIMES)
+    if slot_time in slots:
+        idx = slots.index(slot_time)
+        return "REEL" if (idx % 2 == 0) else "POST"
+    # Fallback for manual or custom HH:MM slots: hash-free minute parity or REEL default
+    if str(slot_time).startswith("manual-post"):
+        return "POST"
+    return "REEL"
 
 
 def utcnow() -> datetime:
