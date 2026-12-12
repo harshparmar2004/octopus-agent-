@@ -15,8 +15,9 @@ from typing import Any, Dict, List, Optional
 
 from storage.db import get_connection
 
-DEFAULT_SLOT_TIMES = ["07:30", "09:45", "12:00", "14:15", "16:30", "18:45", "21:00", "23:15"]
-OPTIONAL_SLOT_TIMES = ["22:30"]
+# 4 Safe IST Peak Slots (100% inside 08:30-11:30, 12:30-16:30, 17:00-21:30 IST; zero Night Blackout/Off-Peak)
+DEFAULT_SLOT_TIMES = ["09:30", "13:00", "17:30", "20:30"]
+OPTIONAL_SLOT_TIMES = ["10:45", "15:00", "19:00"]
 DEFAULT_TIMEZONE = "Asia/Kolkata"
 
 # Safety guards (per destination account) — up to 8 reels/day

@@ -90,11 +90,17 @@ class MetaReelsPublisher:
         return {"filepath": str(dst), **meta}
 
     def preflight_token_check(self) -> Dict[str, Any]:
-        """Runs a fast 1-second pre-flight `GET /me?fields=id` token check supporting EAAG & IGAA tokens."""
+        """Runs a fast 1-second pre-flight token check supporting both IGAA (`/me`) & EAAG (`/{ig_user_id}`) tokens."""
         if not self.access_token or not self.ig_user_id:
             return {"valid": False, "token_kind": self.token_kind, "error_code": 190, "diagnostic": "Missing ig_user_id or access_token"}
         try:
-            url = f"{self.base_url}/me"
+            # Instagram-Login `IGAA...` tokens resolve on `graph.instagram.com/me?fields=id,username`.
+            # Facebook Business/System User `EAA...` tokens on `graph.facebook.com/v21.0` return empty `{}`
+            # or Code 12 on `/me`, so we query `/{ig_user_id}?fields=id,username` to verify both token & IG access.
+            if self.token_kind == "instagram_igaa":
+                url = f"{self.base_url}/me"
+            else:
+                url = f"{self.base_url}/{self.ig_user_id}"
             res = requests.get(url, params={"fields": "id,username", "access_token": self.access_token}, timeout=8)
             data = res.json()
             if res.status_code == 200 and data.get("id"):

@@ -375,10 +375,10 @@ def bulk_add_niche_sources(niche_id: str, req: BulkNicheSourcesRequest):
     count = bulk_add_sources_to_niche(niche_id, req.sources)
     try:
         swarm_coordinator.refresh_agents()
-        get_peak_scheduler().ensure_niche_armed(niche_id, trigger_immediate_harvest=True)
+        get_peak_scheduler().ensure_niche_armed(niche_id, trigger_immediate_harvest=False)
     except Exception as e:
-        logger.warning(f"Auto-harvest on bulk sources skipped: {e}")
-    return {"status": "success", "count": count, "message": f"Added {count} sources to niche {niche_id} and triggered scraping across all active source pages"}
+        logger.warning(f"Auto-arm on bulk sources skipped: {e}")
+    return {"status": "success", "count": count, "message": f"Added {count} sources to niche {niche_id} (queued for next batched IST peak scan; click Harvest Now to run immediately)"}
 
 @app.delete("/api/niches/{niche_id}/sources")
 def clear_all_niche_sources(niche_id: str):
@@ -553,12 +553,12 @@ def create_account(acc: AccountRequest):
     add_or_update_account(data)
     has_token = bool(acc.access_token and len(acc.access_token.strip()) > 20 and acc.ig_user_id and len(acc.ig_user_id.strip()) > 3)
 
-    # Immediately arm scraping + 8/day scheduled posting for this niche (no restart needed)
+    # Arm 4/day IST peak schedule without bursting Apify credits on account save
     armed = {}
     try:
         armed = get_peak_scheduler().ensure_niche_armed(
             target_niche_id,
-            trigger_immediate_harvest=has_token,
+            trigger_immediate_harvest=False,
         )
     except Exception as e:
         logger.warning(f"Auto-arm on account connect skipped: {e}")
@@ -610,9 +610,9 @@ def create_source(req: SourceRequest):
     )
     try:
         swarm_coordinator.refresh_agents()
-        get_peak_scheduler().ensure_niche_armed(req.category, trigger_immediate_harvest=True)
+        get_peak_scheduler().ensure_niche_armed(req.category, trigger_immediate_harvest=False)
     except Exception as e:
-        logger.warning(f"Auto-harvest on source add skipped: {e}")
+        logger.warning(f"Auto-arm on source add skipped: {e}")
     return {"status": "success"}
 
 @app.delete("/api/sources/{source_id}")
@@ -1724,7 +1724,7 @@ def harvest_niche_endpoint(niche_id: str):
             "budget": apify.budget.status(),
             "harvest": {"niche_id": niche_id, "engine": "unconfigured", "sources_scanned": 0, "candidates_seen": 0, "apify_cost_usd": 0.0},
         }
-    res = get_peak_scheduler().harvest_niche(niche_id)
+    res = get_peak_scheduler().harvest_niche(niche_id, force=True)
     return {
         "status": "success",
         "apify_configured": True,

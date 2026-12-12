@@ -261,3 +261,47 @@ def test_apify_accepts_http_201_created(tmp_path):
         assert batch["items_count"] == 1
         assert "technology" in batch["grouped"]
         assert len(batch["grouped"]["technology"]) == 1
+
+
+# ---------------------------------------------------------------------------
+# 6. Apify 150-Min Cooldown, IST Gate, & Meta EAAG Pre-Flight Guards
+# ---------------------------------------------------------------------------
+
+def test_apify_cooldown_guard_blocks_continuous_requests(tmp_path):
+    from scrapers.apify_harvester import ApifyCooldownGuard
+
+    guard = ApifyCooldownGuard(state_path=tmp_path / "cooldown.json", min_interval_minutes=150)
+    assert guard.can_run(now=1000.0) is True
+    guard.mark_run(summary="test", now=1000.0)
+    assert guard.can_run(now=1000.0 + 60) is False
+    assert guard.seconds_remaining(now=1000.0 + 60) == 150 * 60 - 60
+    assert guard.can_run(force=True, now=1000.0 + 60) is True
+    assert guard.can_run(now=1000.0 + 151 * 60) is True
+
+
+def test_coordinator_batched_harvest_respects_night_blackout():
+    from scheduler.peak_scheduler import PeakTimeScheduler
+
+    sched = PeakTimeScheduler()
+    with patch(
+        "scheduler.peak_scheduler.check_ist_pre_scan_gate",
+        return_value={"eligible": False, "window": "night_blackout", "reason": "Night Blackout active"},
+    ):
+        res = sched.harvest_all_eligible_niches(force=False)
+    assert res["status"] == "gated"
+    assert res["apify_cost_usd"] == 0.0
+
+
+def test_meta_preflight_eaag_queries_ig_user_id_endpoint():
+    from publisher.meta_graph_api import MetaReelsPublisher
+
+    pub = MetaReelsPublisher(ig_user_id="17841465383938186", access_token="EAAG_live_business_token")
+    fake_res = MagicMock()
+    fake_res.status_code = 200
+    fake_res.json.return_value = {"id": "17841465383938186", "username": "cute.aarohi.007"}
+    with patch("publisher.meta_graph_api.requests.get", return_value=fake_res) as mock_get:
+        out = pub.preflight_token_check()
+    assert out["valid"] is True
+    assert out["username"] == "cute.aarohi.007"
+    assert mock_get.call_args[0][0].endswith("/17841465383938186")
+

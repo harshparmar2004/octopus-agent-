@@ -245,6 +245,68 @@ class ApifyBudgetTracker:
             }
 
 
+class ApifyCooldownGuard:
+    """
+    Persistent minimum-interval lock (`data/apify_cooldown.json`) preventing continuous or
+    back-to-back automatic Apify Actor runs across restarts, deploys, or bulk UI edits.
+    Default: 150 minutes minimum gap between scheduled batched runs.
+    """
+
+    def __init__(self, state_path: Optional[Path] = None, min_interval_minutes: int = 150):
+        self.state_path = Path(state_path or (settings.DATA_DIR / "apify_cooldown.json"))
+        self.min_interval_seconds = max(0, int(min_interval_minutes) * 60)
+        self._lock = threading.RLock()
+        self.state_path.parent.mkdir(parents=True, exist_ok=True)
+
+    def _load(self) -> Dict[str, Any]:
+        if not self.state_path.exists():
+            return {"last_batch_at": 0.0, "last_niche_summary": ""}
+        try:
+            data = json.loads(self.state_path.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else {"last_batch_at": 0.0}
+        except Exception:
+            return {"last_batch_at": 0.0}
+
+    def _save(self, data: Dict[str, Any]) -> None:
+        self.state_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.state_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        tmp.replace(self.state_path)
+
+    def seconds_remaining(self, now: Optional[float] = None) -> int:
+        with self._lock:
+            st = self._load()
+            last_ts = float(st.get("last_batch_at") or 0.0)
+            if last_ts <= 0:
+                return 0
+            elapsed = (now if now is not None else time.time()) - last_ts
+            return max(0, int(self.min_interval_seconds - elapsed))
+
+    def can_run(self, force: bool = False, now: Optional[float] = None) -> bool:
+        if force:
+            return True
+        return self.seconds_remaining(now=now) <= 0
+
+    def mark_run(self, summary: str = "", now: Optional[float] = None) -> None:
+        with self._lock:
+            ts = now if now is not None else time.time()
+            self._save({
+                "last_batch_at": ts,
+                "last_batch_iso": datetime.fromtimestamp(ts, tz=timezone.utc).isoformat(),
+                "last_niche_summary": summary,
+            })
+
+    def status(self) -> Dict[str, Any]:
+        rem = self.seconds_remaining()
+        st = self._load()
+        return {
+            "min_interval_minutes": int(self.min_interval_seconds // 60),
+            "cooldown_active": rem > 0,
+            "seconds_remaining": rem,
+            "last_batch_iso": st.get("last_batch_iso"),
+        }
+
+
 class ApifyBatchedHarvester:
     """
     Single-Run Batched Apify Instagram Scraper.
@@ -269,6 +331,7 @@ class ApifyBatchedHarvester:
         self.cache = cache or ApifyMediaCDNCache(ttl_seconds=settings.APIFY_CACHE_TTL_HOURS * 3600)
         self.bio_cache = ApifyProfileBioCache()
         self.budget = budget or ApifyBudgetTracker(monthly_cap_usd=settings.APIFY_FREE_TIER_USD)
+        self.cooldown = ApifyCooldownGuard()
         self._telegram = telegram
 
     @property

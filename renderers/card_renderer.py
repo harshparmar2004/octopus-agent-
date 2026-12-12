@@ -1191,12 +1191,14 @@ class CardRenderer:
         canvas = Image.alpha_composite(canvas, aura)
 
         # 2. Gapless multi-ratio media placement (9:16, 4:5, 1:1, 16:9)
+        is_fullbleed_9_16 = False
         if media_image_path and Path(media_image_path).exists():
             with Image.open(media_image_path) as src_im:
                 src_rgb = src_im.convert("RGBA")
                 sw, sh = src_rgb.size
                 ratio = sw / max(1, sh)
                 if ratio <= 0.65:
+                    is_fullbleed_9_16 = True
                     # 9:16 native: fill edge-to-edge cleanly
                     scale = max(canvas_w / sw, canvas_h / sh)
                     nw, nh = int(sw * scale), int(sh * scale)
@@ -1223,57 +1225,58 @@ class CardRenderer:
                     ImageDraw.Draw(mask).rounded_rectangle([0, 0, target_w, target_h], radius=24, fill=255)
                     canvas.paste(fitted, (fx, fy), mask)
 
-        # 3. Destination Account Header Badge (Top Safe Area — zero caption field)
+        # 3. Destination Account Header Badge (Top Safe Area — skipped on already-branded 9:16 Reel frames to avoid overlap)
         draw = ImageDraw.Draw(canvas)
         handle = self._clean_handle(channel)
-        middle_brand = (
-            getattr(channel, "middle_brand_name", "")
-            or getattr(channel, "display_name", "")
-            or handle.lstrip("@")
-        ).strip().upper()
-        words = [w for w in middle_brand.split() if w]
-        initials = (getattr(channel, "avatar_initials", "") or "").strip().upper()
-        if not initials or initials == "OC":
-            initials = ("".join(w[0] for w in words[:2]) or middle_brand[:2] or "AI").upper()
+        if not is_fullbleed_9_16:
+            middle_brand = (
+                getattr(channel, "middle_brand_name", "")
+                or getattr(channel, "display_name", "")
+                or handle.lstrip("@")
+            ).strip().upper()
+            words = [w for w in middle_brand.split() if w]
+            initials = (getattr(channel, "avatar_initials", "") or "").strip().upper()
+            if not initials or initials == "OC":
+                initials = ("".join(w[0] for w in words[:2]) or middle_brand[:2] or "AI").upper()
 
-        f_brand = self._font(self.font_black_path, 28)
-        f_handle = self._font(self.font_bold_path, 22)
-        bw = draw.textlength(middle_brand, font=f_brand)
-        hw = draw.textlength(handle, font=f_handle)
-        pill_w = min(920, int(max(bw, hw)) + 140)
-        pill_h = 92
-        px0 = (canvas_w - pill_w) // 2
-        py0 = 128
+            f_brand = self._font(self.font_black_path, 28)
+            f_handle = self._font(self.font_bold_path, 22)
+            bw = draw.textlength(middle_brand, font=f_brand)
+            hw = draw.textlength(handle, font=f_handle)
+            pill_w = min(920, int(max(bw, hw)) + 140)
+            pill_h = 92
+            px0 = (canvas_w - pill_w) // 2
+            py0 = 128
 
-        draw.rounded_rectangle(
-            [px0, py0, px0 + pill_w, py0 + pill_h],
-            radius=46,
-            fill=(0, 0, 0, 220),
-            outline=accent + (245,),
-            width=3,
-        )
+            draw.rounded_rectangle(
+                [px0, py0, px0 + pill_w, py0 + pill_h],
+                radius=46,
+                fill=(0, 0, 0, 220),
+                outline=accent + (245,),
+                width=3,
+            )
 
-        # Circular logo or dynamic monogram inside Story badge
-        logo_p = self._find_logo_path(channel)
-        av_size = 64
-        ax, ay = px0 + 18, py0 + (pill_h - av_size) // 2
-        if logo_p and logo_p.exists():
-            try:
-                li = Image.open(logo_p).convert("RGBA").resize((av_size, av_size), Image.Resampling.LANCZOS)
-                lm = Image.new("L", (av_size, av_size), 0)
-                ImageDraw.Draw(lm).ellipse((0, 0, av_size, av_size), fill=255)
-                canvas.paste(li, (ax, ay), lm)
-                draw.ellipse([ax, ay, ax + av_size, ay + av_size], outline=accent + (255,), width=2)
-            except Exception:
-                logo_p = None
-        if not logo_p:
-            draw.ellipse([ax, ay, ax + av_size, ay + av_size], fill=(12, 12, 12, 255), outline=accent + (255,), width=3)
-            f_init = self._font(self.font_black_path, 26)
-            draw.text((ax + av_size // 2, ay + av_size // 2), initials, font=f_init, fill=accent + (255,), anchor="mm")
+            # Circular logo or dynamic monogram inside Story badge
+            logo_p = self._find_logo_path(channel)
+            av_size = 64
+            ax, ay = px0 + 18, py0 + (pill_h - av_size) // 2
+            if logo_p and logo_p.exists():
+                try:
+                    li = Image.open(logo_p).convert("RGBA").resize((av_size, av_size), Image.Resampling.LANCZOS)
+                    lm = Image.new("L", (av_size, av_size), 0)
+                    ImageDraw.Draw(lm).ellipse((0, 0, av_size, av_size), fill=255)
+                    canvas.paste(li, (ax, ay), lm)
+                    draw.ellipse([ax, ay, ax + av_size, ay + av_size], outline=accent + (255,), width=2)
+                except Exception:
+                    logo_p = None
+            if not logo_p:
+                draw.ellipse([ax, ay, ax + av_size, ay + av_size], fill=(12, 12, 12, 255), outline=accent + (255,), width=3)
+                f_init = self._font(self.font_black_path, 26)
+                draw.text((ax + av_size // 2, ay + av_size // 2), initials, font=f_init, fill=accent + (255,), anchor="mm")
 
-        tx = ax + av_size + 18
-        draw.text((tx, py0 + 18), middle_brand, font=f_brand, fill=accent + (255,))
-        draw.text((tx, py0 + 52), handle, font=f_handle, fill=(255, 255, 255, 235))
+            tx = ax + av_size + 18
+            draw.text((tx, py0 + 18), middle_brand, font=f_brand, fill=accent + (255,))
+            draw.text((tx, py0 + 52), handle, font=f_handle, fill=(255, 255, 255, 235))
 
         # Bottom subtle swipe-up/feed cue pill
         f_cta = self._font(self.font_bold_path, 24)

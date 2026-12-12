@@ -289,19 +289,20 @@ class PeakTimeScheduler:
         self.scheduler = BackgroundScheduler(timezone=ZoneInfo(self.tz_name),
                                              job_defaults={"coalesce": True, "max_instances": 1})
         niches = [n["id"] for n in get_all_niches()]
-        for i, niche_id in enumerate(niches):
-            # Stagger first harvest per niche (every 90s) so 20 niches don't scrape at once
-            self.scheduler.add_job(
-                self.harvest_niche, IntervalTrigger(minutes=HARVEST_INTERVAL_MINUTES, jitter=600),
-                args=[niche_id], id=f"harvest:{niche_id}", replace_existing=True,
-                next_run_time=datetime.now(timezone.utc) + timedelta(seconds=30 + i * 90),
-                misfire_grace_time=600,
-            )
+        # Single coordinator-level batched Apify harvest job every 180 min (strictly gated by IST Peak Windows + 150m cooldown)
+        self.scheduler.add_job(
+            self.harvest_all_eligible_niches,
+            IntervalTrigger(minutes=HARVEST_INTERVAL_MINUTES, jitter=300),
+            id="harvest:coordinator_batched",
+            replace_existing=True,
+            next_run_time=datetime.now(timezone.utc) + timedelta(seconds=45),
+            misfire_grace_time=600,
+        )
         self.scheduler.add_job(self.plan_all, CronTrigger(hour=0, minute=5), id="planner:daily", replace_existing=True)
         self.scheduler.add_job(self.housekeeping, CronTrigger(hour=3, minute=0), id="housekeeping:daily", replace_existing=True)
         self.scheduler.start()
         self.plan_all()
-        logger.info(f"Peak-Time Scheduler started ({len(niches)} niches, tz={self.tz_name}, dry_run={self.dry_run}).")
+        logger.info(f"Peak-Time Scheduler started ({len(niches)} niches, 1 batched Apify job every {HARVEST_INTERVAL_MINUTES}m, tz={self.tz_name}, dry_run={self.dry_run}).")
 
     def shutdown(self) -> None:
         if self.scheduler and self.scheduler.running:
@@ -467,19 +468,18 @@ class PeakTimeScheduler:
         if not sched.get("updated_at"):
             save_niche_schedule(niche_id, {"slot_times": sched.get("slot_times") or list(DEFAULT_SLOT_TIMES)})
 
-        # Register recurring harvest job in live APScheduler if running
+        # Ensure the single coordinator-level batched harvest job is active (never spawn duplicate per-niche timers)
         harvest_job_registered = False
         if self.scheduler and self.scheduler.running:
             from apscheduler.triggers.interval import IntervalTrigger
-            job_id = f"harvest:{niche_id}"
+            job_id = "harvest:coordinator_batched"
             if not self.scheduler.get_job(job_id):
                 self.scheduler.add_job(
-                    self.harvest_niche,
+                    self.harvest_all_eligible_niches,
                     IntervalTrigger(minutes=HARVEST_INTERVAL_MINUTES, jitter=300),
-                    args=[niche_id],
                     id=job_id,
                     replace_existing=True,
-                    next_run_time=datetime.now(timezone.utc) + timedelta(seconds=15),
+                    next_run_time=datetime.now(timezone.utc) + timedelta(seconds=45),
                     misfire_grace_time=600,
                 )
             harvest_job_registered = True
@@ -487,12 +487,12 @@ class PeakTimeScheduler:
         # Plan upcoming 48h slots immediately
         planned = self.plan_niche(niche_id, replan=False)
 
-        # Kick off an immediate background scrape when a real Meta page or new sources are connected
+        # Optional immediate harvest (still subject to IST gate & cooldown unless manually forced)
         harvest_started = False
         if trigger_immediate_harvest:
             def _bg_harvest():
                 try:
-                    self.harvest_niche(niche_id)
+                    self.harvest_niche(niche_id, force=False)
                 except Exception as exc:
                     logger.warning(f"[{niche_id}] immediate auto-harvest error: {exc}")
             threading.Thread(target=_bg_harvest, daemon=True).start()
@@ -511,7 +511,107 @@ class PeakTimeScheduler:
         }
 
     # ------------------------------------------------------------------ harvest
-    def harvest_niche(self, niche_id: str) -> Dict[str, Any]:
+    def harvest_all_eligible_niches(self, force: bool = False) -> Dict[str, Any]:
+        """
+        Single coordinator-level batched Apify harvest ($5/mo free-tier safe):
+          1. Enforces IST Peak Windows (08:30-11:30, 12:30-16:30, 17:00-21:30 IST);
+             spends $0.00 during Night Blackout (21:30-08:30) and Off-Peak Gaps.
+          2. Enforces 150-minute minimum cooldown across restarts/deploys.
+          3. Only includes niches that have BOTH active sources AND >=1 connected Meta account.
+          4. Fires ONE single batched Apify Actor call across all eligible handles.
+        """
+        if not force:
+            gate = check_ist_pre_scan_gate(tz_name=self.tz_name)
+            if not gate.get("eligible"):
+                logger.info(f"Batched harvest skipped ($0.00): {gate.get('reason')}")
+                return {"status": "gated", "apify_cost_usd": 0.0, "gate": gate}
+
+        from scrapers.apify_harvester import ApifyBatchedHarvester
+        apify = ApifyBatchedHarvester()
+        if not apify.is_configured:
+            return {"status": "unconfigured", "apify_cost_usd": 0.0}
+
+        if not apify.cooldown.can_run(force=force):
+            rem = apify.cooldown.seconds_remaining()
+            logger.info(f"Batched harvest skipped ($0.00): cooldown active ({rem}s remaining).")
+            return {"status": "cooldown_active", "seconds_remaining": rem, "apify_cost_usd": 0.0}
+
+        handle_to_niches: Dict[str, List[str]] = {}
+        eligible_niches: List[str] = []
+        for n in get_all_niches():
+            nid = n["id"]
+            cluster = get_niche_cluster(nid, allow_placeholders=False)
+            accounts = cluster.get("accounts") or []
+            sources = [s for s in cluster.get("sources") or [] if s.get("source_type") == "instagram_handle"]
+            if not sources or (not force and not accounts):
+                continue
+            eligible_niches.append(nid)
+            for s in sources:
+                h = (s.get("source_value") or "").strip().lstrip("@").lower()
+                if h:
+                    handle_to_niches.setdefault(h, [])
+                    if nid not in handle_to_niches[h]:
+                        handle_to_niches[h].append(nid)
+
+        if not handle_to_niches:
+            logger.info("Batched harvest skipped ($0.00): no niches have both connected IG accounts and active sources.")
+            return {"status": "no_eligible_sources", "eligible_niches": [], "apify_cost_usd": 0.0}
+
+        all_handles = list(handle_to_niches.keys())
+        scan = apify.scan_handles_batched(all_handles)
+        apify.cooldown.mark_run(summary=f"{len(eligible_niches)} niches / {len(all_handles)} handles")
+
+        routed_counts: Dict[str, int] = {nid: 0 for nid in eligible_niches}
+        from storage.db import is_source_already_scraped
+        for it in scan.get("items") or []:
+            if is_source_already_scraped(it.get("url", "")):
+                continue
+            owner = (it.get("ownerUsername") or "").strip().lstrip("@").lower()
+            target_nids = handle_to_niches.get(owner) or eligible_niches
+            ts = from_iso(it.get("timestamp"))
+            for nid in target_nids:
+                upsert_candidate({
+                    "niche_id": nid,
+                    "source_handle": owner,
+                    "shortcode": it["shortCode"],
+                    "permalink": it["url"],
+                    "caption": it.get("caption", ""),
+                    "posted_at": to_iso(ts) if ts else None,
+                    "like_count": it.get("likesCount"),
+                    "comments_count": it.get("commentsCount"),
+                    "view_count": it.get("videoViewCount"),
+                    "media_type": it.get("media_type", "VIDEO"),
+                })
+                routed_counts[nid] = routed_counts.get(nid, 0) + 1
+
+        for nid in eligible_niches:
+            try:
+                self.scorer.score_niche(nid)
+            except Exception as e:
+                logger.warning(f"[{nid}] scoring skipped: {e}")
+
+        report = {
+            "status": scan.get("status", "success"),
+            "engine": "apify_coordinator_batched",
+            "eligible_niches": eligible_niches,
+            "sources_scanned": len(all_handles),
+            "routed_counts": routed_counts,
+            "apify_cost_usd": scan.get("cost_usd", 0.0),
+            "budget": scan.get("budget", apify.budget.status()),
+        }
+        logger.info(f"Coordinator Batched Harvest complete: {report}")
+        return report
+
+    def harvest_niche(self, niche_id: str, force: bool = False) -> Dict[str, Any]:
+        if not force:
+            gate = check_ist_pre_scan_gate(niche_id=niche_id, tz_name=self.tz_name)
+            if not gate.get("eligible"):
+                logger.info(f"[{niche_id}] harvest skipped ($0.00): {gate.get('reason')}")
+                return {"niche_id": niche_id, "status": "gated", "apify_cost_usd": 0.0, "gate": gate}
+            cluster = get_niche_cluster(niche_id, allow_placeholders=False)
+            if not (cluster.get("accounts") or []):
+                logger.info(f"[{niche_id}] harvest skipped ($0.00): 0 connected IG accounts.")
+                return {"niche_id": niche_id, "status": "no_connected_accounts", "apify_cost_usd": 0.0}
         try:
             return self.harvest_worker.harvest_niche(niche_id)
         except Exception as e:
