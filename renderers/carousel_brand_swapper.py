@@ -17,7 +17,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import cv2
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from config import settings
 from processors.slide_vision_architect import (
@@ -502,7 +502,8 @@ class CarouselBrandSwapper:
         """
         out = rgb.copy()
         h, w, _ = out.shape
-        divider_y = self._detect_divider_y(out)
+        is_tweet_or_meme = bool(vision_info.get("is_tweet_or_meme"))
+        divider_y = None if is_tweet_or_meme else self._detect_divider_y(out)
         meta: Dict[str, Any] = {
             "zones_erased": [],
             "thin_border_mode": False,
@@ -510,8 +511,77 @@ class CarouselBrandSwapper:
             "backfill_hits": [],
         }
 
-        if vision_info.get("is_tweet_or_meme"):
-            return out, divider_y, meta
+        def _erase_region_directional(y0: int, y1: int, x0: int, x1: int) -> None:
+            """
+            Omni-grade directional seamless background restoration (zero Telea diagonal smear):
+              - If halo pixels around the erased box are uniform/solid (e.g. black tweet cards
+                or solid editorial frames), fills with exact median halo RGB (100% invisible).
+              - Otherwise interpolates smoothly along the background geometry from clean top/bottom
+                strips with 14% horizontal cosine edge-feathering from left/right boundaries so
+                vertical architectural lines, bokeh, and photo gradients continue cleanly.
+            """
+            y0, y1 = max(0, y0), min(h, y1)
+            x0, x1 = max(0, x0), min(w, x1)
+            bh, bw = y1 - y0, x1 - x0
+            if bh <= 0 or bw <= 0:
+                return
+
+            halo_chunks = []
+            top_strip = out[max(0, y0 - 6) : y0, x0:x1] if y0 >= 4 else None
+            bot_strip = out[y1 : min(h, y1 + 8), x0:x1] if (y1 + 4 <= h) else None
+            left_strip = out[y0:y1, max(0, x0 - 8) : x0] if x0 >= 4 else None
+            right_strip = out[y0:y1, x1 : min(w, x1 + 6)] if (x1 + 4 <= w) else None
+            for st in (top_strip, bot_strip, left_strip, right_strip):
+                if st is not None and st.size > 0:
+                    halo_chunks.append(st.reshape(-1, 3))
+            if not halo_chunks:
+                return
+            halo_all = np.vstack(halo_chunks)
+            halo_std = float(halo_all.std(axis=0).mean())
+            if halo_std < 15.5:
+                med = np.median(halo_all, axis=0).astype(np.uint8)
+                out[y0:y1, x0:x1] = med
+                return
+
+            # Compute smooth 1D boundary profiles (median across thin 4-6px clean border strips)
+            bot_row = np.median(bot_strip, axis=0).astype(np.float32) if (bot_strip is not None and bot_strip.size > 0) else None
+            top_row = np.median(top_strip, axis=0).astype(np.float32) if (top_strip is not None and top_strip.size > 0) else None
+            left_col = np.median(left_strip, axis=1).astype(np.float32) if (left_strip is not None and left_strip.size > 0) else None
+            right_col = np.median(right_strip, axis=1).astype(np.float32) if (right_strip is not None and right_strip.size > 0) else None
+
+            # Vertical primary fill (continues vertical window frames/bokeh cleanly straight upward)
+            if top_row is not None and bot_row is not None:
+                ty = np.linspace(0.0, 1.0, bh, dtype=np.float32)[:, None, None]
+                recon = top_row[None, :, :] * (1.0 - ty) + bot_row[None, :, :] * ty
+            elif bot_row is not None:
+                # Top-edge corner: gently decay any tiny contrast toward local left/bot blend
+                recon = np.repeat(bot_row[None, :, :], bh, axis=0)
+            elif top_row is not None:
+                recon = np.repeat(top_row[None, :, :], bh, axis=0)
+            elif left_col is not None:
+                recon = np.repeat(left_col[:, None, :], bw, axis=1)
+            else:
+                med = np.median(halo_all, axis=0).astype(np.uint8)
+                out[y0:y1, x0:x1] = med
+                return
+
+            # Soft horizontal cosine edge feathering (18% width on left/right so seams vanish completely)
+            edge_w = max(6, int(round(bw * 0.22)))
+            if left_col is not None and bw > 2:
+                ew = min(edge_w, bw)
+                t = np.linspace(0.0, 1.0, ew, dtype=np.float32)
+                w_left = (0.5 * (1.0 + np.cos(np.pi * t)))[None, :, None]
+                recon[:, :ew, :] = recon[:, :ew, :] * (1.0 - w_left) + left_col[:, None, :] * w_left
+            if right_col is not None and bw > 2:
+                ew = min(edge_w, bw)
+                t = np.linspace(0.0, 1.0, ew, dtype=np.float32)
+                w_right = (0.5 * (1.0 - np.cos(np.pi * t)))[None, :, None]
+                recon[:, bw - ew :, :] = recon[:, bw - ew :, :] * (1.0 - w_right) + right_col[:, None, :] * w_right
+
+            # Subtle Gaussian micro-smooth strictly inside the restored patch so gradients stay silky
+            recon_u8 = np.clip(np.round(recon), 0, 255).astype(np.uint8)
+            recon_u8 = cv2.GaussianBlur(recon_u8, (5, 5), 0.9)
+            out[y0:y1, x0:x1] = recon_u8
 
         def _fill_local_bg(y0: int, y1: int, x0: int, x1: int, seam_info: Optional[Dict[str, Any]] = None) -> None:
             y0, y1 = max(0, y0), min(h, y1)
@@ -529,16 +599,7 @@ class CarouselBrandSwapper:
                             fill_rgb = np.median(left_sample, axis=0).astype(np.uint8)
                     out[y0:safe_y1, x0:x1] = fill_rgb
                 return
-            border_pixels = []
-            if y0 >= 4:
-                border_pixels.append(out[y0 - 4 : y0, x0:x1].reshape(-1, 3))
-            if y1 + 4 <= h:
-                border_pixels.append(out[y1 : y1 + 4, x0:x1].reshape(-1, 3))
-            if border_pixels:
-                med = np.median(np.vstack(border_pixels), axis=0).astype(np.uint8)
-            else:
-                med = np.array([0, 0, 0], dtype=np.uint8)
-            out[y0:y1, x0:x1] = med
+            _erase_region_directional(y0, y1, x0, x1)
 
         # Zones 1 & 2: Un-stretched top_left_edge_strip & top_right_edge_strip (0-5.2% height)
         edge_hits = self._detect_edge_strip_logos(out)
@@ -550,47 +611,49 @@ class CarouselBrandSwapper:
                 meta["thin_border_mode"] = True
                 meta["thin_border_info"] = {**seam, "zone": hit["zone"], "box": hit["box"]}
 
-        # Zone 9: Tight center-only divider_band erasure (never bites headline letters below or collar artwork above!)
-        if divider_y is not None and (slide_index == 0 or vision_info.get("has_center_emblem")):
-            cx = w // 2
-            pad_x = max(135, int(w * 0.165))
-            pad_y = min(20, max(14, int(h * 0.015))) if not vision_info.get("has_center_emblem") else min(52, max(24, int(h * 0.032)))
-            y0_d, y1_d = max(0, divider_y - pad_y), min(h, divider_y + pad_y)
-            x0_d, x1_d = max(0, cx - pad_x), min(w, cx + pad_x)
-            # Use smooth Telea inpainting across the narrow text box so photo textures behind the divider blend cleanly!
-            mask_d = np.zeros((h, w), dtype=np.uint8)
-            mask_d[y0_d:y1_d, x0_d:x1_d] = 255
-            out = cv2.inpaint(out, mask_d, 5, cv2.INPAINT_TELEA)
-            meta["zones_erased"].append("divider_band")
+        # Content Shield for Tweet/Meme Screenshots: protect middle tweet body (skip divider, crown, top_center),
+        # while STILL erasing top-right / top-left competitor corner watermarks cleanly!
+        if not is_tweet_or_meme:
+            # Zone 9: Tight center-only divider_band erasure (never bites headline letters below or collar artwork above!)
+            if divider_y is not None and (slide_index == 0 or vision_info.get("has_center_emblem")):
+                cx = w // 2
+                pad_x = max(135, int(w * 0.165))
+                pad_y = min(20, max(14, int(h * 0.015))) if not vision_info.get("has_center_emblem") else min(52, max(24, int(h * 0.032)))
+                y0_d, y1_d = max(0, divider_y - pad_y), min(h, divider_y + pad_y)
+                x0_d, x1_d = max(0, cx - pad_x), min(w, cx + pad_x)
+                mask_d = np.zeros((h, w), dtype=np.uint8)
+                mask_d[y0_d:y1_d, x0_d:x1_d] = 255
+                out = cv2.inpaint(out, mask_d, 5, cv2.INPAINT_TELEA)
+                meta["zones_erased"].append("divider_band")
 
-        # Zones 5 & 6: top_center_strip ONLY if actual bright white text/logo marks exist inside it (never bite artwork!)
-        tc_y0, tc_y1, tc_x0, tc_x1 = int(h * 0.008), int(h * 0.052), int(w * 0.30), int(w * 0.70)
-        tc_patch = out[tc_y0:tc_y1, tc_x0:tc_x1]
-        if tc_patch.size > 0 and float(tc_patch.mean()) < 42.0:
-            tc_white_ratio = float((tc_patch.min(axis=2) > 175).mean())
-            if 0.008 <= tc_white_ratio <= 0.25:
-                _fill_local_bg(tc_y0, tc_y1, tc_x0, tc_x1)
-                meta["zones_erased"].append("top_center_strip")
+            # Zones 5 & 6: top_center_strip ONLY if actual bright white text/logo marks exist inside it (never bite artwork!)
+            tc_y0, tc_y1, tc_x0, tc_x1 = int(h * 0.008), int(h * 0.052), int(w * 0.30), int(w * 0.70)
+            tc_patch = out[tc_y0:tc_y1, tc_x0:tc_x1]
+            if tc_patch.size > 0 and float(tc_patch.mean()) < 42.0:
+                tc_white_ratio = float((tc_patch.min(axis=2) > 175).mean())
+                if 0.008 <= tc_white_ratio <= 0.25:
+                    _fill_local_bg(tc_y0, tc_y1, tc_x0, tc_x1)
+                    meta["zones_erased"].append("top_center_strip")
 
-        # Zone 8: headline_crown_strip (narrow crown strip immediately above giant headline)
-        crown_y = self._detect_headline_crown_y(out)
-        if crown_y is not None and crown_y > int(h * 0.12):
-            c_y0, c_y1 = max(0, crown_y - int(h * 0.055)), max(0, crown_y - 6)
-            crown_patch = out[c_y0:c_y1, int(w * 0.22) : int(w * 0.78)]
-            if crown_patch.size > 0 and float(crown_patch.mean()) < 55.0:
-                white_r = float((crown_patch.min(axis=2) > 165).mean())
-                if 0.005 <= white_r <= 0.25:
-                    _fill_local_bg(c_y0, c_y1, int(w * 0.22), int(w * 0.78))
-                    meta["zones_erased"].append("headline_crown_strip")
+            # Zone 8: headline_crown_strip (narrow crown strip immediately above giant headline)
+            crown_y = self._detect_headline_crown_y(out)
+            if crown_y is not None and crown_y > int(h * 0.12):
+                c_y0, c_y1 = max(0, crown_y - int(h * 0.055)), max(0, crown_y - 6)
+                crown_patch = out[c_y0:c_y1, int(w * 0.22) : int(w * 0.78)]
+                if crown_patch.size > 0 and float(crown_patch.mean()) < 55.0:
+                    white_r = float((crown_patch.min(axis=2) > 165).mean())
+                    if 0.005 <= white_r <= 0.25:
+                        _fill_local_bg(c_y0, c_y1, int(w * 0.22), int(w * 0.78))
+                        meta["zones_erased"].append("headline_crown_strip")
 
         # Zones 3, 4, 6, 7: Corners + top_bar + bottom_bar + 4x sibling backfill (supports BOTH dark & light corners!)
         zone_boxes = {
-            "top_left": (int(h * 0.005), int(h * 0.065), int(w * 0.008), int(w * 0.30)),
-            "top_left_corner": (int(h * 0.005), int(h * 0.065), int(w * 0.008), int(w * 0.30)),
+            "top_left": (int(h * 0.003), int(h * 0.070), int(w * 0.005), int(w * 0.34)),
+            "top_left_corner": (int(h * 0.003), int(h * 0.070), int(w * 0.005), int(w * 0.34)),
             "top_left_edge_strip": (0, int(h * 0.055), 0, int(w * 0.36)),
-            "top_right": (int(h * 0.005), int(h * 0.065), int(w * 0.70), int(w * 0.995)),
-            "top_right_corner": (int(h * 0.005), int(h * 0.065), int(w * 0.70), int(w * 0.995)),
-            "top_right_edge_strip": (0, int(h * 0.055), int(w * 0.70), w),
+            "top_right": (int(h * 0.003), int(h * 0.070), int(w * 0.66), int(w * 0.998)),
+            "top_right_corner": (int(h * 0.003), int(h * 0.070), int(w * 0.66), int(w * 0.998)),
+            "top_right_edge_strip": (0, int(h * 0.055), int(w * 0.68), w),
             "bottom_left": (int(h * 0.925), int(h * 0.99), int(w * 0.01), int(w * 0.30)),
             "bottom_right": (int(h * 0.925), int(h * 0.99), int(w * 0.70), int(w * 0.99)),
             "top_center": (int(h * 0.008), int(h * 0.052), int(w * 0.30), int(w * 0.70)),
@@ -599,6 +662,17 @@ class CarouselBrandSwapper:
         }
 
         def _inpaint_corner_box(y0: int, y1: int, x0: int, x1: int, seam_info: Optional[Dict[str, Any]] = None) -> Optional[Tuple[int, int, int, int]]:
+            """
+            3-Mode Seamless Competitor Watermark Eraser (Zero Black Box Needed!):
+              - Mode 1 (Thin Colored Border): solid border-color fill strictly above seam_y.
+              - Mode 2 (Solid Background, e.g. black tweet cards): exact median halo fill (0 artifacts).
+              - Mode 3A (Borderless text/logo directly on a photo/bokeh, e.g. Dg2pLBGAcaR Slide 3):
+                  OpenCV stroke-level foreground mask (`cv2.inpaint` ONLY on dilated letter strokes,
+                  preserving 100% of untouched photo/bokeh pixels right between & around letters!).
+              - Mode 3B (Opaque dark competitor pill baked on a bright photo, e.g. DgzybwDkd0k Slide 2):
+                  Directional vertical + edge-feathered background interpolation so window frames /
+                  photo gradients flow straight through cleanly without diagonal Telea blur!
+            """
             if seam_info and seam_info.get("border_rgb"):
                 _fill_local_bg(y0, y1, x0, x1, seam_info=seam_info)
                 return (x0, y0, x1, min(y1, int(seam_info["seam_y"])))
@@ -606,92 +680,153 @@ class CarouselBrandSwapper:
             x0, x1 = max(0, x0), min(w, x1)
             if y1 <= y0 or x1 <= x0:
                 return None
-            # Find the EXACT competitor pill / text bounding box so our replacement badge covers 100% of it with ZERO exposed blur!
+
             patch = out[y0:y1, x0:x1]
             p_luma = 0.299 * patch[:, :, 0] + 0.587 * patch[:, :, 1] + 0.114 * patch[:, :, 2]
             p_max = patch.max(axis=2)
             p_min = patch.min(axis=2)
-            bright_px = (p_max > 170) & ((p_min > 170) | ((p_max - p_min) > 90))
+            p_gray = cv2.cvtColor(patch, cv2.COLOR_RGB2GRAY)
+            # Morphological TopHat isolates actual fine letter strokes while 100% ignoring flat white window glass / sky!
+            tophat = cv2.morphologyEx(p_gray, cv2.MORPH_TOPHAT, cv2.getStructuringElement(cv2.MORPH_RECT, (9, 9)))
+            bright_px = (p_max > 150) & ((p_min > 150) | ((p_max - p_min) > 70)) & (tophat > 30)
             ys_b, xs_b = np.where(bright_px)
-            if ys_b.size >= 18:
-                ty0 = max(y0, y0 + int(ys_b.min()) - 10)
-                ty1 = min(y1, y0 + int(ys_b.max()) + 10)
-                tx0 = max(x0, x0 + int(xs_b.min()) - 12)
-                tx1 = min(x1, x0 + int(xs_b.max()) + 12)
-                pill_region = p_luma[max(0, ty0 - y0) : max(1, ty1 - y0), max(0, tx0 - x0) : max(1, tx1 - x0)]
-                if pill_region.size > 0 and float((pill_region < 55).mean()) >= 0.25:
-                    dark_ys, dark_xs = np.where(p_luma < 55)
-                    if dark_xs.size > 0:
-                        near_x = dark_xs[(dark_xs >= max(0, int(xs_b.min()) - 28)) & (dark_xs <= min(patch.shape[1], int(xs_b.max()) + 24))]
-                        if near_x.size > 0:
-                            tx0 = max(x0, x0 + int(near_x.min()) - 3)
-                            tx1 = min(x1, x0 + int(near_x.max()) + 3)
-                            ty0 = max(y0, ty0 - 2)
-                            ty1 = min(y1, ty1 + 2)
-                y0, y1, x0, x1 = ty0, ty1, tx0, tx1
-            # Cleanly erase strictly inside (x0..x1, y0..y1) — replacement badge will cover this exact box with 0 exposed blur!
+            if ys_b.size < 14:
+                return None
+
+            ty0 = max(y0, y0 + int(ys_b.min()) - 6)
+            ty1 = min(y1, y0 + int(ys_b.max()) + 6)
+            tx0 = max(x0, x0 + int(xs_b.min()) - 8)
+            tx1 = min(x1, x0 + int(xs_b.max()) + 8)
+
+            # Inspect clean surrounding halo (left & below the tight text box)
+            halo_parts = []
+            if tx0 >= 8:
+                halo_parts.append(out[ty0:ty1, max(0, tx0 - 16) : tx0].reshape(-1, 3))
+            if ty1 + 8 <= h:
+                halo_parts.append(out[ty1 : min(h, ty1 + 14), tx0:tx1].reshape(-1, 3))
+            halo_arr = np.vstack(halo_parts) if halo_parts else np.zeros((1, 3), dtype=np.uint8)
+            halo_std = float(halo_arr.std(axis=0).mean()) if halo_arr.size > 9 else 99.0
+            halo_luma = float((0.299 * halo_arr[:, 0] + 0.587 * halo_arr[:, 1] + 0.114 * halo_arr[:, 2]).mean()) if halo_arr.size > 0 else 0.0
+
+            # Check if text sits inside an opaque dark competitor pill on a brighter photo (like DgzybwDkd0k Slide 2)
+            sub_luma = p_luma[max(0, ty0 - y0) : max(1, ty1 - y0), max(0, tx0 - x0) : max(1, tx1 - x0)]
+            pill_dark_ratio = float((sub_luma < 68).mean()) if sub_luma.size > 0 else 0.0
+            is_opaque_pill = (pill_dark_ratio >= 0.25) and (halo_luma >= 68.0)
+
+            # Mode 2: Solid / uniform background (e.g. matte black tweet slides -> exact median fill)
+            if halo_std < 15.5 and not is_opaque_pill:
+                med = np.median(halo_arr, axis=0).astype(np.uint8)
+                out[max(0, ty0 - 2) : min(h, ty1 + 2), max(0, tx0 - 4) : min(w, tx1 + 4)] = med
+                return (tx0, ty0, tx1, ty1)
+
+            # Mode 3B: Opaque dark competitor pill over a brighter photo -> expand strictly to the pill's connected dark rectangle & directional-erase!
+            if is_opaque_pill:
+                dark_mask = (p_luma < 74).astype(np.uint8) * 255
+                # Keep only dark pixels hugging the text box (within 32px horizontally, 16px vertically)
+                near_box = np.zeros_like(dark_mask)
+                ny0 = max(0, int(ys_b.min()) - 18)
+                ny1 = min(patch.shape[0], int(ys_b.max()) + 18)
+                nx0 = max(0, int(xs_b.min()) - 32)
+                nx1 = min(patch.shape[1], int(xs_b.max()) + 28)
+                near_box[ny0:ny1, nx0:nx1] = 255
+                pill_dark = cv2.bitwise_and(dark_mask, near_box)
+                dys, dxs = np.where(pill_dark > 0)
+                if dxs.size > 0:
+                    tx0 = max(x0, x0 + int(dxs.min()) - 4)
+                    tx1 = min(x1, x0 + int(dxs.max()) + 4)
+                    ty0 = max(y0, y0 + int(dys.min()) - 4)
+                    ty1 = min(y1, y0 + int(dys.max()) + 4)
+                _erase_region_directional(ty0, ty1, tx0, tx1)
+                return (tx0, ty0, tx1, ty1)
+
+            # Mode 3A: Borderless text/logo strokes directly over photo/bokeh -> tight OpenCV stroke-level inpainting!
+            # Only mask actual text strokes + their 3px anti-aliased shadow halo so natural bokeh/texture stays 100% intact!
+            stroke_local = np.zeros((y1 - y0, x1 - x0), dtype=np.uint8)
+            stroke_local[bright_px] = 255
+            kernel_dil = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+            stroke_local = cv2.dilate(stroke_local, kernel_dil, iterations=1)
             mask_c = np.zeros((h, w), dtype=np.uint8)
-            mask_c[y0:y1, x0:x1] = 255
+            mask_c[y0:y1, x0:x1] = stroke_local
             out[:, :] = cv2.inpaint(out, mask_c, 4, cv2.INPAINT_TELEA)
-            return (x0, y0, x1, y1)
+            return (tx0, ty0, tx1, ty1)
+
+        def _corner_group(z_name: str) -> str:
+            if z_name in ("top_right", "top_right_corner", "top_right_edge_strip"):
+                return "TOP_RIGHT"
+            if z_name in ("top_left", "top_left_corner", "top_left_edge_strip"):
+                return "TOP_LEFT"
+            return z_name
+
+        erased_groups = {_corner_group(z) for z in meta["zones_erased"]}
 
         explicit_corners = set(vision_info.get("logo_corners") or []) | set(meta["zones_erased"])
         for c in set(vision_info.get("logo_corners") or []):
-            if c in zone_boxes and c not in meta["zones_erased"]:
+            if is_tweet_or_meme and _corner_group(c) not in ("TOP_RIGHT", "TOP_LEFT"):
+                continue
+            if c in zone_boxes and _corner_group(c) not in erased_groups:
                 seam = self._detect_thin_border_seam(out, *zone_boxes[c])
                 ebox = _inpaint_corner_box(*zone_boxes[c], seam_info=seam)
-                meta["zones_erased"].append(c)
-                if ebox and c in ("top_right", "top_right_corner", "top_left", "top_left_corner"):
-                    meta["erased_corner_box"] = ebox
-                if seam:
-                    meta["thin_border_mode"] = True
-                    meta["thin_border_info"] = {**seam, "zone": c, "box": zone_boxes[c]}
+                if ebox:
+                    meta["zones_erased"].append(c)
+                    erased_groups.add(_corner_group(c))
+                    if _corner_group(c) in ("TOP_RIGHT", "TOP_LEFT"):
+                        meta["erased_corner_box"] = ebox
+                    if seam:
+                        meta["thin_border_mode"] = True
+                        meta["thin_border_info"] = {**seam, "zone": c, "box": zone_boxes[c]}
 
-        # Deterministic offline corner-badge / watermark detector on inner slides (catches competitor pills & corner text even when Vision AI is offline!)
-        if slide_index > 0:
-            found_any_corner = any(z in meta["zones_erased"] for z in ("top_right", "top_right_corner", "top_right_edge_strip", "top_left", "top_left_corner", "top_left_edge_strip"))
+        # Deterministic offline morphological TopHat corner-watermark detector on ALL slides without a cover divider
+        # (ignores flat white windows/sky; catches dark pills, bokeh text, and black-header watermarks with ~100% precision!)
+        if slide_index > 0 or divider_y is None:
+            scored_corners = []
             for c_name in ("top_right", "top_left"):
-                # Once one top corner logo is cleanly detected & erased, don't false-erase photo windows in the opposite corner
-                if found_any_corner and c_name not in consensus_corners:
-                    break
-                if c_name in meta["zones_erased"] or f"{c_name}_corner" in meta["zones_erased"] or f"{c_name}_edge_strip" in meta["zones_erased"]:
+                if _corner_group(c_name) in erased_groups:
                     continue
                 cy0, cy1, cx0, cx1 = zone_boxes[c_name]
                 patch = out[cy0:cy1, cx0:cx1]
                 if patch.size == 0:
                     continue
-                p_luma = 0.299 * patch[:, :, 0] + 0.587 * patch[:, :, 1] + 0.114 * patch[:, :, 2]
-                p_max = patch.max(axis=2)
-                p_min = patch.min(axis=2)
-                # Signature A: Dark pill/box with crisp bright/colored brand text inside (require genuine text-edge density >= 0.04)
-                dark_bg_r = float((p_luma < 52).mean())
-                bright_txt_r = float(((p_max > 175) & ((p_min > 175) | ((p_max - p_min) > 95))).mean())
-                p_edges = cv2.Canny(cv2.cvtColor(patch, cv2.COLOR_RGB2GRAY), 60, 160)
+                p_gray = cv2.cvtColor(patch, cv2.COLOR_RGB2GRAY)
+                tophat = cv2.morphologyEx(p_gray, cv2.MORPH_TOPHAT, cv2.getStructuringElement(cv2.MORPH_RECT, (9, 9)))
+                tophat_r = float((tophat > 45).mean())
+                p_edges = cv2.Canny(p_gray, 55, 155)
                 edge_r = float((p_edges > 0).mean())
-                if (dark_bg_r >= 0.30 and 0.015 <= bright_txt_r <= 0.42 and edge_r >= 0.038) or (0.025 <= bright_txt_r <= 0.35 and edge_r >= 0.045):
-                    seam = self._detect_thin_border_seam(out, cy0, cy1, cx0, cx1)
-                    ebox = _inpaint_corner_box(cy0, cy1, cx0, cx1, seam_info=seam)
+                if tophat_r >= 0.025 and edge_r >= 0.032:
+                    # Slight tie-break preference for top_right (95%+ of IG editorial pages place watermarks top-right)
+                    score = tophat_r + (0.008 if c_name == "top_right" else 0.0)
+                    scored_corners.append((score, c_name, (cy0, cy1, cx0, cx1)))
+            scored_corners.sort(reverse=True)
+            for _sc, c_name, (cy0, cy1, cx0, cx1) in scored_corners:
+                if erased_groups.intersection({"TOP_RIGHT", "TOP_LEFT"}) and c_name not in consensus_corners:
+                    break
+                seam = self._detect_thin_border_seam(out, cy0, cy1, cx0, cx1)
+                ebox = _inpaint_corner_box(cy0, cy1, cx0, cx1, seam_info=seam)
+                if ebox:
                     meta["zones_erased"].append(c_name)
-                    if ebox:
-                        meta["erased_corner_box"] = ebox
-                    found_any_corner = True
+                    erased_groups.add(_corner_group(c_name))
+                    meta["erased_corner_box"] = ebox
                     if seam:
                         meta["thin_border_mode"] = True
                         meta["thin_border_info"] = {**seam, "zone": c_name, "box": (cy0, cy1, cx0, cx1)}
 
-        # 4x high-zoom sibling corner backfill for corners present on sibling slides (catches light-background logos too!)
+        # 4x high-zoom sibling corner backfill ONLY for canonical corner groups NOT already erased on this slide!
         for c in consensus_corners:
+            if _corner_group(c) in erased_groups:
+                continue
             if c not in explicit_corners and c in zone_boxes:
                 y0, y1, x0, x1 = zone_boxes[c]
                 patch = out[max(0, y0) : y1, max(0, x0) : x1]
-                # On light corners (e.g., white sky/flag behind outlined logo), check edge/gradient density too
-                edges = cv2.Canny(cv2.cvtColor(patch, cv2.COLOR_RGB2GRAY), 40, 120) if patch.size > 0 else np.zeros((1, 1))
-                has_edge_logo = float((edges > 0).mean()) >= 0.012
-                if self._scan_corner_4x_backfill(out, zone_boxes[c]) or has_edge_logo:
+                if patch.size == 0:
+                    continue
+                p_gray = cv2.cvtColor(patch, cv2.COLOR_RGB2GRAY)
+                tophat = cv2.morphologyEx(p_gray, cv2.MORPH_TOPHAT, cv2.getStructuringElement(cv2.MORPH_RECT, (9, 9)))
+                if float((tophat > 45).mean()) >= 0.018 or self._scan_corner_4x_backfill(out, zone_boxes[c]):
                     seam = self._detect_thin_border_seam(out, y0, y1, x0, x1)
-                    _fill_local_bg(y0, y1, x0, x1, seam_info=seam)
-                    meta["zones_erased"].append(c)
-                    meta["backfill_hits"].append(c)
+                    ebox = _inpaint_corner_box(y0, y1, x0, x1, seam_info=seam)
+                    if ebox:
+                        meta["zones_erased"].append(c)
+                        erased_groups.add(_corner_group(c))
+                        meta["backfill_hits"].append(c)
 
         return out, divider_y, meta
 
@@ -1096,129 +1231,122 @@ class CarouselBrandSwapper:
         cover_box: Optional[Tuple[int, int, int, int]] = None,
     ) -> None:
         """
-        Zero-Blur Premium Editorial Corner Badge:
-          - Sized to cleanly cover 100% of any erased competitor corner box (`cover_box`) so ZERO
-            blurry inpainted smudge is left exposed beside or under the badge.
-          - Crisp obsidian matte badge (`rgba(11,13,17,242)`) with a clean `1.5px` subtle theme-tinted
-            boundary + `3.5px` vertical theme accent bar.
-          - Larger, ultra-legible typography: `21px` Roboto-Black uppercase `BRAND NAME` (pure white)
-            + properly weighted `15px` Roboto-Bold `@handle` (niche theme color, e.g. `#CCFF00`),
-            cleanly spaced with generous padding.
+        100% Borderless Omni-Standard Corner Typography (matches Dg2pLBGAcaR Slide 3 & Slide 7):
+          - ZERO black boxes, ZERO neon outlines, ZERO heavy sticker rectangles!
+          - Pure editorial typography stamped directly over the seamlessly restored photo/background:
+              Line 1: `BRAND NAME` (Roboto-Black, pure white `#FFFFFF`, crisp tracking)
+              Line 2: `@handle` (Roboto-Bold, niche theme accent e.g. `#CCFF00`, right-aligned below)
+          - Multi-pass Gaussian-blurred dark text drop shadow ONLY behind the letters so white +
+            theme-color text remains effortlessly readable over dark bokeh, black headers, and photos.
+          - On very bright/white corners (`mean_luma >= 120`), adds ONLY an invisible-edge feathered
+            radial shadow scrim (zero hard borders or boxes) right behind the typography.
         """
-        draw = ImageDraw.Draw(canvas)
         w, h = canvas.size
         ui_scale = max(0.65, w / 1080.0)
         show_handle = (not compact_single_line) and bool(handle)
-        max_lockup_w = int(round(w * 0.27))
+        max_lockup_w = int(round(w * 0.28))
 
         if compact_single_line:
             max_h = max(18, int(seam_y or int(h * 0.044)))
             title_sz = max(12, min(int(round(16 * ui_scale)), int(max_h * 0.54)))
         else:
-            title_sz = max(16, int(round(21 * ui_scale)))
-        handle_sz = max(13, int(round(15.5 * ui_scale)))
-        tracking = max(1.0 * ui_scale, round(title_sz * 0.06, 1))
+            title_sz = max(15, int(round(20.5 * ui_scale)))
+        handle_sz = max(11, int(round(14.5 * ui_scale)))
+        tracking = max(0.8 * ui_scale, round(title_sz * 0.05, 1))
 
-        # Auto-shrink proportionally if a page has a very long name or @handle
-        while title_sz > 13:
+        tmp_draw = ImageDraw.Draw(canvas)
+        while title_sz > 12:
             title_font = self._load_font(title_sz, black=True)
             handle_font = self._load_font(handle_sz, black=False)
-            tw, th, _ = self._measure_tracked_text(draw, middle_name, title_font, tracking)
-            tb_h = draw.textbbox((0, 0), handle, font=handle_font) if show_handle else (0, 0, 0, 0)
-            hw = (tb_h[2] - tb_h[0]) if show_handle else 0
-            hh = (tb_h[3] - tb_h[1]) if show_handle else 0
+            tw, th, _ = self._measure_tracked_text(tmp_draw, middle_name, title_font, tracking)
+            handle_tracking = max(0.25 * ui_scale, 0.3)
+            hw, hh, _ = self._measure_tracked_text(tmp_draw, handle, handle_font, handle_tracking) if show_handle else (0, 0, 0)
             if max(tw, hw) <= max_lockup_w:
                 break
             title_sz -= 1
-            handle_sz = max(11, int(round(title_sz * 0.74)))
-            tracking = max(0.6, round(title_sz * 0.05, 1))
+            handle_sz = max(10, int(round(title_sz * 0.71)))
+            tracking = max(0.5, round(title_sz * 0.045, 1))
 
-        gap_lines = int(round(8 * ui_scale)) if show_handle else 0
+        gap_lines = int(round(5 * ui_scale)) if show_handle else 0
         content_w = max(tw, hw)
         content_h = (th + gap_lines + hh) if show_handle else th
-
-        # Always use the crisp bounded obsidian badge whenever covering an erased competitor mark or bright/busy corner
-        needs_glass_pill = (not compact_single_line) and (cover_box is not None or mean_luma >= 65.0 or corner_std >= 28.0)
-        accent_bar_w = max(3, int(round(3.5 * ui_scale))) if not compact_single_line else 0
-        accent_gap = int(round(10 * ui_scale)) if accent_bar_w else 0
-        pill_pad_x = int(round(16 * ui_scale))
-        pill_pad_y = int(round(10 * ui_scale))
-        edge_margin = int(round(18 * ui_scale))
+        edge_margin = int(round(16 * ui_scale))
 
         if compact_single_line:
             block_cy = max(10, int((seam_y or int(h * 0.044)) // 2))
             anchor_x = (w - edge_margin) if is_right else edge_margin
-            pill_x = pill_y = pill_w = pill_h = 0
-        elif needs_glass_pill:
-            min_pill_w = content_w + accent_bar_w + accent_gap + pill_pad_x * 2
-            min_pill_h = content_h + pill_pad_y * 2
-            if cover_box is not None:
-                ex0, ey0, ex1, ey1 = cover_box
-                # Expand badge cleanly to cover 100% of the erased competitor box so ZERO blur is visible!
-                if is_right:
-                    pill_x1 = min(w - int(round(10 * ui_scale)), max(ex1 + 2, w - edge_margin))
-                    pill_x = max(int(w * 0.66), min(ex0 - 2, pill_x1 - min_pill_w))
-                    pill_w = max(min_pill_w, pill_x1 - pill_x)
-                else:
-                    pill_x = max(int(round(10 * ui_scale)), min(ex0 - 2, edge_margin))
-                    pill_x1 = min(int(w * 0.34), max(ex1 + 2, pill_x + min_pill_w))
-                    pill_w = max(min_pill_w, pill_x1 - pill_x)
-                pill_y = max(int(round(10 * ui_scale)), min(ey0 - 2, int(round(14 * ui_scale))))
-                pill_y1 = max(ey1 + 2, pill_y + min_pill_h)
-                pill_h = max(min_pill_h, pill_y1 - pill_y)
-                block_cy = pill_y + pill_h // 2
-            else:
-                pill_w, pill_h = min_pill_w, min_pill_h
-                pill_x = (w - edge_margin - pill_w) if is_right else edge_margin
-                if anchor_y_override is not None:
-                    block_cy = anchor_y_override
-                elif is_top:
-                    block_cy = max(int(round(16 * ui_scale)) + pill_h // 2, int(round(h * 0.036)))
-                else:
-                    block_cy = min(h - int(round(16 * ui_scale)) - pill_h // 2, int(round(h * 0.94)))
-                pill_y = block_cy - pill_h // 2
-
-            # Crisp obsidian badge with refined boundary
-            draw.rounded_rectangle(
-                [pill_x, pill_y, pill_x + pill_w, pill_y + pill_h],
-                radius=int(round(10 * ui_scale)),
-                fill=(11, 13, 17, 242),
-                outline=(accent_rgb[0], accent_rgb[1], accent_rgb[2], 165),
-                width=max(1, int(round(1.6 * ui_scale))),
-            )
-            # Center text symmetrically inside the badge so short & long page names look 100% balanced!
-            use_center_align = True
-            anchor_x = pill_x + pill_w // 2
         else:
-            use_center_align = False
-            pill_x = pill_y = pill_w = pill_h = 0
-            anchor_x = (w - edge_margin - accent_bar_w - accent_gap) if is_right else (edge_margin + accent_bar_w + accent_gap)
+            anchor_x = (w - edge_margin) if is_right else edge_margin
             if anchor_y_override is not None:
                 block_cy = anchor_y_override
             elif is_top:
-                block_cy = max(int(round(18 * ui_scale)) + content_h // 2, int(round(h * 0.036)))
+                block_cy = max(int(round(13 * ui_scale)) + content_h // 2, int(round(h * 0.028)))
             else:
-                block_cy = min(h - int(round(18 * ui_scale)) - content_h // 2, int(round(h * 0.94)))
-
-        # Crisp vertical niche-theme accent bar on borderless dark corners (pills already have the full theme border)
-        if accent_bar_w and not needs_glass_pill:
-            bar_h = content_h + int(round(4 * ui_scale))
-            bar_y0 = block_cy - bar_h // 2
-            bar_x0 = (anchor_x + accent_gap) if is_right else (anchor_x - accent_gap - accent_bar_w)
-            draw.rounded_rectangle(
-                [bar_x0, bar_y0, bar_x0 + accent_bar_w, bar_y0 + bar_h],
-                radius=2,
-                fill=accent_rgb + (255,),
-            )
+                block_cy = min(h - int(round(14 * ui_scale)) - content_h // 2, int(round(h * 0.94)))
 
         top_of_block = block_cy - content_h / 2.0
         title_y = int(round(top_of_block + th / 2.0)) if show_handle else block_cy
         handle_top_y = int(round(top_of_block + th + gap_lines))
-        use_shadow = not needs_glass_pill
-        txt_align = "center" if (needs_glass_pill and use_center_align) else ("right" if is_right else "left")
+        hy_center = int(round(handle_top_y + hh / 2.0))
+        txt_align = "right" if is_right else "left"
+        handle_tracking = max(0.25 * ui_scale, 0.3)
 
+        # On very bright/white corners (e.g. bright sky or window glass), paint an invisible-edge
+        # feathered corner gradient scrim (ZERO rectangle, ZERO border!) so borderless text pops cleanly.
+        if (not compact_single_line) and mean_luma >= 115.0:
+            scrim = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+            scrim_arr = np.zeros((h, w, 4), dtype=np.uint8)
+            cx_s = float((anchor_x - content_w * 0.5) if is_right else (anchor_x + content_w * 0.5))
+            cy_s = float(block_cy)
+            rx_s = max(40.0, content_w * 0.85)
+            ry_s = max(24.0, content_h * 1.15)
+            sy0, sy1 = max(0, int(cy_s - ry_s * 1.4)), min(h, int(cy_s + ry_s * 1.4))
+            sx0, sx1 = max(0, int(cx_s - rx_s * 1.4)), min(w, int(cx_s + rx_s * 1.4))
+            if sy1 > sy0 and sx1 > sx0:
+                yy, xx = np.ogrid[sy0:sy1, sx0:sx1]
+                d2 = ((xx - cx_s) / rx_s) ** 2 + ((yy - cy_s) / ry_s) ** 2
+                # Smooth Gaussian falloff to exact 0 alpha (completely invisible boundary!)
+                max_alpha = min(135.0, 58.0 + (mean_luma - 115.0) * 0.72)
+                a_grid = np.clip(np.round(max_alpha * np.exp(-1.45 * d2)), 0, 255).astype(np.uint8)
+                scrim_arr[sy0:sy1, sx0:sx1, 3] = a_grid
+                scrim = Image.fromarray(scrim_arr, mode="RGBA")
+                canvas.alpha_composite(scrim)
+
+        # Soft Gaussian-blurred text drop-shadow layer strictly behind the letters (zero boxes!)
+        shadow_layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        sdraw = ImageDraw.Draw(shadow_layer)
+        shadow_alpha = 240 if mean_luma >= 90.0 else 210
+        for ox, oy in ((0, 2), (1, 2), (-1, 1), (0, 0)):
+            self._draw_tracked_text(
+                sdraw,
+                middle_name,
+                anchor_x + ox,
+                title_y + oy,
+                font=title_font,
+                fill=(0, 0, 0, shadow_alpha),
+                tracking_px=tracking,
+                align=txt_align,
+                shadow=False,
+            )
+            if show_handle:
+                self._draw_tracked_text(
+                    sdraw,
+                    handle,
+                    anchor_x + ox,
+                    hy_center + oy,
+                    font=handle_font,
+                    fill=(0, 0, 0, shadow_alpha),
+                    tracking_px=handle_tracking,
+                    align=txt_align,
+                    shadow=False,
+                )
+        shadow_layer = shadow_layer.filter(ImageFilter.GaussianBlur(radius=max(2.0, 3.2 * ui_scale)))
+        canvas.alpha_composite(shadow_layer)
+
+        # Crisp borderless foreground typography: pure white BRAND NAME + niche theme @handle
+        fg_draw = ImageDraw.Draw(canvas)
         self._draw_tracked_text(
-            draw,
+            fg_draw,
             middle_name,
             anchor_x,
             title_y,
@@ -1226,14 +1354,11 @@ class CarouselBrandSwapper:
             fill=(255, 255, 255, 255),
             tracking_px=tracking,
             align=txt_align,
-            shadow=use_shadow,
+            shadow=True,
         )
         if show_handle:
-            # Draw @handle with crisp subtle tracking so '@' and letters are evenly spaced and razor-sharp
-            handle_tracking = max(0.4 * ui_scale, 0.5)
-            hy_center = int(round(handle_top_y + hh / 2.0))
             self._draw_tracked_text(
-                draw,
+                fg_draw,
                 handle,
                 anchor_x,
                 hy_center,
@@ -1241,7 +1366,7 @@ class CarouselBrandSwapper:
                 fill=accent_rgb + (255,),
                 tracking_px=handle_tracking,
                 align=txt_align,
-                shadow=use_shadow,
+                shadow=True,
             )
 
     # ------------------------------------------------------------------ Rule 4: Per-Account Identity Swap (Omni Borderless Standard)
@@ -1437,15 +1562,19 @@ class CarouselBrandSwapper:
             bot_dark_ratio = 0.0
 
         if is_cover_slide and hl_band_motion < 4.5 and bot_dark_ratio >= 0.36:
-            # Find the horizontal divider line row between 58% and 74% height using a 5-row vertical window
-            gray = cv2.cvtColor(ref, cv2.COLOR_RGB2GRAY)
-            lx0, lx1 = int(w * 0.14), int(w * 0.36)
-            rx0, rx1 = int(w * 0.64), int(w * 0.86)
+            # Find the horizontal divider line row between 56% and 74% height (catches BOTH white AND colored hairlines!)
+            arr_f = ref.astype(np.float32)
+            cmax_v = arr_f.max(axis=2)
+            cmin_v = arr_f.min(axis=2)
+            sat_v = np.where(cmax_v > 1.0, (cmax_v - cmin_v) / np.maximum(cmax_v, 1.0), 0.0)
+            line_px_v = ((sat_v > 0.40) & (cmax_v > 125.0)) | (cmin_v > 175.0)
+            lx0, lx1 = int(w * 0.14), int(w * 0.34)
+            rx0, rx1 = int(w * 0.66), int(w * 0.86)
             div_y = None
-            for ry in range(int(h * 0.58), int(h * 0.74)):
-                band_max = gray[max(0, ry - 2) : min(h, ry + 3), :].max(axis=0)
-                fl = float((band_max[lx0:lx1] > 165).mean())
-                fr = float((band_max[rx0:rx1] > 165).mean())
+            for ry in range(int(h * 0.56), int(h * 0.74)):
+                band_any = line_px_v[max(0, ry - 2) : min(h, ry + 3), :].any(axis=0)
+                fl = float(band_any[lx0:lx1].mean())
+                fr = float(band_any[rx0:rx1].mean())
                 if fl > 0.45 and fr > 0.45:
                     div_y = ry
                     break

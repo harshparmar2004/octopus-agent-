@@ -163,8 +163,19 @@ def detect_local_promo_outro_card(rgb: np.ndarray) -> Tuple[bool, str]:
     outer = np.concatenate([dist[: int(h * 0.18), :].ravel(), dist[int(h * 0.82) :, :].ravel()])
     outer_uniform = float((outer <= 18.0).mean())
     center = dist[int(h * 0.18) : int(h * 0.82), int(w * 0.08) : int(w * 0.92)]
-    center_ink = float((center > 45.0).mean())
+    center_ink_mask = center > 45.0
+    center_ink = float(center_ink_mask.mean())
     if uniform_bg >= 0.75 and outer_uniform >= 0.88 and 0.006 <= center_ink <= 0.32:
+        # Distinguish centered Promo/CTA outro cards from left-aligned Tweet/X screenshots:
+        # Promo cards ("FOLLOW US / LINK IN BIO / NEWSLETTER") are horizontally centered;
+        # tweets ("@theo / I'm not ready Sam") sit strongly on the left half with an empty right side.
+        ys_i, xs_i = np.where(center_ink_mask)
+        if xs_i.size > 0:
+            cw = max(1, center.shape[1])
+            ink_cx = float(xs_i.mean()) / cw
+            right_share = float((xs_i >= cw * 0.50).mean())
+            if not (0.36 <= ink_cx <= 0.64 and 0.22 <= right_share <= 0.78):
+                return False, ""
         return True, f"flat promo/CTA outro card (uniform={uniform_bg:.2f}, margin={outer_uniform:.2f}, ink={center_ink:.3f})"
     return False, ""
 
