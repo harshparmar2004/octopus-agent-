@@ -578,9 +578,20 @@ class CarouselBrandSwapper:
                 w_right = (0.5 * (1.0 - np.cos(np.pi * t)))[None, :, None]
                 recon[:, bw - ew :, :] = recon[:, bw - ew :, :] * (1.0 - w_right) + right_col[:, None, :] * w_right
 
-            # Subtle Gaussian micro-smooth strictly inside the restored patch so gradients stay silky
-            recon_u8 = np.clip(np.round(recon), 0, 255).astype(np.uint8)
-            recon_u8 = cv2.GaussianBlur(recon_u8, (5, 5), 0.9)
+            # Match natural photographic grain from the clean border strip below/left so the
+            # restored area never looks artificially smooth or blurry next to real camera texture!
+            recon_f = recon.copy()
+            grain_src = bot_strip if (bot_strip is not None and bot_strip.size >= 48) else left_strip
+            if grain_src is not None and grain_src.size >= 48:
+                gs_f = grain_src.astype(np.float32)
+                gs_blur = cv2.GaussianBlur(gs_f, (5, 5), 1.0)
+                grain_std = float(np.clip(np.std(gs_f - gs_blur), 0.0, 14.0))
+                if grain_std >= 1.2:
+                    rng = np.random.default_rng(seed=(y0 * 73856093 ^ x0 * 19349663) & 0xFFFFFFFF)
+                    noise = rng.normal(0.0, grain_std * 0.85, size=(bh, bw, 1)).astype(np.float32)
+                    recon_f = recon_f + noise
+
+            recon_u8 = np.clip(np.round(recon_f), 0, 255).astype(np.uint8)
             out[y0:y1, x0:x1] = recon_u8
 
         def _fill_local_bg(y0: int, y1: int, x0: int, x1: int, seam_info: Optional[Dict[str, Any]] = None) -> None:
@@ -740,14 +751,34 @@ class CarouselBrandSwapper:
                 return (tx0, ty0, tx1, ty1)
 
             # Mode 3A: Borderless text/logo strokes directly over photo/bokeh -> tight OpenCV stroke-level inpainting!
-            # Only mask actual text strokes + their 3px anti-aliased shadow halo so natural bokeh/texture stays 100% intact!
+            # Mask exact old letter strokes (+2px) AND any dark drop-shadow pixels immediately hugging them (within 4px),
+            # then re-inject exact measured camera grain strictly onto inpainted pixels so zero smudge or blur remains!
             stroke_local = np.zeros((y1 - y0, x1 - x0), dtype=np.uint8)
             stroke_local[bright_px] = 255
-            kernel_dil = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
-            stroke_local = cv2.dilate(stroke_local, kernel_dil, iterations=1)
+            tight_stroke = cv2.dilate(stroke_local, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5)), iterations=1)
+            shadow_ring = cv2.dilate(stroke_local, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11)), iterations=1)
+            # Only include extra ring pixels that are noticeably darker than the local surrounding photo (old drop shadow!)
+            local_med_luma = float(np.median(p_luma))
+            dark_shadow_px = (p_luma < max(42.0, local_med_luma - 14.0)).astype(np.uint8) * 255
+            stroke_local = cv2.bitwise_or(tight_stroke, cv2.bitwise_and(shadow_ring, dark_shadow_px))
             mask_c = np.zeros((h, w), dtype=np.uint8)
             mask_c[y0:y1, x0:x1] = stroke_local
-            out[:, :] = cv2.inpaint(out, mask_c, 4, cv2.INPAINT_TELEA)
+            inpainted = cv2.inpaint(out, mask_c, 4, cv2.INPAINT_TELEA)
+            # Match local camera film grain strictly on the inpainted stroke pixels
+            sample_y0, sample_y1 = min(h - 1, ty1), min(h, ty1 + 18)
+            grain_patch = out[sample_y0:sample_y1, tx0:tx1] if (sample_y1 - sample_y0 >= 4 and tx1 > tx0) else out[y0:y1, x0:x1]
+            if grain_patch.size >= 48:
+                gp_f = grain_patch.astype(np.float32)
+                gp_blur = cv2.GaussianBlur(gp_f, (5, 5), 1.0)
+                grain_std = float(np.clip(np.std(gp_f - gp_blur), 0.0, 14.0))
+                if grain_std >= 1.2:
+                    rng = np.random.default_rng(seed=(ty0 * 73856093 ^ tx0 * 19349663) & 0xFFFFFFFF)
+                    patch_in = inpainted[y0:y1, x0:x1].astype(np.float32)
+                    m_bool = stroke_local > 0
+                    noise = rng.normal(0.0, grain_std * 0.9, size=(y1 - y0, x1 - x0, 1)).astype(np.float32)
+                    patch_in = np.where(m_bool[:, :, None], patch_in + noise, patch_in)
+                    inpainted[y0:y1, x0:x1] = np.clip(np.round(patch_in), 0, 255).astype(np.uint8)
+            out[:, :] = inpainted
             return (tx0, ty0, tx1, ty1)
 
         def _corner_group(z_name: str) -> str:
@@ -1113,15 +1144,30 @@ class CarouselBrandSwapper:
                 out[ty0:ty1, tx0:tx1] = np.clip(np.round(blended), 0, 255).astype(np.uint8)
             return out
 
-        # Slide 1 Cover: Detect crisp bottom headline text band (e.g., news/tech photo slides with giant bottom headlines)
+        # Slide 1 Cover: Walk UPWARD from the bottom of the slide to isolate ONLY the contiguous giant bottom headline block
+        # (never jumps across a gap into sweaters, badges, or circular graphics like "Astra" above the headline!)
         bright_white = (rgb.min(axis=2) > 205)
         row_white_ratio = bright_white.mean(axis=1)
         row_dark_ratio = (luma < 45).mean(axis=1)
-        headline_rows = np.where((row_white_ratio >= 0.08) & (row_dark_ratio >= 0.12))[0]
-        bottom_headline_rows = headline_rows[headline_rows >= int(img_h * 0.58)]
+        headline_mask = (row_white_ratio >= 0.10) & (row_dark_ratio >= 0.16)
+        bottom_headline_rows = np.where(headline_mask[int(img_h * 0.58) :])[0] + int(img_h * 0.58)
 
         if len(bottom_headline_rows) >= int(img_h * 0.05):
-            y0 = max(int(img_h * 0.58), int(bottom_headline_rows[0]) - 22)
+            # Walk upward from the lowest headline row, stopping at the first clean gap (>= 24px non-headline)
+            y_cur = int(bottom_headline_rows[-1])
+            gap_run = 0
+            y_top = y_cur
+            min_y_scan = int(img_h * 0.56)
+            while y_cur >= min_y_scan:
+                if headline_mask[y_cur]:
+                    y_top = y_cur
+                    gap_run = 0
+                else:
+                    gap_run += 1
+                    if gap_run >= max(22, int(img_h * 0.022)):
+                        break
+                y_cur -= 1
+            y0 = max(min_y_scan, y_top - 10)
             y1 = img_h
         else:
             upper_luma = luma[int(img_h * 0.12) : int(img_h * 0.62), :]
@@ -1244,33 +1290,33 @@ class CarouselBrandSwapper:
         w, h = canvas.size
         ui_scale = max(0.65, w / 1080.0)
         show_handle = (not compact_single_line) and bool(handle)
-        max_lockup_w = int(round(w * 0.28))
+        max_lockup_w = int(round(w * 0.36))
 
         if compact_single_line:
             max_h = max(18, int(seam_y or int(h * 0.044)))
-            title_sz = max(12, min(int(round(16 * ui_scale)), int(max_h * 0.54)))
+            title_sz = max(13, min(int(round(18 * ui_scale)), int(max_h * 0.56)))
         else:
-            title_sz = max(15, int(round(20.5 * ui_scale)))
-        handle_sz = max(11, int(round(14.5 * ui_scale)))
-        tracking = max(0.8 * ui_scale, round(title_sz * 0.05, 1))
+            title_sz = max(18, int(round(25.5 * ui_scale)))
+        handle_sz = max(14, int(round(18.5 * ui_scale)))
+        tracking = max(0.9 * ui_scale, round(title_sz * 0.05, 1))
 
         tmp_draw = ImageDraw.Draw(canvas)
-        while title_sz > 12:
+        while title_sz > 13:
             title_font = self._load_font(title_sz, black=True)
             handle_font = self._load_font(handle_sz, black=False)
             tw, th, _ = self._measure_tracked_text(tmp_draw, middle_name, title_font, tracking)
-            handle_tracking = max(0.25 * ui_scale, 0.3)
+            handle_tracking = max(0.3 * ui_scale, 0.35)
             hw, hh, _ = self._measure_tracked_text(tmp_draw, handle, handle_font, handle_tracking) if show_handle else (0, 0, 0)
             if max(tw, hw) <= max_lockup_w:
                 break
             title_sz -= 1
-            handle_sz = max(10, int(round(title_sz * 0.71)))
+            handle_sz = max(11, int(round(title_sz * 0.72)))
             tracking = max(0.5, round(title_sz * 0.045, 1))
 
-        gap_lines = int(round(5 * ui_scale)) if show_handle else 0
+        gap_lines = int(round(6 * ui_scale)) if show_handle else 0
         content_w = max(tw, hw)
         content_h = (th + gap_lines + hh) if show_handle else th
-        edge_margin = int(round(16 * ui_scale))
+        edge_margin = int(round(20 * ui_scale))
 
         if compact_single_line:
             block_cy = max(10, int((seam_y or int(h * 0.044)) // 2))
@@ -1280,16 +1326,16 @@ class CarouselBrandSwapper:
             if anchor_y_override is not None:
                 block_cy = anchor_y_override
             elif is_top:
-                block_cy = max(int(round(13 * ui_scale)) + content_h // 2, int(round(h * 0.028)))
+                block_cy = max(int(round(15 * ui_scale)) + content_h // 2, int(round(h * 0.032)))
             else:
-                block_cy = min(h - int(round(14 * ui_scale)) - content_h // 2, int(round(h * 0.94)))
+                block_cy = min(h - int(round(16 * ui_scale)) - content_h // 2, int(round(h * 0.94)))
 
         top_of_block = block_cy - content_h / 2.0
         title_y = int(round(top_of_block + th / 2.0)) if show_handle else block_cy
         handle_top_y = int(round(top_of_block + th + gap_lines))
         hy_center = int(round(handle_top_y + hh / 2.0))
         txt_align = "right" if is_right else "left"
-        handle_tracking = max(0.25 * ui_scale, 0.3)
+        handle_tracking = max(0.3 * ui_scale, 0.35)
 
         # On very bright/white corners (e.g. bright sky or window glass), paint an invisible-edge
         # feathered corner gradient scrim (ZERO rectangle, ZERO border!) so borderless text pops cleanly.
