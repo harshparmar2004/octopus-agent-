@@ -343,8 +343,22 @@ class VideoCompositor:
 
             else:
                 v_ar = vid_w / max(1, vid_h)
-                vh_target = 1480
-                vy_offset = 440
+                vh_target = 1320 if layout == "top_card_cult" else 1480
+                vy_offset = 400 if layout == "top_card_cult" else 440
+
+                # Compute exact vertical bounds of the middle video so the overlay places the
+                # headline cleanly above and the `--- BRAND NAME ---` hairline just below the video
+                if NATIVE_VERTICAL_AR[0] <= v_ar <= NATIVE_VERTICAL_AR[1]:
+                    vid_top_y, vid_bot_y = vy_offset, vy_offset + vh_target
+                elif layout == "top_card_cult":
+                    scaled_h = min(1300, (int(round(CANVAS_W / max(0.5, v_ar))) // 2) * 2)
+                    if 0.85 <= v_ar <= 1.25:
+                        vid_top_y = 460
+                    else:
+                        vid_top_y = (CANVAS_H - scaled_h) // 2
+                    vid_bot_y = vid_top_y + scaled_h
+                else:
+                    vid_top_y, vid_bot_y = vy_offset, vy_offset + vh_target
 
                 # Editorial informative top card (Cult Information)
                 self.card_renderer.render_header_overlay(
@@ -355,11 +369,12 @@ class VideoCompositor:
                     highlight_word=highlight_word,
                     template=template,
                     aspect_ratio=v_ar,
-                    show_credit=False
+                    show_credit=False,
+                    video_bounds=(vid_top_y, vid_bot_y),
                 )
 
                 if NATIVE_VERTICAL_AR[0] <= v_ar <= NATIVE_VERTICAL_AR[1]:
-                    # Vertical 9:16 video covers the available area cleanly
+                    # Vertical 9:16 video covers [vy_offset .. vy_offset + vh_target] cleanly
                     filter_complex = (
                         crop_prefix +
                         f"color=c=black:s={CANVAS_W}x{CANVAS_H}[bg];"
@@ -369,26 +384,15 @@ class VideoCompositor:
                     )
                 else:
                     # Non-vertical video:
-                    # For top_card_cult, informative reels (Cult Information, Pubity) use clean pure black canvas
+                    # For top_card_cult, informative reels use clean pure black canvas
                     if layout == "top_card_cult":
-                        if 0.85 <= v_ar <= 1.25:
-                            # 1:1 Square video: Shift video upward to y=500 so it leaves comfortable bottom margin
-                            filter_complex = (
-                                crop_prefix +
-                                f"color=c=black:s={CANVAS_W}x{CANVAS_H}[bg];"
-                                f"[{src_v}]scale={CANVAS_W}:-2:force_original_aspect_ratio=decrease,setsar=1[sharp_vid];"
-                                f"[bg][sharp_vid]overlay=(W-w)/2:500:shortest=1[with_vid];"
-                                "[with_vid][1:v]overlay=0:0:shortest=1[outv]"
-                            )
-                        else:
-                            # 16:9 Landscape / cropped: center video at (H-h)/2, balancing downward header
-                            filter_complex = (
-                                crop_prefix +
-                                f"color=c=black:s={CANVAS_W}x{CANVAS_H}[bg];"
-                                f"[{src_v}]scale={CANVAS_W}:-2:force_original_aspect_ratio=decrease,setsar=1[sharp_vid];"
-                                f"[bg][sharp_vid]overlay=(W-w)/2:(H-h)/2:shortest=1[with_vid];"
-                                "[with_vid][1:v]overlay=0:0:shortest=1[outv]"
-                            )
+                        filter_complex = (
+                            crop_prefix +
+                            f"color=c=black:s={CANVAS_W}x{CANVAS_H}[bg];"
+                            f"[{src_v}]scale={CANVAS_W}:{vid_bot_y - vid_top_y}:force_original_aspect_ratio=decrease,setsar=1[sharp_vid];"
+                            f"[bg][sharp_vid]overlay=(W-w)/2:{vid_top_y}:shortest=1[with_vid];"
+                            "[with_vid][1:v]overlay=0:0:shortest=1[outv]"
+                        )
                     else:
                         # Other layouts: blurred ambient fill + centered video below header
                         filter_complex = (

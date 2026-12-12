@@ -213,6 +213,7 @@ class InstagramScrapeRequest(BaseModel):
 
 class MetaTokenRequest(BaseModel):
     access_token: str
+    ig_user_id: Optional[str] = None
 
 class NicheRequest(BaseModel):
     id: str
@@ -631,6 +632,9 @@ def discover_meta_pages(req: MetaTokenRequest):
 
 @app.post("/api/meta/test-connection")
 def test_meta_connection(req: MetaTokenRequest):
+    if req.ig_user_id and len(req.ig_user_id.strip()) > 3:
+        pub = MetaReelsPublisher(ig_user_id=req.ig_user_id.strip(), access_token=req.access_token.strip())
+        return pub.preflight_token_check()
     return MetaReelsPublisher.test_token_validity(req.access_token)
 
 # ==================== LLM BRAIN & PIPELINE STATE API ====================

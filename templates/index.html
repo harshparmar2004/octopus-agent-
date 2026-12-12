@@ -2975,20 +2975,32 @@
       <div class="space-y-3 text-xs">
         <div class="px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-800 flex items-start gap-2">
           <span class="shrink-0 mt-0.5">⚡</span>
-          <span><strong>Auto-Pilot Connect:</strong> Paste your Meta IG User ID &amp; Page Access Token — scraping and 8/day scheduled posting for this niche activate immediately on save.</span>
+          <span><strong>Auto-Pilot Connect:</strong> Paste your Instagram handle + Meta IG User ID &amp; Access Token — per-page branding and 12/day (6 Reels + 6 Posts) scheduling arm automatically.</span>
         </div>
         <div>
-          <label class="block text-[#78716C] font-semibold mb-1">Instagram Handle</label>
-          <input id="modalAccHandle" type="text" oninput="autoFillAccountFieldsFromHandle()" placeholder="@yourbrand.ai" class="w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-md px-3 py-2 text-[#1C1917]">
+          <label class="block text-[#78716C] font-semibold mb-1">Instagram Handle (Top Overlay)</label>
+          <input id="modalAccHandle" type="text" oninput="autoFillAccountFieldsFromHandle()" placeholder="@nova.signal" class="w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-md px-3 py-2 text-[#1C1917]">
         </div>
         <div class="grid grid-cols-2 gap-2.5">
           <div>
-            <label class="block text-[#78716C] font-semibold mb-1">Account ID Slug</label>
-            <input id="modalAccId" type="text" placeholder="auto_from_handle" class="w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-md px-3 py-2 font-mono text-[#1C1917]">
+            <label class="block text-[#78716C] font-semibold mb-1">Display Name</label>
+            <input id="modalAccName" type="text" oninput="syncModalBrandPreview(true)" placeholder="Nova Signal" class="w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-md px-3 py-2 text-[#1C1917]">
           </div>
           <div>
-            <label class="block text-[#78716C] font-semibold mb-1">Display Name</label>
-            <input id="modalAccName" type="text" placeholder="Your Brand AI" class="w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-md px-3 py-2 text-[#1C1917]">
+            <label class="block text-[#78716C] font-semibold mb-1">Below-Video Brand Line</label>
+            <input id="modalAccMiddleBrand" type="text" oninput="this.dataset.touched='1'; syncModalBrandPreview(false)" placeholder="NOVA SIGNAL" class="w-full bg-[#FAF8F5] border border-[#E8DCD1] rounded-md px-3 py-2 font-bold uppercase tracking-wide text-[#1C1917]">
+          </div>
+        </div>
+        <input id="modalAccId" type="hidden">
+        <!-- Live Reel Branding Preview Strip -->
+        <div class="rounded-lg bg-[#0A0A0A] border border-[#262626] px-3 py-2.5 text-center space-y-1.5">
+          <div class="text-[9px] uppercase tracking-widest text-neutral-500 font-semibold">Live Per-Page Reel Template Preview</div>
+          <div id="modalPreviewTopHandle" class="text-[12px] font-bold text-white">@yourbrand.ai</div>
+          <div class="text-[10px] font-bold text-neutral-400">[ <span class="text-[#CCFF00]">Bold Headline</span> + Clean Middle Video ]</div>
+          <div class="flex items-center justify-center gap-2 pt-0.5">
+            <span class="h-[1px] flex-1 bg-[#CCFF00]/80 max-w-[70px]"></span>
+            <span id="modalPreviewBelowBrand" class="text-[10px] font-black tracking-wider text-[#CCFF00]">YOUR BRAND AI</span>
+            <span class="h-[1px] flex-1 bg-[#CCFF00]/80 max-w-[70px]"></span>
           </div>
         </div>
         <div>
@@ -6794,27 +6806,54 @@
       if (sel && currentNicheId && Array.from(sel.options).some(o => o.value === currentNicheId)) {
         sel.value = currentNicheId;
       }
-      ["modalAccHandle", "modalAccId", "modalAccName", "modalAccIgId", "modalAccToken", "modalAccLogo"].forEach(fid => {
+      ["modalAccHandle", "modalAccId", "modalAccName", "modalAccMiddleBrand", "modalAccIgId", "modalAccToken", "modalAccLogo"].forEach(fid => {
         const el = document.getElementById(fid);
-        if (el) el.value = "";
+        if (el) {
+          el.value = "";
+          delete el.dataset.touched;
+        }
       });
+      syncModalBrandPreview(false);
       const fb = document.getElementById("modalTokenFeedback");
       if (fb) fb.classList.add("hidden");
       document.getElementById("addAccountModal").classList.remove("hidden");
     }
     function closeAddAccountModal() { document.getElementById("addAccountModal").classList.add("hidden"); }
 
+    function syncModalBrandPreview(fromDisplayName) {
+      const handleEl = document.getElementById("modalAccHandle");
+      const nameEl = document.getElementById("modalAccName");
+      const midEl = document.getElementById("modalAccMiddleBrand");
+      const topPrev = document.getElementById("modalPreviewTopHandle");
+      const botPrev = document.getElementById("modalPreviewBelowBrand");
+
+      const rawHandle = (handleEl && handleEl.value.trim()) ? handleEl.value.trim() : "";
+      const cleanHandle = rawHandle ? ("@" + rawHandle.replace(/^@+/, "")) : "@yourbrand.ai";
+      if (fromDisplayName && nameEl && midEl && !midEl.dataset.touched) {
+        midEl.value = nameEl.value.trim().toUpperCase();
+      }
+      const brandLine = ((midEl && midEl.value.trim()) || (nameEl && nameEl.value.trim()) || cleanHandle.replace(/^@/, "").replace(/[._-]+/g, " ")).toUpperCase();
+      if (topPrev) topPrev.innerText = cleanHandle;
+      if (botPrev) botPrev.innerText = brandLine || "YOUR BRAND AI";
+    }
+
     function autoFillAccountFieldsFromHandle() {
       const handleEl = document.getElementById("modalAccHandle");
       const idEl = document.getElementById("modalAccId");
       const nameEl = document.getElementById("modalAccName");
+      const midEl = document.getElementById("modalAccMiddleBrand");
       if (!handleEl) return;
       const raw = handleEl.value.trim().replace(/^@+/, "");
-      if (!raw) return;
+      if (!raw) {
+        syncModalBrandPreview(false);
+        return;
+      }
       const slug = raw.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
       const niceName = raw.replace(/[._-]+/g, " ").replace(/\b\w/g, c => c.toUpperCase());
-      if (idEl && (!idEl.dataset.touched || !idEl.value.trim())) idEl.value = slug;
+      if (idEl) idEl.value = slug;
       if (nameEl && (!nameEl.dataset.touched || !nameEl.value.trim())) nameEl.value = niceName;
+      if (midEl && (!midEl.dataset.touched || !midEl.value.trim())) midEl.value = niceName.toUpperCase();
+      syncModalBrandPreview(false);
     }
 
     function toggleCustomNicheInput() {
@@ -6832,6 +6871,7 @@
 
     async function testModalAccountToken() {
       const token = document.getElementById("modalAccToken").value.trim();
+      const ig_user_id = (document.getElementById("modalAccIgId")?.value || "").trim();
       const fb = document.getElementById("modalTokenFeedback");
       if (!token) {
         alert("Please paste an Access Token first.");
@@ -6843,15 +6883,15 @@
         const res = await fetch("/api/meta/test-connection", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ access_token: token })
+          body: JSON.stringify({ access_token: token, ig_user_id: ig_user_id || undefined })
         });
         const data = await res.json();
         if (data.valid) {
           fb.className = "text-[10px] mt-1 text-emerald-700 font-bold block";
-          fb.innerText = `✅ Active Token Verified! (ID: ${data.id || 'Active'}, ${data.name || 'Verified Account'})`;
+          fb.innerText = `✅ Active Token Verified! (ID: ${data.ig_user_id || data.id || 'Active'}, @${data.username || data.name || 'Verified Account'})`;
         } else {
           fb.className = "text-[10px] mt-1 text-rose-700 font-bold block";
-          fb.innerText = `❌ Invalid Token: ${data.error || 'Expired or missing permissions'}`;
+          fb.innerText = `❌ Invalid Token: ${data.diagnostic || data.error || 'Expired or missing permissions'}`;
         }
       } catch (e) {
         fb.className = "text-[10px] mt-1 text-rose-700 font-bold block";
@@ -6860,9 +6900,12 @@
     }
 
     async function submitNewAccount() {
-      const id = document.getElementById("modalAccId").value.trim();
-      const handle = document.getElementById("modalAccHandle").value.trim();
-      const display_name = document.getElementById("modalAccName").value.trim();
+      let handle = document.getElementById("modalAccHandle").value.trim();
+      if (handle && !handle.startsWith("@")) handle = "@" + handle;
+      const cleanRaw = handle.replace(/^@+/, "");
+      const id = (document.getElementById("modalAccId").value.trim()) || cleanRaw.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+      const display_name = (document.getElementById("modalAccName").value.trim()) || cleanRaw.replace(/[._-]+/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+      const middle_brand_name = ((document.getElementById("modalAccMiddleBrand")?.value || "").trim() || display_name).toUpperCase();
       const nicheSelect = document.getElementById("modalAccNicheSelect");
       const customNicheInput = document.getElementById("modalAccCustomNiche");
 
@@ -6884,7 +6927,7 @@
         const res = await fetch("/api/accounts", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id, handle, display_name, niche, niche_id, ig_user_id, access_token, profile_pic_url })
+          body: JSON.stringify({ id, handle, display_name, middle_brand_name, niche, niche_id, ig_user_id, access_token, profile_pic_url })
         });
         const data = await res.json();
         closeAddAccountModal();

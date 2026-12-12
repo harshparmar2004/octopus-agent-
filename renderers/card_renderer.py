@@ -159,7 +159,8 @@ class CardRenderer:
         template: Optional[NicheTemplate] = None,
         template_id: Optional[str] = None,
         aspect_ratio: Optional[float] = None,
-        show_credit: bool = False
+        show_credit: bool = False,
+        video_bounds: Optional[Tuple[int, int]] = None,
     ) -> Path:
         """
         Renders a 1080x1920 transparent PNG overlay according to the specified NicheTemplate.
@@ -187,7 +188,11 @@ class CardRenderer:
         elif layout == "editorial_lower_third":
             return self._render_editorial_lower_third(hook_text, channel, output_path, credit_handle, highlight_word, template)
         else:
-            return self._render_top_card_cult(hook_text, channel, output_path, credit_handle, highlight_word, template, aspect_ratio=aspect_ratio, show_credit=show_credit)
+            return self._render_top_card_cult(
+                hook_text, channel, output_path, credit_handle, highlight_word,
+                template, aspect_ratio=aspect_ratio, show_credit=show_credit,
+                video_bounds=video_bounds,
+            )
 
     def _render_avatar_badge(self, draw, canvas, channel, badge_x, badge_y, avatar_size, brand_color):
         logo_path = self._find_logo_path(channel)
@@ -226,8 +231,16 @@ class CardRenderer:
         highlight_word: Optional[str] = None,
         template: Optional[NicheTemplate] = None,
         aspect_ratio: Optional[float] = None,
-        show_credit: bool = False
+        show_credit: bool = False,
+        video_bounds: Optional[Tuple[int, int]] = None,
     ) -> Path:
+        """
+        Final Minimal Tech/AI Editorial Reel Template:
+          - Top: Clean bold Roboto-Black headline (highlight_color power words + pure white) right above video
+          - Middle: Clean, untouched moving video
+          - Just Below Video: Hairline divider + unique per-page uppercase `middle_brand_name`
+          - Zero circular logo, zero @handle header clutter, zero bottom "NEW POST LIVE ON..." pill
+        """
         canvas = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
         draw = ImageDraw.Draw(canvas)
 
@@ -245,17 +258,22 @@ class CardRenderer:
 
         # 1. Fonts
         try:
-            headline_font = ImageFont.truetype(self.font_black_path, 44)
+            headline_font = ImageFont.truetype(self.font_black_path, 48)
         except Exception:
             try:
-                headline_font = ImageFont.truetype(self.font_bold_path, 44)
+                headline_font = ImageFont.truetype(self.font_bold_path, 48)
             except Exception:
                 headline_font = ImageFont.load_default()
 
         try:
-            handle_font = ImageFont.truetype(self.font_bold_path, 36)
+            brand_font = ImageFont.truetype(self.font_black_path, 24)
         except Exception:
-            handle_font = ImageFont.load_default()
+            brand_font = headline_font
+
+        try:
+            handle_font = ImageFont.truetype(self.font_bold_path, 34)
+        except Exception:
+            handle_font = headline_font
 
         try:
             credit_font = ImageFont.truetype(self.font_regular_path, 22)
@@ -263,47 +281,34 @@ class CardRenderer:
             credit_font = ImageFont.load_default()
 
         # 2. Text Wrapping for Headline
-        wrapped_lines = textwrap.wrap(hook_text, width=36)
+        wrapped_lines = textwrap.wrap(hook_text, width=32)
         if not wrapped_lines:
             wrapped_lines = [hook_text]
-        line_height = 66
+        line_height = 68
         headline_total_h = len(wrapped_lines) * line_height
 
-        # 3. Dynamic Aspect-Ratio Based Vertical Positioning:
-        # - 16:9 / Cropped (Widescreen >= 1.25): Shift header downwards to eliminate empty top void
-        # - 1:1 (Square 0.85 to 1.25): Shift header upwards to comfortably fit 1080x1080 video
-        # - 9:16 (Vertical <= 0.70): Standard top safe positioning
-        if aspect_ratio is not None and aspect_ratio >= 1.25:
-            row_y = 190
-            y_text = 305
+        # 3. Exact Video Bounds & Balanced Vertical Positioning
+        if video_bounds is not None:
+            video_top_y, video_bottom_y = int(video_bounds[0]), int(video_bounds[1])
+        elif aspect_ratio is not None and aspect_ratio >= 1.25:
+            scaled_h = min(1400, (int(round(1080 / max(0.5, aspect_ratio))) // 2) * 2)
+            video_top_y = (1920 - scaled_h) // 2
+            video_bottom_y = video_top_y + scaled_h
         elif aspect_ratio is not None and 0.85 <= aspect_ratio < 1.25:
-            row_y = 100
-            y_text = 195
+            scaled_h = min(1160, (int(round(1080 / max(0.5, aspect_ratio))) // 2) * 2)
+            video_top_y = 460
+            video_bottom_y = video_top_y + scaled_h
         else:
-            row_y = 140
-            y_text = 245
+            video_top_y = 400
+            video_bottom_y = 1720
 
-        # Dynamic Black Header Background covering top area
-        header_h = max(440, y_text + headline_total_h + 30)
-        draw.rectangle([0, 0, 1080, header_h], fill=(0, 0, 0, 255))
+        # Place headline cleanly anchored just above the video, with sleek @handle centered above headline (no logo)
+        y_text = max(210, video_top_y - headline_total_h - 56)
 
-        # 4. Centered Per-Account Header Row: [Unique Logo / Monogram] + MIDDLE BRAND NAME + @handle + [Verified Badge]
-        badge_size = 76
-        logo_path = self._find_logo_path(channel)
+        # Clean matte-black top band covering up to video_top_y (leaves middle video 100% transparent)
+        draw.rectangle([0, 0, 1080, max(y_text + headline_total_h + 24, video_top_y)], fill=(0, 0, 0, 255))
 
-        badge_img = None
-        if logo_path and logo_path.exists():
-            try:
-                raw_badge = Image.open(logo_path).convert("RGBA")
-                badge_img = raw_badge.resize((badge_size, badge_size), Image.Resampling.LANCZOS)
-                mask = Image.new("L", (badge_size, badge_size), 0)
-                ImageDraw.Draw(mask).ellipse((0, 0, badge_size, badge_size), fill=255)
-                circ = Image.new("RGBA", (badge_size, badge_size), (0, 0, 0, 0))
-                circ.paste(badge_img, (0, 0), mask)
-                badge_img = circ
-            except Exception:
-                badge_img = None
-
+        # 4. Unique Per-Destination-Page @handle (top, no circular logo) & Middle Brand Name (below video)
         raw_handle = getattr(channel, "handle", "") or "@tech.hub"
         handle_text = raw_handle if raw_handle.startswith("@") else f"@{raw_handle}"
         middle_brand = (
@@ -311,61 +316,12 @@ class CardRenderer:
             or getattr(channel, "display_name", "")
             or handle_text.lstrip("@")
         ).strip().upper()
-        words = [w for w in middle_brand.replace("_", " ").replace(".", " ").split() if w]
-        acct_initials = (getattr(channel, "avatar_initials", "") or "").strip().upper()
-        if not acct_initials or acct_initials == "OC":
-            acct_initials = ("".join(w[0] for w in words[:2]) or middle_brand[:2] or "AI").upper()
 
-        # Render Top-Center Uppercase Middle Brand Name Crown Strip (Unique Per Destination Page)
-        try:
-            crown_font = ImageFont.truetype(self.font_black_path, 22)
-        except Exception:
-            crown_font = handle_font
-        cb = draw.textbbox((0, 0), middle_brand, font=crown_font)
-        cw, ch = cb[2] - cb[0], cb[3] - cb[1]
-        crown_y = max(36, row_y - 46)
-        crown_x = (1080 - cw) // 2
-        draw.line([(110, crown_y + ch // 2), (crown_x - 22, crown_y + ch // 2)], fill=neon_color, width=2)
-        draw.line([(crown_x + cw + 22, crown_y + ch // 2), (970, crown_y + ch // 2)], fill=neon_color, width=2)
-        draw.text((crown_x, crown_y), middle_brand, font=crown_font, fill=neon_color)
-
-        h_bbox = draw.textbbox((0, 0), handle_text, font=handle_font)
-        handle_w = h_bbox[2] - h_bbox[0]
-        handle_h = h_bbox[3] - h_bbox[1]
-
-        verified_size = 28
-        gap1 = 18
-        gap2 = 14
-
-        total_row_w = badge_size + gap1 + handle_w + gap2 + verified_size
-        start_x = (1080 - total_row_w) // 2
-
-        # Render Account Logo or Dynamic Monogram Initials (ZERO hardcoded 'CULT' leaks)
-        if badge_img:
-            canvas.paste(badge_img, (start_x, row_y), badge_img)
-            draw.ellipse([start_x, row_y, start_x + badge_size, row_y + badge_size], outline=neon_color, width=3)
-        else:
-            draw.ellipse([start_x, row_y, start_x + badge_size, row_y + badge_size], fill=(10, 10, 10, 255), outline=neon_color, width=4)
-            ib = draw.textbbox((0, 0), acct_initials, font=handle_font)
-            iw, ih = ib[2] - ib[0], ib[3] - ib[1]
-            draw.text(
-                (start_x + (badge_size - iw) // 2, row_y + (badge_size - ih) // 2 - ib[1] // 2),
-                acct_initials,
-                font=handle_font,
-                fill=neon_color,
-            )
-
-        # Render Handle Text
-        handle_x = start_x + badge_size + gap1
-        handle_y = row_y + (badge_size - handle_h) // 2 - 4
+        hb = draw.textbbox((0, 0), handle_text, font=handle_font)
+        hw, hh = hb[2] - hb[0], hb[3] - hb[1]
+        handle_x = (1080 - hw) // 2
+        handle_y = max(90, y_text - hh - 42)
         draw.text((handle_x, handle_y), handle_text, font=handle_font, fill=white_color)
-
-        # Render Blue Verified Badge
-        vx = handle_x + handle_w + gap2
-        vy = row_y + (badge_size - verified_size) // 2
-        draw.ellipse([vx, vy, vx + verified_size, vy + verified_size], fill=(0, 149, 246, 255))
-        draw.line([vx + 7, vy + 14, vx + 12, vy + 19], fill=(255, 255, 255, 255), width=3)
-        draw.line([vx + 12, vy + 19, vx + 21, vy + 9], fill=(255, 255, 255, 255), width=3)
 
         # 5. Dynamic Theme Neon Highlights
         effective_highlight = self.compute_dynamic_highlights(hook_text, highlight_word)
@@ -394,7 +350,7 @@ class CardRenderer:
                 result.append((part, is_hl))
             return result
 
-        # 6. Render Centered Headline Lines
+        # 6. Render Centered Headline Lines (above video)
         y_cursor = y_text
         for line in wrapped_lines:
             line_parts = parse_line_highlights(line, effective_highlight)
@@ -411,22 +367,33 @@ class CardRenderer:
             cur_x = (1080 - line_w) // 2
             for (text_part, is_hl), w in zip(line_parts, item_widths):
                 c = neon_color if is_hl else white_color
-                # Drop shadow for depth and contrast
                 draw.text((cur_x + 2, y_cursor + 2), text_part, font=headline_font, fill=(0, 0, 0, 180))
                 draw.text((cur_x, y_cursor), text_part, font=headline_font, fill=c)
                 cur_x += w
 
             y_cursor += line_height
 
-        # 7. Source Attribution Pill (optional, disabled by default per user request)
+        # 7. Render Hairline Divider + Uppercase Brand Name JUST BELOW the Video
+        cb = draw.textbbox((0, 0), middle_brand, font=brand_font)
+        cw, ch = cb[2] - cb[0], cb[3] - cb[1]
+        divider_y = min(1810, max(video_bottom_y + 42, 1080))
+        brand_x = (1080 - cw) // 2
+        line_y = divider_y + ch // 2 + 2
+        # Subtle matte-black backing below video so hairline sits cleanly on matte black
+        draw.rectangle([0, video_bottom_y, 1080, 1920], fill=(0, 0, 0, 255))
+        draw.line([(96, line_y), (max(120, brand_x - 26), line_y)], fill=neon_color, width=2)
+        draw.line([(min(960, brand_x + cw + 26), line_y), (984, line_y)], fill=neon_color, width=2)
+        draw.text((brand_x, divider_y), middle_brand, font=brand_font, fill=neon_color)
+
+        # 8. Optional Source Attribution Pill (disabled by default)
         if show_credit and credit_handle:
             clean_credit = credit_handle.strip().lstrip("@")
             credit_text = f"Source: @{clean_credit}"
-            credit_y = y_cursor + 12
+            credit_y = divider_y + ch + 28
             c_bbox = draw.textbbox((0, 0), credit_text, font=credit_font)
-            cw = c_bbox[2] - c_bbox[0]
-            cx = (1080 - cw) // 2
-            pill_bbox = [cx - 16, credit_y - 4, cx + cw + 16, credit_y + 28]
+            crw = c_bbox[2] - c_bbox[0]
+            cx = (1080 - crw) // 2
+            pill_bbox = [cx - 16, credit_y - 4, cx + crw + 16, credit_y + 28]
             draw.rounded_rectangle(pill_bbox, radius=12, fill=(15, 23, 42, 200), outline=(193, 240, 42, 140), width=1)
             draw.text((cx, credit_y), credit_text, font=credit_font, fill=neon_color)
 
@@ -1278,21 +1245,7 @@ class CardRenderer:
             draw.text((tx, py0 + 18), middle_brand, font=f_brand, fill=accent + (255,))
             draw.text((tx, py0 + 52), handle, font=f_handle, fill=(255, 255, 255, 235))
 
-        # Bottom subtle swipe-up/feed cue pill
-        f_cta = self._font(self.font_bold_path, 24)
-        cta_txt = f"NEW POST LIVE ON {handle}"
-        ctw = draw.textlength(cta_txt, font=f_cta)
-        cx0 = (canvas_w - int(ctw) - 56) // 2
-        cy0 = canvas_h - 210
-        draw.rounded_rectangle(
-            [cx0, cy0, cx0 + int(ctw) + 56, cy0 + 56],
-            radius=28,
-            fill=(0, 0, 0, 210),
-            outline=accent + (235,),
-            width=2,
-        )
-        draw.text((canvas_w // 2, cy0 + 28), cta_txt, font=f_cta, fill=(255, 255, 255, 245), anchor="mm")
-
+        # Clean matte finish — removed bottom "NEW POST LIVE ON ..." pill per finalized Reel template
         output_path = Path(output_path)
         output_path.parent.mkdir(parents=True, exist_ok=True)
         canvas.convert("RGB").save(output_path, format="JPEG", quality=93, optimize=True)

@@ -320,9 +320,10 @@ def add_or_update_account(account_data: Dict[str, Any]):
     data.setdefault("avatar_initials", default_initials)
     data.setdefault("brand_color", "#CCFF00" if data.get("niche_id") == "ai_tech" else "#ea580c")
     data.setdefault("profile_pic_url", None)
-    # Sync middle_brand_name to edited display_name uppercase whenever display_name is updated
+    # Sync middle_brand_name to clean uppercase page name (dots/underscores -> spaces) whenever updated
     explicit_mid = str(data.get("middle_brand_name") or "").strip()
-    data["middle_brand_name"] = (explicit_mid or raw_disp.replace("@", "")).upper()
+    auto_mid = " ".join(raw_disp.replace("@", "").replace("_", " ").replace(".", " ").replace("-", " ").split())
+    data["middle_brand_name"] = (explicit_mid or auto_mid).upper()
     data.setdefault("logo_path", None)
     data.setdefault("daily_quota", 4)
     data.setdefault("min_spacing_minutes", 180)
