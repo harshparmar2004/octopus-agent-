@@ -239,3 +239,33 @@ def test_telegram_bot_blocks_duplicate_session_execution():
     assert res["step"] == "already_executing"
 
 
+def test_inner_photo_slide_colored_text_recolors_to_theme_while_keeping_white():
+    import numpy as np
+    from PIL import ImageDraw, ImageFont
+    from renderers.carousel_brand_swapper import CarouselBrandSwapper
+
+    # Synthetic photographic inner slide (bright mid-gray noisy photo background) with white text + blue text
+    rng = np.random.default_rng(7)
+    arr = rng.integers(90, 145, size=(1350, 1080, 3), dtype=np.uint8)
+    im = Image.fromarray(arr)
+    d = ImageDraw.Draw(im)
+    f = ImageFont.truetype("assets/fonts/Roboto-Black.ttf", 52)
+    d.text((540, 560), "WHITE TITLE", font=f, fill=(255, 255, 255), anchor="mm")
+    d.text((540, 720), "MIRA MURATI", font=f, fill=(55, 165, 250), anchor="mm")
+
+    swapper = CarouselBrandSwapper()
+    before = np.array(im)
+    after = swapper._retheme_accents_to_target(before, target_hex="#CCFF00", slide_index=2)
+
+    # Blue text region around y=690..750 should now have Electric Lime pixels (high G > 170, low B < 90)
+    blue_band_after = after[690:755, 320:760]
+    lime_pixels = int(((blue_band_after[:, :, 1] > 165) & (blue_band_after[:, :, 0] > 120) & (blue_band_after[:, :, 2] < 95)).sum())
+    assert lime_pixels > 500, f"Expected blue text to convert to Electric Lime, got only {lime_pixels} lime pixels"
+
+    # White text region around y=530..590 must remain white (zero lime conversion)
+    white_band_after = after[530:595, 320:760]
+    white_lime = int(((white_band_after[:, :, 1] > 165) & (white_band_after[:, :, 2] < 95)).sum())
+    assert white_lime == 0
+
+
+

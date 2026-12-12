@@ -606,9 +606,34 @@ class CarouselBrandSwapper:
             x0, x1 = max(0, x0), min(w, x1)
             if y1 <= y0 or x1 <= x0:
                 return
+            # Tighten erasure to the EXACT competitor pill / text bounding box so we never smear clean photo pixels beside it
+            patch = out[y0:y1, x0:x1]
+            p_luma = 0.299 * patch[:, :, 0] + 0.587 * patch[:, :, 1] + 0.114 * patch[:, :, 2]
+            p_max = patch.max(axis=2)
+            p_min = patch.min(axis=2)
+            bright_px = (p_max > 170) & ((p_min > 170) | ((p_max - p_min) > 90))
+            ys_b, xs_b = np.where(bright_px)
+            if ys_b.size >= 18:
+                # Expand tightly around detected text (plus any immediate dark pill wrapper)
+                ty0 = max(y0, y0 + int(ys_b.min()) - 12)
+                ty1 = min(y1, y0 + int(ys_b.max()) + 12)
+                tx0 = max(x0, x0 + int(xs_b.min()) - 14)
+                tx1 = min(x1, x0 + int(xs_b.max()) + 14)
+                # If a dark pill sits directly around the bright text, expand cleanly to cover the full rounded pill width
+                pill_region = p_luma[max(0, ty0 - y0) : max(1, ty1 - y0), max(0, tx0 - x0) : max(1, tx1 - x0)]
+                if pill_region.size > 0 and float((pill_region < 55).mean()) >= 0.25:
+                    dark_ys, dark_xs = np.where(p_luma < 55)
+                    if dark_xs.size > 0:
+                        near_x = dark_xs[(dark_xs >= max(0, int(xs_b.min()) - 42)) & (dark_xs <= min(patch.shape[1], int(xs_b.max()) + 32))]
+                        if near_x.size > 0:
+                            tx0 = max(x0, x0 + int(near_x.min()) - 8)
+                            tx1 = min(x1, x0 + int(near_x.max()) + 8)
+                            ty0 = max(y0, ty0 - 4)
+                            ty1 = min(y1, ty1 + 4)
+                y0, y1, x0, x1 = ty0, ty1, tx0, tx1
             mask_c = np.zeros((h, w), dtype=np.uint8)
             mask_c[y0:y1, x0:x1] = 255
-            out[:, :] = cv2.inpaint(out, mask_c, 6, cv2.INPAINT_TELEA)
+            out[:, :] = cv2.inpaint(out, mask_c, 5, cv2.INPAINT_TELEA)
 
         explicit_corners = set(vision_info.get("logo_corners") or []) | set(meta["zones_erased"])
         for c in set(vision_info.get("logo_corners") or []):
@@ -803,6 +828,95 @@ class CarouselBrandSwapper:
         out[:, :, 2] = out[:, :, 2] * (1.0 - hue_blend) + nb * hue_blend
         return np.clip(np.round(out), 0, 255).astype(np.uint8)
 
+    def _find_colored_graphic_text_rows(self, rgb: np.ndarray, target_hue_deg: float) -> List[Tuple[int, int, int, int]]:
+        """
+        Detects colored non-white on-screen text rows (e.g., blue/orange/red/cyan names, titles,
+        or subtitles overlaid on photo slides like `SAM ALTMAN` or `MIRA MURATI`) via connected-component
+        glyph geometry (uniform font height, aligned horizontal baseline, consistent hue, >= 4 letters)
+        so EVERY colored text element on EVERY slide converts cleanly to the niche's theme color
+        without touching human skin tones, sweaters, lips, or photographic backgrounds.
+        """
+        h, w, _ = rgb.shape
+        hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
+        H = hsv[:, :, 0].astype(np.float32) * 2.0
+        S = hsv[:, :, 1].astype(np.float32) / 255.0
+        V = hsv[:, :, 2].astype(np.float32) / 255.0
+
+        # Exclude warm human skin tones & pixels already close to target theme hue
+        is_skin = (H >= 6) & (H <= 42) & (S <= 0.62) & (V >= 0.30)
+        dh_target = np.abs(H - target_hue_deg)
+        dh_target = np.minimum(dh_target, 360.0 - dh_target)
+        is_already_target = (dh_target <= 18.0) & (S >= 0.45)
+
+        vivid = (S >= 0.40) & (V >= 0.45) & (~is_skin) & (~is_already_target)
+        vivid[: int(h * 0.07), :] = False  # never touch top corner brand zone
+
+        mask_u8 = vivid.astype(np.uint8) * 255
+        num, labels, stats, _ = cv2.connectedComponentsWithStats(mask_u8, connectivity=8)
+        glyphs = []
+        for i in range(1, num):
+            x, y, bw, bh, area = stats[i]
+            if not (18 <= bh <= 125 and 5 <= bw <= 115 and 65 <= area <= 6500):
+                continue
+            fill = area / max(1, bw * bh)
+            if not (0.16 <= fill <= 0.86):
+                continue
+            gy0, gy1 = max(0, y - 3), min(h, y + bh + 3)
+            gx0, gx1 = max(0, x - 3), min(w, x + bw + 3)
+            patch_gray = cv2.cvtColor(rgb[gy0:gy1, gx0:gx1], cv2.COLOR_RGB2GRAY)
+            edges = cv2.Canny(patch_gray, 75, 185)
+            if float((edges > 0).mean()) < 0.09:
+                continue
+            comp_mask = (labels[y : y + bh, x : x + bw] == i)
+            comp_hues = H[y : y + bh, x : x + bw][comp_mask]
+            comp_sats = S[y : y + bh, x : x + bw][comp_mask]
+            comp_vals = V[y : y + bh, x : x + bw][comp_mask]
+            if comp_hues.size == 0 or float(comp_sats.mean()) < 0.48 or float(comp_vals.mean()) < 0.54:
+                continue
+            ang = np.deg2rad(comp_hues)
+            med_hue = float((np.rad2deg(np.arctan2(np.sin(ang).mean(), np.cos(ang).mean())) + 360.0) % 360.0)
+            glyphs.append((int(x), int(y), int(bw), int(bh), float(y + bh / 2.0), med_hue))
+
+        glyphs.sort(key=lambda g: (g[4], g[0]))
+        rows: List[Tuple[int, int, int, int]] = []
+        used = [False] * len(glyphs)
+        for i, g in enumerate(glyphs):
+            if used[i]:
+                continue
+            cluster = [g]
+            used[i] = True
+            for j in range(i + 1, len(glyphs)):
+                if used[j]:
+                    continue
+                g2 = glyphs[j]
+                avg_cy = sum(c[4] for c in cluster) / len(cluster)
+                avg_bh = sum(c[3] for c in cluster) / len(cluster)
+                dh = abs(g2[5] - cluster[0][5])
+                dh = min(dh, 360.0 - dh)
+                if (
+                    abs(g2[4] - avg_cy) <= max(12.0, avg_bh * 0.28)
+                    and 0.72 <= (g2[3] / max(1.0, avg_bh)) <= 1.38
+                    and dh <= 24.0
+                ):
+                    cluster.append(g2)
+                    used[j] = True
+            cluster.sort(key=lambda c: c[0])
+            if len(cluster) >= 5:
+                bhs = np.array([c[3] for c in cluster], dtype=np.float32)
+                bh_cv = float(bhs.std() / max(1.0, bhs.mean()))
+                avg_bh = float(bhs.mean())
+                gaps = [max(0, cluster[k + 1][0] - (cluster[k][0] + cluster[k][2])) for k in range(len(cluster) - 1)]
+                tight_runs = sum(1 for gp in gaps if gp <= avg_bh * 1.35)
+                x0 = min(c[0] for c in cluster)
+                y0 = min(c[1] for c in cluster)
+                x1 = max(c[0] + c[2] for c in cluster)
+                y1 = max(c[1] + c[3] for c in cluster)
+                if bh_cv <= 0.18 and tight_runs >= 3 and (x1 - x0) >= avg_bh * 2.6:
+                    pad_x = max(3, int(avg_bh * 0.08))
+                    pad_y = max(2, int(avg_bh * 0.06))
+                    rows.append((max(0, x0 - pad_x), max(0, y0 - pad_y), min(w, x1 + pad_x), min(h, y1 + pad_y)))
+        return rows
+
     def _retheme_accents_to_target(
         self,
         rgb: np.ndarray,
@@ -812,31 +926,52 @@ class CarouselBrandSwapper:
         slide_index: int = 0,
     ) -> np.ndarray:
         """
-        Rule 3: Converts ANY vivid competitor accent color into target_hex (#CCFF00 Electric Lime)
-        strictly inside headline / dark-card text bands using 36-bin dominant-hue feathered HSL remapping,
-        protecting human portraits, faces, clothing, lips, and photographic inner slides!
+        Rule 3: Converts ANY vivid non-white colored text / accent into target_hex (#CCFF00 Electric Lime):
+          - On Slide 1 Cover: rethemes the headline band (`y = bottom_headline .. 100%`) + any colored graphic text rows.
+          - On Inner Slides (Slides 2..N):
+              1. Flat dark editorial/infographic/quote cards (`dark_ratio >= 0.62`): rethemes all colored text & arrows (`Y=12%..98%`).
+              2. Photographic inner slides (split-screens, portraits, news photos): detects exact colored graphic text rows
+                 (e.g. blue `SAM ALTMAN` / `MIRA MURATI` overlays) and converts ONLY those colored text strokes to `target_hex`
+                 while keeping white text, faces, sweaters, lips, and photographic backgrounds 100% untouched!
         """
         if render_profile in ("meme_native", "raw_full_bleed", "raw_passthrough"):
             return rgb.copy()
 
         accent_rgb = _hex_to_rgb(target_hex, (204, 255, 0))
+        target_hue = _rgb_to_hsv_hue_deg(accent_rgb)
         img_h, img_w, _ = rgb.shape
         luma = 0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]
 
-        # On inner slides (slide_index > 0), ONLY retheme true flat dark editorial/infographic/quote cards
-        # (never run hue remapping across photographic portrait/split-screen inner slides!)
         if slide_index > 0:
             full_dark_ratio = float((luma[int(img_h * 0.12) : int(img_h * 0.96), :] < 42.0).mean())
-            if full_dark_ratio < 0.62:
-                return rgb.copy()
-            y0, y1 = int(img_h * 0.12), int(img_h * 0.98)
             out = rgb.copy()
-            out[y0:y1, :] = self._remap_feathered_hsl_region(
-                rgb[y0:y1, :],
-                accent_rgb=accent_rgb,
-                protect_skin=True,
-                hue_tolerance_deg=52.0,
-            )
+            if full_dark_ratio >= 0.62:
+                y0, y1 = int(img_h * 0.12), int(img_h * 0.98)
+                out[y0:y1, :] = self._remap_feathered_hsl_region(
+                    rgb[y0:y1, :],
+                    accent_rgb=accent_rgb,
+                    protect_skin=True,
+                    hue_tolerance_deg=52.0,
+                )
+                return out
+
+            # Photographic inner slide: convert ALL colored on-screen text rows (except white) -> niche theme color!
+            text_boxes = self._find_colored_graphic_text_rows(rgb, target_hue_deg=target_hue)
+            for (tx0, ty0, tx1, ty1) in text_boxes:
+                sub = rgb[ty0:ty1, tx0:tx1]
+                recolored = self._remap_feathered_hsl_region(
+                    sub,
+                    accent_rgb=accent_rgb,
+                    protect_skin=True,
+                    hue_tolerance_deg=44.0,
+                )
+                # Restrict update strictly to bright vivid letter strokes (+2px anti-aliased edge) so dark background behind letters stays 100% clean
+                sub_hsv = cv2.cvtColor(sub, cv2.COLOR_RGB2HSV)
+                stroke_mask = ((sub_hsv[:, :, 1] >= 85) & (sub_hsv[:, :, 2] >= 105)).astype(np.uint8) * 255
+                stroke_mask = cv2.dilate(stroke_mask, np.ones((3, 3), np.uint8), iterations=1)
+                alpha_s = (stroke_mask.astype(np.float32) / 255.0)[:, :, None]
+                blended = sub.astype(np.float32) * (1.0 - alpha_s) + recolored.astype(np.float32) * alpha_s
+                out[ty0:ty1, tx0:tx1] = np.clip(np.round(blended), 0, 255).astype(np.uint8)
             return out
 
         # Slide 1 Cover: Detect crisp bottom headline text band (e.g., news/tech photo slides with giant bottom headlines)
@@ -859,7 +994,15 @@ class CarouselBrandSwapper:
             else:
                 bottom_dark_ratio = float((luma[int(img_h * 0.65) :, :] < 45.0).mean())
                 if bottom_dark_ratio < 0.45:
-                    return rgb.copy()
+                    out = rgb.copy()
+                    for (tx0, ty0, tx1, ty1) in self._find_colored_graphic_text_rows(rgb, target_hue_deg=target_hue):
+                        out[ty0:ty1, tx0:tx1] = self._remap_feathered_hsl_region(
+                            rgb[ty0:ty1, tx0:tx1],
+                            accent_rgb=accent_rgb,
+                            protect_skin=True,
+                            hue_tolerance_deg=56.0,
+                        )
+                    return out
                 y0, y1 = int(img_h * 0.68), img_h
 
         out = rgb.copy()
@@ -869,6 +1012,15 @@ class CarouselBrandSwapper:
             protect_skin=True,
             hue_tolerance_deg=52.0,
         )
+        # Also catch any colored graphic text row above y0 on Slide 1 (e.g. top-half colored kicker/badge)
+        for (tx0, ty0, tx1, ty1) in self._find_colored_graphic_text_rows(rgb, target_hue_deg=target_hue):
+            if ty1 <= y0:
+                out[ty0:ty1, tx0:tx1] = self._remap_feathered_hsl_region(
+                    rgb[ty0:ty1, tx0:tx1],
+                    accent_rgb=accent_rgb,
+                    protect_skin=True,
+                    hue_tolerance_deg=56.0,
+                )
         return out
 
     # ------------------------------------------------------------------ Omni Borderless Typography Helpers
@@ -961,9 +1113,9 @@ class CarouselBrandSwapper:
             max_h = max(18, int(seam_y or int(h * 0.044)))
             title_sz = max(12, min(int(round(16 * ui_scale)), int(max_h * 0.54)))
         else:
-            title_sz = max(14, int(round(18 * ui_scale)))
-        handle_sz = max(11, int(round(13.5 * ui_scale)))
-        tracking = max(0.6 * ui_scale, round(title_sz * 0.045, 1))
+            title_sz = max(14, int(round(17.5 * ui_scale)))
+        handle_sz = max(11, int(round(12.5 * ui_scale)))
+        tracking = max(0.8 * ui_scale, round(title_sz * 0.055, 1))
 
         # Auto-shrink proportionally if a page has a long name or long @handle
         while title_sz > 12:
@@ -976,21 +1128,23 @@ class CarouselBrandSwapper:
             if max(tw, hw) <= max_lockup_w:
                 break
             title_sz -= 1
-            handle_sz = max(10, int(round(title_sz * 0.75)))
-            tracking = max(0.5, round(title_sz * 0.04, 1))
+            handle_sz = max(10, int(round(title_sz * 0.72)))
+            tracking = max(0.5, round(title_sz * 0.045, 1))
 
-        line_gap = int(round((th + hh) * 0.56)) if show_handle else th
+        line_gap = int(round((th + hh) * 0.60)) if show_handle else th
         content_w = max(tw, hw)
-        content_h = (th + hh + int(round(5 * ui_scale))) if show_handle else th
-        needs_glass_pill = (not compact_single_line) and (mean_luma >= 82.0 or corner_std >= 42.0)
-        pill_pad_x = int(round(10 * ui_scale))
-        pill_pad_y = int(round(6 * ui_scale))
-        edge_margin = int(round(16 * ui_scale))
+        content_h = (th + hh + int(round(6 * ui_scale))) if show_handle else th
+        needs_glass_pill = (not compact_single_line) and (mean_luma >= 72.0 or corner_std >= 34.0)
+        accent_bar_w = max(3, int(round(3.2 * ui_scale))) if not compact_single_line else 0
+        accent_gap = int(round(8 * ui_scale)) if accent_bar_w else 0
+        pill_pad_x = int(round(12 * ui_scale))
+        pill_pad_y = int(round(7 * ui_scale))
+        edge_margin = int(round(22 * ui_scale))
 
         if is_right:
-            anchor_x = w - edge_margin - (pill_pad_x if needs_glass_pill else 0)
+            anchor_x = w - edge_margin - accent_bar_w - accent_gap - (pill_pad_x if needs_glass_pill else 0)
         else:
-            anchor_x = edge_margin + (pill_pad_x if needs_glass_pill else 0)
+            anchor_x = edge_margin + accent_bar_w + accent_gap + (pill_pad_x if needs_glass_pill else 0)
 
         if compact_single_line:
             block_cy = max(10, int((seam_y or int(h * 0.044)) // 2))
@@ -999,19 +1153,32 @@ class CarouselBrandSwapper:
         else:
             half_bh = (content_h // 2) + (pill_pad_y if needs_glass_pill else 0)
             if is_top:
-                block_cy = max(int(round(14 * ui_scale)) + half_bh, int(round(h * 0.028)))
+                block_cy = max(int(round(20 * ui_scale)) + half_bh, int(round(h * 0.032)))
             else:
-                block_cy = min(h - int(round(14 * ui_scale)) - half_bh, int(round(h * 0.94)))
+                block_cy = min(h - int(round(20 * ui_scale)) - half_bh, int(round(h * 0.94)))
 
         if needs_glass_pill:
-            pill_w = content_w + pill_pad_x * 2
+            pill_w = content_w + accent_bar_w + accent_gap + pill_pad_x * 2
             pill_h = content_h + pill_pad_y * 2
-            pill_x = (anchor_x - content_w - pill_pad_x) if is_right else (anchor_x - pill_pad_x)
+            pill_x = (w - edge_margin - pill_w) if is_right else edge_margin
             pill_y = block_cy - pill_h // 2
             draw.rounded_rectangle(
                 [pill_x, pill_y, pill_x + pill_w, pill_y + pill_h],
                 radius=int(round(8 * ui_scale)),
-                fill=(12, 14, 16, 226),
+                fill=(10, 12, 16, 214),
+                outline=(255, 255, 255, 36),
+                width=1,
+            )
+
+        # Crisp vertical niche-theme accent bar anchoring the brand lockup
+        if accent_bar_w:
+            bar_h = content_h + int(round(2 * ui_scale))
+            bar_y0 = block_cy - bar_h // 2
+            bar_x0 = (anchor_x + accent_gap) if is_right else (anchor_x - accent_gap - accent_bar_w)
+            draw.rounded_rectangle(
+                [bar_x0, bar_y0, bar_x0 + accent_bar_w, bar_y0 + bar_h],
+                radius=2,
+                fill=accent_rgb + (255,),
             )
 
         title_y = int(round(block_cy - line_gap * 0.44)) if show_handle else block_cy
