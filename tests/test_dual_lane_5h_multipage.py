@@ -203,3 +203,29 @@ def test_sorted_multipage_plugin_editing_and_zero_leak_multiplication(tmp_path, 
     assert finished["status"] == "DONE"
     assert finished["accounts_posted"] == 3
     assert finished["accounts_skipped"] == 0
+
+
+def test_last_slide_promo_detector_drops_promo_and_keeps_real_photos():
+    import numpy as np
+    from PIL import ImageDraw
+    from processors.slide_vision_architect import detect_local_promo_outro_card, is_promo_cta_text
+
+    # Promo CTA text patterns
+    assert is_promo_cta_text("Subscribe now to our free AI newsletter — link in bio!") is True
+    assert is_promo_cta_text("Use code TECH20 for 20% off — shop now") is True
+    assert is_promo_cta_text("Andrew Garfield plays Sam Altman in Artificial") is False
+
+    # Layer-3 offline CV promo card: dark flat card with centered text block -> True
+    promo_im = Image.new("RGB", (1080, 1350), (14, 16, 20))
+    d = ImageDraw.Draw(promo_im)
+    d.rectangle([220, 520, 860, 580], fill=(255, 255, 255))
+    d.rectangle([260, 620, 820, 670], fill=(204, 255, 0))
+    is_p, _ = detect_local_promo_outro_card(np.array(promo_im))
+    assert is_p is True
+
+    # Photographic texture gradient -> NEVER false-dropped
+    rng = np.random.default_rng(42)
+    photo_rgb = rng.integers(30, 220, size=(1350, 1080, 3), dtype=np.uint8)
+    is_p_photo, _ = detect_local_promo_outro_card(photo_rgb)
+    assert is_p_photo is False
+

@@ -23,6 +23,7 @@ from config import settings
 from processors.slide_vision_architect import (
     SlideVisionArchitect,
     check_white_card_bleed_7x7,
+    detect_local_promo_outro_card,
     extract_bright_and_colored_text_mask,
     extract_white_channel_edge_strip,
     is_promo_cta_text,
@@ -282,7 +283,7 @@ class CarouselBrandSwapper:
             return True
         if is_promo_cta_text(slide_caption_hint):
             return True
-        # Bright + colored text mask OCR check (maxCh > 140 || luma > 130)
+        # Bright + colored text mask OCR check (dark outro cards) AND standard RGB OCR (light/white promo cards)
         try:
             with Image.open(slide_path) as im:
                 rgb = np.array(im.convert("RGB"))
@@ -290,6 +291,18 @@ class CarouselBrandSwapper:
             ocr_txt = ocr_image_optional(mask)
             if is_promo_cta_text(ocr_txt):
                 return True
+            # Also scan standard grayscale on light/white promotional cards where dark text sits on bright bg
+            mean_luma = float((0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]).mean())
+            if mean_luma > 135.0:
+                ocr_light = ocr_image_optional(rgb)
+                if is_promo_cta_text(ocr_light):
+                    return True
+            # Layer-3 offline CV fallback ONLY on trailing slides of 3+ slide carousels when Vision AI & OCR are offline
+            if is_last and slide_index >= 2 and not ocr_txt and vision_info.get("provider") == "local_cv":
+                is_card, reason = detect_local_promo_outro_card(rgb)
+                if is_card:
+                    logger.info(f"Dropped trailing promotional outro slide #{slide_index + 1}: {reason}")
+                    return True
         except Exception:
             pass
         return False
@@ -429,9 +442,32 @@ class CarouselBrandSwapper:
         return 0.006 <= fg_ratio <= 0.55
 
     def _detect_divider_y(self, rgb: np.ndarray) -> Optional[int]:
-        """Detects a horizontal divider bar between photo/visual area and dark headline area."""
+        """
+        Detects a horizontal divider bar between photo/visual area and dark headline area,
+        including thin vivid-colored or white flanking hairlines (`─── BRAND NAME ───`) across 35%..78% height.
+        """
         h, w, _ = rgb.shape
-        y_start, y_end = int(h * 0.35), int(h * 0.72)
+        y_start, y_end = int(h * 0.35), int(h * 0.78)
+
+        # Pass 1: Detect flanking horizontal hairlines (accent-colored or bright white) left & right of center brand
+        arr = rgb[y_start:y_end].astype(np.float32)
+        cmax = arr.max(axis=2)
+        cmin = arr.min(axis=2)
+        sat = np.where(cmax > 1.0, (cmax - cmin) / np.maximum(cmax, 1.0), 0.0)
+        line_px = ((sat > 0.42) & (cmax > 130.0)) | (cmin > 215.0)
+        lx0, lx1 = int(w * 0.14), int(w * 0.34)
+        rx0, rx1 = int(w * 0.66), int(w * 0.86)
+        left_dens = line_px[:, lx0:lx1].mean(axis=1)
+        right_dens = line_px[:, rx0:rx1].mean(axis=1)
+        for rel_y in range(6, len(left_dens) - 6):
+            if left_dens[rel_y] >= 0.65 and right_dens[rel_y] >= 0.65:
+                # Must be a thin hairline (not a solid bright block above & below)
+                above_l = float(left_dens[rel_y - 6 : rel_y - 2].mean())
+                below_l = float(left_dens[rel_y + 3 : rel_y + 7].mean())
+                if above_l < 0.35 and below_l < 0.35:
+                    return y_start + rel_y
+
+        # Pass 2: Classic bright-photo -> dark-headline transition divider
         gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
         row_means = gray[y_start:y_end, :].mean(axis=1)
         row_stds = gray[y_start:y_end, :].std(axis=1)
@@ -517,22 +553,14 @@ class CarouselBrandSwapper:
         # Zone 9: Tight center-only divider_band erasure (never bites headline letters below or collar artwork above!)
         if divider_y is not None and (slide_index == 0 or vision_info.get("has_center_emblem")):
             cx = w // 2
-            pad_x = max(90, int(w * 0.15))
-            pad_y = min(19, max(13, int(h * 0.015))) if not vision_info.get("has_center_emblem") else min(52, max(24, int(h * 0.032)))
+            pad_x = max(135, int(w * 0.165))
+            pad_y = min(20, max(14, int(h * 0.015))) if not vision_info.get("has_center_emblem") else min(52, max(24, int(h * 0.032)))
             y0_d, y1_d = max(0, divider_y - pad_y), min(h, divider_y + pad_y)
             x0_d, x1_d = max(0, cx - pad_x), min(w, cx + pad_x)
-            # Sample dark backdrop immediately left/right of the divider text (never bright collar above!)
-            side_px = []
-            if x0_d >= 24:
-                side_px.append(out[y0_d:y1_d, x0_d - 24 : x0_d].reshape(-1, 3))
-            if x1_d + 24 <= w:
-                side_px.append(out[y0_d:y1_d, x1_d : x1_d + 24].reshape(-1, 3))
-            if side_px:
-                med_d = np.median(np.vstack(side_px), axis=0).astype(np.uint8)
-                med_d = np.minimum(med_d, np.array([22, 22, 22], dtype=np.uint8)) if float(med_d.mean()) < 75 else med_d
-                out[y0_d:y1_d, x0_d:x1_d] = med_d
-            else:
-                _fill_local_bg(y0_d, y1_d, x0_d, x1_d)
+            # Use smooth Telea inpainting across the narrow text box so photo textures behind the divider blend cleanly!
+            mask_d = np.zeros((h, w), dtype=np.uint8)
+            mask_d[y0_d:y1_d, x0_d:x1_d] = 255
+            out = cv2.inpaint(out, mask_d, 5, cv2.INPAINT_TELEA)
             meta["zones_erased"].append("divider_band")
 
         # Zones 5 & 6: top_center_strip ONLY if actual bright white text/logo marks exist inside it (never bite artwork!)
@@ -557,27 +585,70 @@ class CarouselBrandSwapper:
 
         # Zones 3, 4, 6, 7: Corners + top_bar + bottom_bar + 4x sibling backfill (supports BOTH dark & light corners!)
         zone_boxes = {
-            "top_left": (int(h * 0.005), int(h * 0.048), int(w * 0.01), int(w * 0.28)),
-            "top_left_corner": (int(h * 0.005), int(h * 0.048), int(w * 0.01), int(w * 0.28)),
-            "top_left_edge_strip": (0, int(h * 0.048), 0, int(w * 0.36)),
-            "top_right": (int(h * 0.005), int(h * 0.048), int(w * 0.72), int(w * 0.995)),
-            "top_right_corner": (int(h * 0.005), int(h * 0.048), int(w * 0.72), int(w * 0.995)),
-            "top_right_edge_strip": (0, int(h * 0.048), int(w * 0.72), w),
-            "bottom_left": (int(h * 0.925), int(h * 0.99), int(w * 0.01), int(w * 0.28)),
-            "bottom_right": (int(h * 0.925), int(h * 0.99), int(w * 0.72), int(w * 0.99)),
+            "top_left": (int(h * 0.005), int(h * 0.065), int(w * 0.008), int(w * 0.30)),
+            "top_left_corner": (int(h * 0.005), int(h * 0.065), int(w * 0.008), int(w * 0.30)),
+            "top_left_edge_strip": (0, int(h * 0.055), 0, int(w * 0.36)),
+            "top_right": (int(h * 0.005), int(h * 0.065), int(w * 0.70), int(w * 0.995)),
+            "top_right_corner": (int(h * 0.005), int(h * 0.065), int(w * 0.70), int(w * 0.995)),
+            "top_right_edge_strip": (0, int(h * 0.055), int(w * 0.70), w),
+            "bottom_left": (int(h * 0.925), int(h * 0.99), int(w * 0.01), int(w * 0.30)),
+            "bottom_right": (int(h * 0.925), int(h * 0.99), int(w * 0.70), int(w * 0.99)),
             "top_center": (int(h * 0.008), int(h * 0.052), int(w * 0.30), int(w * 0.70)),
-            "top_bar": (int(h * 0.005), int(h * 0.052), int(w * 0.02), int(w * 0.98)),
+            "top_bar": (int(h * 0.005), int(h * 0.055), int(w * 0.02), int(w * 0.98)),
             "bottom_bar": (int(h * 0.935), int(h * 0.995), int(w * 0.02), int(w * 0.98)),
         }
+
+        def _inpaint_corner_box(y0: int, y1: int, x0: int, x1: int, seam_info: Optional[Dict[str, Any]] = None) -> None:
+            if seam_info and seam_info.get("border_rgb"):
+                _fill_local_bg(y0, y1, x0, x1, seam_info=seam_info)
+                return
+            y0, y1 = max(0, y0), min(h, y1)
+            x0, x1 = max(0, x0), min(w, x1)
+            if y1 <= y0 or x1 <= x0:
+                return
+            mask_c = np.zeros((h, w), dtype=np.uint8)
+            mask_c[y0:y1, x0:x1] = 255
+            out[:, :] = cv2.inpaint(out, mask_c, 6, cv2.INPAINT_TELEA)
+
         explicit_corners = set(vision_info.get("logo_corners") or []) | set(meta["zones_erased"])
         for c in set(vision_info.get("logo_corners") or []):
             if c in zone_boxes and c not in meta["zones_erased"]:
                 seam = self._detect_thin_border_seam(out, *zone_boxes[c])
-                _fill_local_bg(*zone_boxes[c], seam_info=seam)
+                _inpaint_corner_box(*zone_boxes[c], seam_info=seam)
                 meta["zones_erased"].append(c)
                 if seam:
                     meta["thin_border_mode"] = True
                     meta["thin_border_info"] = {**seam, "zone": c, "box": zone_boxes[c]}
+
+        # Deterministic offline corner-badge / watermark detector on inner slides (catches competitor pills & corner text even when Vision AI is offline!)
+        if slide_index > 0:
+            found_any_corner = any(z in meta["zones_erased"] for z in ("top_right", "top_right_corner", "top_right_edge_strip", "top_left", "top_left_corner", "top_left_edge_strip"))
+            for c_name in ("top_right", "top_left"):
+                # Once one top corner logo is cleanly detected & erased, don't false-erase photo windows in the opposite corner
+                if found_any_corner and c_name not in consensus_corners:
+                    break
+                if c_name in meta["zones_erased"] or f"{c_name}_corner" in meta["zones_erased"] or f"{c_name}_edge_strip" in meta["zones_erased"]:
+                    continue
+                cy0, cy1, cx0, cx1 = zone_boxes[c_name]
+                patch = out[cy0:cy1, cx0:cx1]
+                if patch.size == 0:
+                    continue
+                p_luma = 0.299 * patch[:, :, 0] + 0.587 * patch[:, :, 1] + 0.114 * patch[:, :, 2]
+                p_max = patch.max(axis=2)
+                p_min = patch.min(axis=2)
+                # Signature A: Dark pill/box with crisp bright/colored brand text inside (require genuine text-edge density >= 0.04)
+                dark_bg_r = float((p_luma < 52).mean())
+                bright_txt_r = float(((p_max > 175) & ((p_min > 175) | ((p_max - p_min) > 95))).mean())
+                p_edges = cv2.Canny(cv2.cvtColor(patch, cv2.COLOR_RGB2GRAY), 60, 160)
+                edge_r = float((p_edges > 0).mean())
+                if (dark_bg_r >= 0.30 and 0.015 <= bright_txt_r <= 0.42 and edge_r >= 0.038) or (0.025 <= bright_txt_r <= 0.35 and edge_r >= 0.045):
+                    seam = self._detect_thin_border_seam(out, cy0, cy1, cx0, cx1)
+                    _inpaint_corner_box(cy0, cy1, cx0, cx1, seam_info=seam)
+                    meta["zones_erased"].append(c_name)
+                    found_any_corner = True
+                    if seam:
+                        meta["thin_border_mode"] = True
+                        meta["thin_border_info"] = {**seam, "zone": c_name, "box": (cy0, cy1, cx0, cx1)}
 
         # 4x high-zoom sibling corner backfill for corners present on sibling slides (catches light-background logos too!)
         for c in consensus_corners:
@@ -738,11 +809,12 @@ class CarouselBrandSwapper:
         target_hex: str = "#CCFF00",
         render_profile: str = "full_template",
         divider_y: Optional[int] = None,
+        slide_index: int = 0,
     ) -> np.ndarray:
         """
         Rule 3: Converts ANY vivid competitor accent color into target_hex (#CCFF00 Electric Lime)
         strictly inside headline / dark-card text bands using 36-bin dominant-hue feathered HSL remapping,
-        protecting human portraits, faces, warm skin tones, and suits above the headline band!
+        protecting human portraits, faces, clothing, lips, and photographic inner slides!
         """
         if render_profile in ("meme_native", "raw_full_bleed", "raw_passthrough"):
             return rgb.copy()
@@ -751,7 +823,23 @@ class CarouselBrandSwapper:
         img_h, img_w, _ = rgb.shape
         luma = 0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]
 
-        # Detect crisp bottom headline text band (e.g., news/tech photo slides with giant bottom headlines)
+        # On inner slides (slide_index > 0), ONLY retheme true flat dark editorial/infographic/quote cards
+        # (never run hue remapping across photographic portrait/split-screen inner slides!)
+        if slide_index > 0:
+            full_dark_ratio = float((luma[int(img_h * 0.12) : int(img_h * 0.96), :] < 42.0).mean())
+            if full_dark_ratio < 0.62:
+                return rgb.copy()
+            y0, y1 = int(img_h * 0.12), int(img_h * 0.98)
+            out = rgb.copy()
+            out[y0:y1, :] = self._remap_feathered_hsl_region(
+                rgb[y0:y1, :],
+                accent_rgb=accent_rgb,
+                protect_skin=True,
+                hue_tolerance_deg=52.0,
+            )
+            return out
+
+        # Slide 1 Cover: Detect crisp bottom headline text band (e.g., news/tech photo slides with giant bottom headlines)
         bright_white = (rgb.min(axis=2) > 205)
         row_white_ratio = bright_white.mean(axis=1)
         row_dark_ratio = (luma < 45).mean(axis=1)
@@ -769,6 +857,9 @@ class CarouselBrandSwapper:
             elif divider_y is not None:
                 y0, y1 = max(0, divider_y - 10), img_h
             else:
+                bottom_dark_ratio = float((luma[int(img_h * 0.65) :, :] < 45.0).mean())
+                if bottom_dark_ratio < 0.45:
+                    return rgb.copy()
                 y0, y1 = int(img_h * 0.68), img_h
 
         out = rgb.copy()
@@ -845,14 +936,18 @@ class CarouselBrandSwapper:
         compact_single_line: bool = False,
         seam_y: Optional[int] = None,
         anchor_y_override: Optional[int] = None,
+        corner_std: float = 0.0,
     ) -> None:
         """
-        Exact Python port of Omni AI Agent's `drawCornerBrandLockup`:
-          - Dark background (mean_luma < 118): 100% borderless pure white tracked `BRAND NAME` (21px)
-            + Electric Lime `#CCFF00` `@handle` (15.5px) directly underneath, subtle dark drop shadow.
-            ZERO bulky boxes, ZERO neon outlines, ZERO chunky circle icons!
-          - Bright/noisy photo corner (mean_luma >= 118): slim translucent dark-glass backdrop
-            (`rgba(10,12,16,0.80)`, hairline 1px faint white edge) so white + #CCFF00 stay legible.
+        Refined Omni Editorial Corner Lockup matching reference post `DgzybwDkd0k`:
+          - Compact, refined typography (`18px` brand name + `13.5px` Electric Lime `@handle`),
+            with an automatic max-width shrink clamp (`<= 24%` of slide width) so long handles
+            never look oversized or bulky.
+          - Dark calm photo corner (`mean_luma < 82` & `corner_std < 42`): 100% borderless pure white
+            `BRAND NAME` + `#CCFF00` `@handle` with subtle dark drop shadow.
+          - Bright or busy window/sky corner (`mean_luma >= 82` or `corner_std >= 42`): sleek tight
+            matte-dark rounded pill (`rgba(12,14,16,224)`, `radius=8`, compact padding, no bulky border)
+            cleanly masking the erased competitor mark.
           - Thin solid border (`compact_single_line=True`): single-line white tracked `BRAND NAME`
             strictly inside the thin border seam.
         """
@@ -860,29 +955,37 @@ class CarouselBrandSwapper:
         w, h = canvas.size
         ui_scale = max(0.65, w / 1080.0)
         show_handle = (not compact_single_line) and bool(handle)
+        max_lockup_w = int(round(w * 0.24))  # Never exceed 24% of slide width (~259px on 1080px)
 
         if compact_single_line:
             max_h = max(18, int(seam_y or int(h * 0.044)))
-            title_sz = max(13, min(int(round(17 * ui_scale)), int(max_h * 0.56)))
+            title_sz = max(12, min(int(round(16 * ui_scale)), int(max_h * 0.54)))
         else:
-            title_sz = max(16, int(round(21 * ui_scale)))
-        handle_sz = max(13, int(round(15.5 * ui_scale)))
-        tracking = max(1.2 * ui_scale, round(title_sz * 0.07, 1))
-        line_gap = int(round(21 * ui_scale))
+            title_sz = max(14, int(round(18 * ui_scale)))
+        handle_sz = max(11, int(round(13.5 * ui_scale)))
+        tracking = max(0.6 * ui_scale, round(title_sz * 0.045, 1))
 
-        title_font = self._load_font(title_sz, black=True)
-        handle_font = self._load_font(handle_sz, black=False)
-        tw, th, _ = self._measure_tracked_text(draw, middle_name, title_font, tracking)
-        tb_h = draw.textbbox((0, 0), handle, font=handle_font) if show_handle else (0, 0, 0, 0)
-        hw = (tb_h[2] - tb_h[0]) if show_handle else 0
-        hh = (tb_h[3] - tb_h[1]) if show_handle else 0
+        # Auto-shrink proportionally if a page has a long name or long @handle
+        while title_sz > 12:
+            title_font = self._load_font(title_sz, black=True)
+            handle_font = self._load_font(handle_sz, black=False)
+            tw, th, _ = self._measure_tracked_text(draw, middle_name, title_font, tracking)
+            tb_h = draw.textbbox((0, 0), handle, font=handle_font) if show_handle else (0, 0, 0, 0)
+            hw = (tb_h[2] - tb_h[0]) if show_handle else 0
+            hh = (tb_h[3] - tb_h[1]) if show_handle else 0
+            if max(tw, hw) <= max_lockup_w:
+                break
+            title_sz -= 1
+            handle_sz = max(10, int(round(title_sz * 0.75)))
+            tracking = max(0.5, round(title_sz * 0.04, 1))
 
+        line_gap = int(round((th + hh) * 0.56)) if show_handle else th
         content_w = max(tw, hw)
-        content_h = (th + hh + int(round(6 * ui_scale))) if show_handle else th
-        needs_glass_pill = (not compact_single_line) and (mean_luma >= 118.0)
-        pill_pad_x = int(round(12 * ui_scale))
-        pill_pad_y = int(round(7 * ui_scale))
-        edge_margin = int(round(22 * ui_scale))
+        content_h = (th + hh + int(round(5 * ui_scale))) if show_handle else th
+        needs_glass_pill = (not compact_single_line) and (mean_luma >= 82.0 or corner_std >= 42.0)
+        pill_pad_x = int(round(10 * ui_scale))
+        pill_pad_y = int(round(6 * ui_scale))
+        edge_margin = int(round(16 * ui_scale))
 
         if is_right:
             anchor_x = w - edge_margin - (pill_pad_x if needs_glass_pill else 0)
@@ -896,9 +999,9 @@ class CarouselBrandSwapper:
         else:
             half_bh = (content_h // 2) + (pill_pad_y if needs_glass_pill else 0)
             if is_top:
-                block_cy = max(int(round(16 * ui_scale)) + half_bh, int(round(h * 0.032)))
+                block_cy = max(int(round(14 * ui_scale)) + half_bh, int(round(h * 0.028)))
             else:
-                block_cy = min(h - int(round(16 * ui_scale)) - half_bh, int(round(h * 0.94)))
+                block_cy = min(h - int(round(14 * ui_scale)) - half_bh, int(round(h * 0.94)))
 
         if needs_glass_pill:
             pill_w = content_w + pill_pad_x * 2
@@ -907,10 +1010,8 @@ class CarouselBrandSwapper:
             pill_y = block_cy - pill_h // 2
             draw.rounded_rectangle(
                 [pill_x, pill_y, pill_x + pill_w, pill_y + pill_h],
-                radius=int(round(10 * ui_scale)),
-                fill=(10, 12, 16, 204),
-                outline=(255, 255, 255, 42),
-                width=max(1, int(round(1.2 * ui_scale))),
+                radius=int(round(8 * ui_scale)),
+                fill=(12, 14, 16, 226),
             )
 
         title_y = int(round(block_cy - line_gap * 0.44)) if show_handle else block_cy
@@ -983,11 +1084,18 @@ class CarouselBrandSwapper:
             )
             return canvas.convert("RGB")
 
-        # 4A: Slide 1 Cover Divider Lockup (100% borderless pure white + thin #CCFF00 flanking lines!)
+        # 4A: Slide 1 Cover Divider Lockup (compact pure white + thin #CCFF00 flanking lines matching DgzybwDkd0k!)
         if slide_index == 0 and divider_y is not None:
-            font_sz = max(20, int(round(24 * ui_scale)))
-            tracking = max(1.8 * ui_scale, round(font_sz * 0.10, 1))
-            brand_font = self._load_font(font_sz, black=True)
+            font_sz = max(17, int(round(21 * ui_scale)))
+            tracking = max(1.2 * ui_scale, round(font_sz * 0.07, 1))
+            max_div_w = int(round(w * 0.42))
+            while font_sz > 14:
+                brand_font = self._load_font(font_sz, black=True)
+                tw_chk, _, _ = self._measure_tracked_text(draw, middle_name, brand_font, tracking)
+                if tw_chk <= max_div_w:
+                    break
+                font_sz -= 1
+                tracking = max(0.8, round(font_sz * 0.06, 1))
             cy = max(int(round(28 * ui_scale)), min(h - int(round(28 * ui_scale)), divider_y))
             tw = self._draw_tracked_text(
                 draw,
@@ -1001,21 +1109,26 @@ class CarouselBrandSwapper:
                 shadow=True,
             )
             gap = int(round(16 * ui_scale))
-            line_w = max(2, int(round(2.4 * ui_scale)))
+            line_w = max(2, int(round(2.2 * ui_scale)))
             lx_end = (w // 2) - (tw // 2) - gap
             rx_start = (w // 2) + (tw // 2) + gap
             if lx_end > int(w * 0.14):
-                draw.line([(int(w * 0.12), cy), (lx_end, cy)], fill=accent_rgb + (235,), width=line_w)
+                draw.line([(int(w * 0.13), cy), (lx_end, cy)], fill=accent_rgb + (235,), width=line_w)
             if rx_start < int(w * 0.86):
-                draw.line([(rx_start, cy), (int(w * 0.88), cy)], fill=accent_rgb + (235,), width=line_w)
+                draw.line([(rx_start, cy), (int(w * 0.87), cy)], fill=accent_rgb + (235,), width=line_w)
             return canvas.convert("RGB")
 
-        # 4B: Inner Slides (or Cover without divider): Ultra-slim borderless 2-line corner lockup
+        # 4B: Inner Slides (or Cover without divider): Ultra-slim compact 2-line corner lockup
         erased_top_left = any(z in (erase_meta.get("zones_erased") or []) for z in ("top_left_edge_strip", "top_left", "top_left_corner"))
         erased_top_right = any(z in (erase_meta.get("zones_erased") or []) for z in ("top_right_edge_strip", "top_right", "top_right_corner"))
         is_right = (not erased_top_left) or erased_top_right
-        corner_patch = arr_rgb[0 : int(h * 0.08), (int(w * 0.68) if is_right else 0) : (w if is_right else int(w * 0.32))]
-        mean_luma = float((0.299 * corner_patch[:, :, 0] + 0.587 * corner_patch[:, :, 1] + 0.114 * corner_patch[:, :, 2]).mean()) if corner_patch.size > 0 else 20.0
+        corner_patch = arr_rgb[0 : int(h * 0.075), (int(w * 0.72) if is_right else 0) : (w if is_right else int(w * 0.28))]
+        if corner_patch.size > 0:
+            luma_patch = 0.299 * corner_patch[:, :, 0] + 0.587 * corner_patch[:, :, 1] + 0.114 * corner_patch[:, :, 2]
+            mean_luma = float(luma_patch.mean())
+            corner_std = float(luma_patch.std())
+        else:
+            mean_luma, corner_std = 20.0, 0.0
 
         self._draw_editorial_corner_lockup(
             canvas,
@@ -1026,6 +1139,7 @@ class CarouselBrandSwapper:
             is_right=is_right,
             is_top=True,
             compact_single_line=False,
+            corner_std=corner_std,
         )
         return canvas.convert("RGB")
 
@@ -1430,7 +1544,13 @@ class CarouselBrandSwapper:
                 power_words: List[str] = []
             else:
                 cleaned_rgb, divider_y, erase_meta = self._erase_competitor_marks(before_rgb, orig_idx, vi, consensus_corners)
-                themed_rgb = self._retheme_accents_to_target(cleaned_rgb, target_hex=target_hex, render_profile=render_profile, divider_y=divider_y)
+                themed_rgb = self._retheme_accents_to_target(
+                    cleaned_rgb,
+                    target_hex=target_hex,
+                    render_profile=render_profile,
+                    divider_y=divider_y if orig_idx == 0 else None,
+                    slide_index=orig_idx,
+                )
                 power_words = select_proportional_power_words(vi.get("headline_text") or (captions[orig_idx] if orig_idx < len(captions) else "")) if orig_idx == 0 else []
                 qa = check_white_card_bleed_7x7(cleaned_rgb, themed_rgb, accent_rgb=accent_rgb)
                 if qa.get("bleed_detected"):

@@ -28,15 +28,28 @@ _GEMINI_DISABLED = False
 _GEMINI_COOLDOWN_UNTIL = 0.0
 
 PROMO_CTA_PATTERNS = [
-    r"link\s+in\s+bio",
+    r"link\s+in\s+(our\s+|the\s+)?bio",
     r"\bnewsletter\b",
     r"follow\s+(us|now|for\s+more|@?[a-z0-9_.]+\s+for)",
     r"never\s+come\s+across\s+this\s+page\s+again",
     r"we\s+share\s+major\s+(updates|stories|news)",
     r"happening\s+around\s+the\s+world",
     r"turn\s+on\s+post\s+notifications",
-    r"check\s+out\s+our\s+other\s+page",
+    r"check\s+out\s+our\s+(other\s+page|website|app|store)",
     r"never\s+miss\s+a\s+(story|post|update)",
+    r"\bsubscribe\s+(now|today|free|to\s+our)\b",
+    r"\bjoin\s+(our|the)\s+(community|waitlist|discord|telegram|channel|newsletter)\b",
+    r"\b(promo|discount|coupon)\s+code\b",
+    r"\buse\s+code\b",
+    r"\b\d+%\s*off\b",
+    r"\bsponsored\s+by\b",
+    r"\b(shop|buy|order|sign\s+up|download)\s+(now|today|free)\b",
+    r"\btap\s+the\s+link\b",
+    r"\bdm\s+(us|me)\b",
+    r"\bcomment\s+[\"']?[a-z0-9]+[\"']?\s+(to\s+get|for\s+the\s+link)\b",
+    r"\bvisit\s+our\s+website\b",
+    r"\bpaid\s+partnership\b",
+    r"\bget\s+your\s+free\s+(guide|ebook|copy|trial)\b",
 ]
 
 
@@ -124,10 +137,52 @@ def extract_white_channel_edge_strip(rgb: np.ndarray, scale_x: float = 2.0, scal
     return cv2.resize(white_mask, (new_w, new_h), interpolation=cv2.INTER_CUBIC)
 
 
+def detect_local_promo_outro_card(rgb: np.ndarray) -> Tuple[bool, str]:
+    """
+    Pure OpenCV/NumPy Layer-3 fallback for trailing promotional/CTA outro slides when both
+    Vision AI and local Tesseract are unavailable.
+    Catches flat-background centered CTA cards (e.g. 'FOLLOW US / LINK IN BIO / NEWSLETTER')
+    with >=75% uniform background, >=88% clean top/bottom margins, and centered ink (0.6%..32%),
+    while never false-dropping photographic slides or full-bleed infographics.
+    """
+    if rgb is None or rgb.size == 0 or rgb.ndim != 3:
+        return False, ""
+    arr = rgb.astype(np.float32)
+    h, w, _ = arr.shape
+    if h < 100 or w < 100:
+        return False, ""
+    border = np.concatenate([
+        arr[: int(h * 0.12), :, :].reshape(-1, 3),
+        arr[int(h * 0.85) :, :, :].reshape(-1, 3),
+        arr[:, : int(w * 0.08), :].reshape(-1, 3),
+        arr[:, int(w * 0.92) :, :].reshape(-1, 3),
+    ], axis=0)
+    bg = np.median(border, axis=0)
+    dist = np.abs(arr - bg).mean(axis=2)
+    uniform_bg = float((dist <= 18.0).mean())
+    outer = np.concatenate([dist[: int(h * 0.18), :].ravel(), dist[int(h * 0.82) :, :].ravel()])
+    outer_uniform = float((outer <= 18.0).mean())
+    center = dist[int(h * 0.18) : int(h * 0.82), int(w * 0.08) : int(w * 0.92)]
+    center_ink = float((center > 45.0).mean())
+    if uniform_bg >= 0.75 and outer_uniform >= 0.88 and 0.006 <= center_ink <= 0.32:
+        return True, f"flat promo/CTA outro card (uniform={uniform_bg:.2f}, margin={outer_uniform:.2f}, ink={center_ink:.3f})"
+    return False, ""
+
+
 def ocr_image_optional(img_arr: np.ndarray) -> str:
-    """Runs optional local pytesseract OCR if installed, fixing common 'Al' -> 'AI' glitch."""
+    """Runs optional local pytesseract OCR if installed (auto-discovering Windows Tesseract path), fixing 'Al' -> 'AI'."""
     try:
+        import shutil as _shutil
         import pytesseract
+        if not _shutil.which("tesseract"):
+            for cand in (
+                r"C:\Program Files\Tesseract-OCR\tesseract.exe",
+                r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
+                r"D:\anaconda3\Library\bin\tesseract.exe",
+            ):
+                if Path(cand).exists():
+                    pytesseract.pytesseract.tesseract_cmd = cand
+                    break
         txt = pytesseract.image_to_string(img_arr, config="--psm 6") or ""
         return re.sub(r"\bAl\b", "AI", txt).strip()
     except Exception:
@@ -155,7 +210,7 @@ class SlideVisionArchitect:
 
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"gemini-2.0-flash:generateContent?key={self.gemini_key}"
+            f"gemini-2.5-flash:generateContent?key={self.gemini_key}"
         )
         payload = {
             "contents": [{
@@ -168,9 +223,9 @@ class SlideVisionArchitect:
         }
         try:
             res = requests.post(url, json=payload, timeout=20)
-            if res.status_code in (401, 403):
+            if res.status_code in (401, 403) or (res.status_code == 400 and "API_KEY_INVALID" in res.text):
                 _GEMINI_DISABLED = True
-                logger.warning("Gemini Vision auth rejected (401/403) — tripping circuit breaker to Groq Llama-4 Vision.")
+                logger.warning("Gemini Vision auth rejected (401/403/API_KEY_INVALID) — tripping circuit breaker to Groq Llama-4 Vision.")
                 return None
             if res.status_code == 429:
                 _GEMINI_COOLDOWN_UNTIL = time.time() + 60.0

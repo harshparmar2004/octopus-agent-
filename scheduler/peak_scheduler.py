@@ -732,7 +732,7 @@ class PeakTimeScheduler:
         if not dl or (not dl.get("filepath") and not dl.get("slide_paths")):
             return {"success": False, "error": f"Media download failed for {candidate['permalink']}"}
 
-        slide_paths = list(dl.get("slide_paths") or [])
+        slide_paths = list(dl.get("slide_paths") or dl.get("slides") or [])
         if not slide_paths and dl.get("filepath"):
             slide_paths = [dl["filepath"]]
 
